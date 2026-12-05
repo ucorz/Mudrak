@@ -1,0 +1,199 @@
+import './preview.css';
+import { PREVIEW, SETTINGS_KEYS } from '../../core/constants';
+import { MSG } from '../../core/messages';
+import type { CompileResult, EngineClient } from '../../engine/client';
+import engineSizes from '../../../scripts/engine-sizes.json';
+import { getJsonSetting, setJsonSetting } from '../settings';
+import { installLinkGuard, LOCATION_EVENT, type PreviewLocation } from './links';
+import { createPageView } from './pages';
+import { fitPageZoom, fitWidthZoom, nextZoom } from './zoom';
+
+export interface PreviewApi { show(result: CompileResult): Promise<void>; setZoom(z: number | 'fit-width' | 'fit-page'): void; goToPage(i: number): void; currentPage(): number }
+type ZoomMode = number | 'fit-width' | 'fit-page';
+
+// Room kept free around the pages: the floating controls sit in the top and bottom corners
+// (spec §10), so the first and last page start below and end above them.
+const PAD_X = 16;
+const PAD_Y = 52;
+const MIB = 1024 * 1024;
+const [MIN_ZOOM, MAX_ZOOM] = [PREVIEW.zoomSteps[0], PREVIEW.zoomSteps[PREVIEW.zoomSteps.length - 1]];
+
+const icon = (paths: string) =>
+  `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
+const button = (testid: string, label: string, paths: string, extra = '') =>
+  `<button class="icon-btn action-btn" type="button" data-testid="${testid}" aria-label="${label}" title="${label}"${extra}>${icon(paths)}<span class="action-label">${label}</span></button>`;
+
+const MARKUP =
+  '<div class="preview-scroll" data-testid="preview" role="region" tabindex="0" aria-label="Document preview"></div>' +
+  '<div class="preview-float preview-nav" role="group" aria-label="Pages">' +
+  button('btn-prev-page', 'Previous page', '<path d="m18 15-6-6-6 6"/>') +
+  '<span class="preview-page-indicator" data-testid="page-indicator">0 / 0</span>' +
+  button('btn-next-page', 'Next page', '<path d="m6 9 6 6 6-6"/>') +
+  '</div>' +
+  '<div class="preview-float preview-fit" role="group" aria-label="Fit">' +
+  button('btn-fit-width', 'Fit width', '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>', ' aria-pressed="false"') +
+  button('btn-fit-page', 'Fit page', '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>', ' aria-pressed="false"') +
+  '</div>' +
+  '<div class="preview-float preview-zoom" role="group" aria-label="Zoom">' +
+  button('btn-zoom-out', 'Zoom out', '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6"/>') +
+  '<output class="preview-zoom-level" data-testid="zoom-level" aria-live="polite">100%</output>' +
+  button('btn-zoom-in', 'Zoom in', '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6M11 8v6"/>') +
+  '</div>' +
+  '<button class="preview-error-badge" type="button" data-testid="preview-error-badge" hidden></button>' +
+  '<div class="preview-progress" data-testid="engine-progress" role="status"></div>';
+
+const isZoomMode = (z: unknown): z is ZoomMode =>
+  z === 'fit-width' || z === 'fit-page' || (typeof z === 'number' && z >= MIN_ZOOM && z <= MAX_ZOOM);
+
+export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMessage(text: string): void }): PreviewApi {
+  el.classList.add('preview-root');
+  el.innerHTML = MARKUP;
+  const find = <T extends HTMLElement = HTMLElement>(testid: string) => el.querySelector(`[data-testid="${testid}"]`) as T;
+  const scroller = find('preview');
+  const indicator = find('page-indicator');
+  const zoomLevel = find<HTMLOutputElement>('zoom-level');
+  const badge = find<HTMLButtonElement>('preview-error-badge');
+  const progress = find('engine-progress');
+  const fitWidth = find<HTMLButtonElement>('btn-fit-width');
+  const fitPage = find<HTMLButtonElement>('btn-fit-page');
+
+  const view = createPageView(scroller, pages => engine.renderPages(pages), () => opts.onMessage(MSG.engineFailed));
+  const saved = getJsonSetting<unknown>(SETTINGS_KEYS.zoom, 'fit-width');
+  let mode: ZoomMode = isZoomMode(saved) ? saved : 'fit-width';
+  let zoom = 1;
+  let current = 0;
+  // After goToPage the scroll position may be clamped at the end; the page asked for stays current
+  // until the user scrolls away from where goToPage left it.
+  let placedAt: number | null = null;
+
+  const effectiveZoom = () => {
+    if (typeof mode === 'number') return mode;
+    const width = scroller.clientWidth - 2 * PAD_X;
+    if (mode === 'fit-width') {
+      const widest = Math.max(0, ...Array.from({ length: view.pageCount() }, (_, i) => view.pageSize(i)?.width ?? 0));
+      return widest > 0 && width > 0 ? fitWidthZoom(width, widest) : zoom;
+    }
+    const size = view.pageSize(current);
+    return size && width > 0 ? fitPageZoom(width, scroller.clientHeight - 2 * PAD_Y, size.width, size.height) : zoom;
+  };
+
+  // The scroll anchor (spec §6.7): the page under the top edge and how far down it is.
+  const anchor = () => {
+    if (view.pageCount() === 0) return null;
+    const y = scroller.scrollTop + PAD_Y;
+    const page = view.pageAt(y);
+    const height = view.pageHeight(page);
+    return { page, fraction: height > 0 ? (y - view.pageTop(page)) / height : 0 };
+  };
+  const restore = (a: { page: number; fraction: number } | null) => {
+    if (!a || view.pageCount() === 0) return;
+    const page = Math.min(a.page, view.pageCount() - 1);
+    scroller.scrollTop = view.pageTop(page) + a.fraction * view.pageHeight(page) - PAD_Y;
+  };
+
+  const showIndicator = () => {
+    indicator.textContent = view.pageCount() === 0 ? '0 / 0' : `${current + 1} / ${view.pageCount()}`;
+  };
+  // Zoom sets the pages' width and height, never a CSS transform, so text stays sharp (spec §6.7).
+  const updateZoom = () => {
+    zoom = effectiveZoom();
+    view.setZoom(zoom);
+    zoomLevel.textContent = `${Math.round(zoom * 100)}%`;
+    fitWidth.setAttribute('aria-pressed', String(mode === 'fit-width'));
+    fitPage.setAttribute('aria-pressed', String(mode === 'fit-page'));
+  };
+  const applyZoom = () => {
+    const kept = anchor();
+    updateZoom();
+    restore(kept);
+  };
+  const setZoom = (z: ZoomMode) => {
+    if (!isZoomMode(z)) return;
+    mode = z;
+    setJsonSetting(SETTINGS_KEYS.zoom, mode);
+    applyZoom();
+  };
+
+  const scrollToPage = (index: number, yPt = 0) => {
+    if (view.pageCount() === 0) return;
+    current = Math.max(0, Math.min(index, view.pageCount() - 1));
+    scroller.scrollTop = view.pageTop(current) + yPt * zoom * PREVIEW.pxPerPt - PAD_Y;
+    placedAt = scroller.scrollTop;
+    showIndicator();
+  };
+
+  scroller.addEventListener('scroll', () => {
+    if (placedAt !== null && Math.abs(scroller.scrollTop - placedAt) < 2) return;
+    placedAt = null;
+    current = view.pageAt(scroller.scrollTop + PAD_Y);
+    showIndicator();
+  }, { passive: true });
+  scroller.addEventListener(LOCATION_EVENT, e => {
+    const { page, y } = (e as CustomEvent<PreviewLocation>).detail;
+    scrollToPage(page, y);
+  });
+  installLinkGuard(scroller, () => opts.onMessage(MSG.linkBlocked));
+
+  // Ctrl/Cmd+wheel zooms by one step; a trackpad pinch sends many events, so at most one step per
+  // 80 ms.
+  let lastWheel = 0;
+  scroller.addEventListener('wheel', e => {
+    if (!e.ctrlKey && !e.metaKey) return;
+    e.preventDefault();
+    if (e.timeStamp - lastWheel < 80) return;
+    lastWheel = e.timeStamp;
+    setZoom(nextZoom(zoom, e.deltaY < 0 ? 1 : -1));
+  }, { passive: false });
+  new ResizeObserver(() => { if (typeof mode !== 'number') applyZoom(); }).observe(scroller);
+
+  find('btn-prev-page').addEventListener('click', () => scrollToPage(current - 1));
+  find('btn-next-page').addEventListener('click', () => scrollToPage(current + 1));
+  fitWidth.addEventListener('click', () => setZoom('fit-width'));
+  fitPage.addEventListener('click', () => setZoom('fit-page'));
+  find('btn-zoom-in').addEventListener('click', () => setZoom(nextZoom(zoom, 1)));
+  find('btn-zoom-out').addEventListener('click', () => setZoom(nextZoom(zoom, -1)));
+  badge.addEventListener('click', () => el.ownerDocument.getElementById('diagnostics-summary')?.scrollIntoView({ block: 'nearest' }));
+
+  // First visit (spec §6.7): the engine download, in MB, at most twice a second. Behind a
+  // compressing server the total is unknown (0), so the size measured for this engine version
+  // (scripts/engine-sizes.json) stands in.
+  const mb = (bytes: number) => bytes / MIB;
+  progress.textContent = MSG.engineLoading(0, mb(engineSizes.compiler.raw));
+  let shownAt = 0;
+  const stopProgress = engine.onProgress(p => {
+    const finished = p.total > 0 && p.loaded >= p.total;
+    if (p.phase !== 'engine' || (!finished && performance.now() - shownAt < 500)) return;
+    shownAt = performance.now();
+    progress.textContent = MSG.engineLoading(mb(p.loaded), mb(Math.max(p.total || engineSizes.compiler.raw, p.loaded)));
+  });
+  engine.ready.then(() => {
+    progress.hidden = true;
+    stopProgress();
+  }, () => {
+    progress.textContent = MSG.engineFailed;
+    stopProgress();
+  });
+  applyZoom();
+  showIndicator();
+
+  return {
+    async show(result) {
+      const errors = result.diagnostics.filter(d => d.severity === 'error').length;
+      badge.hidden = errors === 0;
+      badge.textContent = `${errors} ${errors === 1 ? 'error' : 'errors'}`;
+      // After a failed compile the last good pages stay (spec §6.7). The engine reports them as
+      // `pages`; a project that never compiled has none, and the preview empties.
+      if (!result.ok && result.pages.length > 0 && view.pageCount() > 0) return;
+      const kept = anchor();
+      view.setDocument(result.pages);
+      updateZoom();
+      restore(kept);
+      current = Math.min(current, Math.max(0, view.pageCount() - 1));
+      showIndicator();
+      await view.refresh();
+    },
+    setZoom,
+    goToPage: index => scrollToPage(index),
+    currentPage: () => current,
+  };
+}

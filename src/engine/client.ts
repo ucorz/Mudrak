@@ -1,5 +1,5 @@
 import type { Diagnostic, PageSize } from '../core/types';
-import type { EngineFile, EngineProgress, FromEngine, PackageBlob, ToEngine } from './protocol';
+import type { EngineFile, EngineProgress, FromEngine, PackageBlob, RenderedPage, ToEngine } from './protocol';
 
 // The page's side of the engine. typst.ts itself runs only in engine.worker.ts (spec §6.1); this
 // module compiles the compiler WASM on the page (so a restart can reuse it), posts it to the worker,
@@ -18,6 +18,7 @@ export interface EngineClient {
   updateFile(file: EngineFile): void;
   removeFile(path: string): void;
   compile(mainFile: string): Promise<CompileResult>;
+  renderPages(pages: number[]): Promise<RenderedPage[]>;
   query(mainFile: string, selector: string, field?: string): Promise<unknown>;
   dispose(): void;
 }
@@ -170,6 +171,9 @@ export function createEngineClient(opts: EngineClientOptions): EngineClient {
     },
     compile(mainFile) {
       return request<CompileResult>(reqId => ({ t: 'compile', reqId, mainFile }));
+    },
+    renderPages(pages) {
+      return request<RenderedPage[]>(reqId => ({ t: 'renderPages', reqId, pages }));
     },
     query(mainFile, selector, field) {
       return request<unknown>(reqId => ({ t: 'query', reqId, mainFile, selector, field }));

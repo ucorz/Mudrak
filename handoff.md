@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-05 M1-T08 — Claude Code / Opus 5.5
+- Done: virtualized SVG preview: placeholders sized from page sizes, at most 12 pages rendered (the nearest within one screen), pages replaced only when their SVG changes, scroll anchor kept across recompiles and zoom, fit width, fit page and zoom steps (persisted), Ctrl/Cmd+wheel, page navigation, link guard, error badge, engine progress. The worker answers `renderPages` by splitting one full SVG (`js: false`). **Not committed:** commit message `feat(preview): virtualized SVG pages with zoom and link guard [M1-T08]`.
+- Files: src/app/preview/{preview.ts,pages.ts,zoom.ts,zoom.test.ts,links.ts,links.test.ts,preview.css}, src/engine/{svg-pages.ts,svg-pages.test.ts,renderer.ts,client.ts,client.test.ts,engine.worker.ts}, src/app/main.ts, tests/e2e/preview.spec.ts, tests/fixtures/docs/{long.typ,links.typ}, tests/fixtures/svg-samples.json; plan checkboxes, DECISIONS.md, handoff.md
+- Checks: npm test (116 passed), lint ok, build ok, check:dist ok, e2e chromium (25 passed); preview.spec.ts and engine.spec.ts also pass in firefox and webkit (26 passed)
+- Decisions: fifteen M1-T08 lines in DECISIONS.md. Read them before M1-T09: the test hook has `preview`, main.ts shows a starter document until M1-T10, and links in WebKit go through `elementsFromPoint`.
+- Open / next: **tier 3 — needs a cross-review by a model from another family (index prompt 2.5.1); its last plan checkbox is still open.** Then M1-T09 (editor and compile loop): call `preview.show(result)` with every compile result; the badge scrolls `#diagnostics-summary` into view.
+
 ## 2026-12-05 M1-T07-R — Claude Code / Opus 5.5
 - Done: fixed seven findings from a fresh-context review of M1-T07 (same model family, so the cross-family review is still owed): the font check is a GET (works offline behind the service worker), failed queries no longer leak WASM memory, requests fail at once after a fatal engine error, failed fire-and-forget messages surface, and the render session opens before project files load. **Not committed:** commit message `fix: address review of M1-T07 [M1-T07-R]`.
 - Files: src/engine/{client.ts,client.test.ts,compiler.ts,compiler.test.ts,fonts.ts,fonts.test.ts,engine.worker.ts}, src/core/diagnostics.test.ts, tests/fixtures/diagnostics.json, tests/e2e/engine.spec.ts; DECISIONS.md, handoff.md

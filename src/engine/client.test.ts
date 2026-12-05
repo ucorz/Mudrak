@@ -82,6 +82,16 @@ describe('engine client', () => {
     await expect(q).rejects.toThrow('bad selector');
   });
 
+  it('renderPages asks for the pages and returns their SVG', async () => {
+    const { worker, client } = setup();
+    const pages = client.renderPages([2, 3]);
+    await flush();
+    expect(worker.posted.find(p => p.msg.t === 'renderPages')?.msg).toMatchObject({ t: 'renderPages', pages: [2, 3] });
+    const [reqId] = reqIdOf(worker, 'renderPages');
+    worker.reply({ t: 'pages', reqId, pages: [{ index: 2, svg: '<svg/>' }, { index: 3, svg: '<svg></svg>' }] });
+    await expect(pages).resolves.toEqual([{ index: 2, svg: '<svg/>' }, { index: 3, svg: '<svg></svg>' }]);
+  });
+
   it('ready resolves with typstVersion', async () => {
     const { worker, client } = setup();
     worker.reply({ t: 'ready', typstVersion: '0.15.1' });

@@ -484,8 +484,8 @@ export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMe
 ```
 
 **Steps:**
-- [ ] Brief, plus a scratch plan if you are a smaller model.
-- [ ] Write the failing unit tests:
+- [x] Brief, plus a scratch plan if you are a smaller model.
+- [x] Write the failing unit tests:
   - `classifyHref`:
     - `'javascript:alert(1)'`, `'JavaScript:x'`, `' javascript:x'`, `'data:text/html,x'`, `'vbscript:x'`, `'file:///etc'` and `'/relative'` are all `'blocked'`;
     - `'https://typst.app'`, `'http://a.b'` and `'mailto:a@b.c'` are `'external'`;
@@ -493,8 +493,8 @@ export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMe
   - `zoom`:
     - `fitWidthZoom(800, 595.28)` is close to `800 / (595.28 * 96 / 72)` (4 decimal places);
     - `nextZoom(1, 1)` is `1.1`; `nextZoom(4, 1)` is `4`; `nextZoom(0.25, -1)` is `0.25`; `nextZoom(1.05, 1)` is `1.1`.
-- [ ] Worker: `renderPages(indices)` returns one SVG string per page with `data_selection: { body: true, defs: true, css: true, js: false }`. Record in `DECISIONS.md` which method you used, a `window` rect per page or splitting one full SVG, and why (measure both on `long.typ`).
-- [ ] Preview:
+- [x] Worker: `renderPages(indices)` returns one SVG string per page with `data_selection: { body: true, defs: true, css: true, js: false }`. Record in `DECISIONS.md` which method you used, a `window` rect per page or splitting one full SVG, and why (measure both on `long.typ`).
+- [x] Preview:
   - Placeholders are sized from `pages` × zoom × `PREVIEW.pxPerPt`.
   - An `IntersectionObserver` requests pages within the viewport ± one screen.
   - A page's markup is replaced only when its SVG hash changed. Never keep more than `PREVIEW.maxRenderedPages` pages rendered.
@@ -503,8 +503,8 @@ export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMe
   - `installLinkGuard` on the container: internal links scroll; external links `window.open(href, '_blank', 'noopener,noreferrer')`; blocked links call `onBlocked`, which shows `MSG.linkBlocked`.
   - After a failed compile the last good pages stay, and `preview-error-badge` shows "N errors".
   - `engine-progress` shows `MSG.engineLoading` until the engine is ready.
-- [ ] Fixtures. `long.typ`: `#set page(width: 10cm, height: 10cm)` followed by a `#for i in range(60) [...]` loop with a heading, `#lorem(20)` and `#pagebreak(weak: true)`. `links.typ`: one `javascript:alert(1)` link, one `https://typst.app` link, and one internal link to a `<target>` label on page 2.
-- [ ] Write `preview.spec.ts`:
+- [x] Fixtures. `long.typ`: `#set page(width: 10cm, height: 10cm)` followed by a `#for i in range(60) [...]` loop with a heading, `#lorem(20)` and `#pagebreak(weak: true)`. `links.typ`: one `javascript:alert(1)` link, one `https://typst.app` link, and one internal link to a `<target>` label on page 2.
+- [x] Write `preview.spec.ts`:
   - `shows the template page`: at least one `[data-testid=page] svg` appears, and the preview contains no `script` element.
   - `keeps at most 12 pages rendered`: open `long.typ` through the test hook and scroll to the end; the count of `[data-testid=page] svg` never goes above 12.
   - `blocks javascript links`: click the bad link; the URL doesn't change and `dock-message` shows `MSG.linkBlocked`.

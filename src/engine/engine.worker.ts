@@ -52,15 +52,19 @@ async function handle(msg: ToEngine): Promise<void> {
       send({ t: 'compiled', reqId: msg.reqId, ok, ms: Math.round(performance.now() - started), pages, diagnostics, missingPackages: [] });
       return;
     }
+    case 'renderPages': {
+      const pages = await engine().renderer.renderPages(msg.pages);
+      send({ t: 'pages', reqId: msg.reqId, pages });
+      return;
+    }
     case 'query': {
       const value = await engine().compiler.query(msg.mainFile, msg.selector, msg.field);
       send({ t: 'queryResult', reqId: msg.reqId, value });
       return;
     }
     case 'addPackage':
-    case 'renderPages':
     case 'exportPdf':
-      // Added by later tasks (M3-T05, M1-T08, M1-T11).
+      // Added by later tasks (M3-T05, M1-T11).
       throw new Error(`The engine can't handle "${msg.t}" yet.`);
   }
 }

@@ -1,0 +1,51 @@
+/* Preview (spec §10): pages stacked on --card-background-muted with --shadow-l1, and floating
+   corner groups like gati-chitra's canvas controls. The host stops scrolling itself; the inner
+   scroller does, so the controls stay put while the pages move. */
+.preview-host.preview-root { position: relative; overflow: hidden; }
+
+.preview-scroll {
+  position: absolute; inset: 0; overflow: auto; scrollbar-gutter: stable;
+  background: var(--card-background-muted);
+}
+.preview-scroll:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+/* The padding matches PAD_X and PAD_Y in preview.ts. */
+.preview-pages {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 16px;
+  width: max-content; min-width: 100%; padding: 52px 16px; box-sizing: border-box;
+}
+.preview-page {
+  flex: none; background: #ffffff; box-shadow: var(--shadow-l1);
+}
+.preview-page > svg { display: block; }
+
+.preview-float {
+  position: absolute; z-index: 4;
+  display: flex; align-items: center; gap: 2px; padding: 3px;
+  background: color-mix(in srgb, var(--card-background) 92%, transparent);
+  border: 1px solid var(--line); border-radius: var(--radius-control); box-shadow: var(--shadow-l1);
+}
+.preview-nav { top: 10px; left: 10px; }
+.preview-fit { top: 10px; right: 10px; }
+.preview-zoom { right: 10px; bottom: 10px; }
+.preview-page-indicator, .preview-zoom-level {
+  min-width: 52px; padding: 0 4px; text-align: center; font-size: var(--font-size-xs);
+  font-variant-numeric: tabular-nums; color: var(--text-main); white-space: nowrap;
+}
+.preview-float .icon-btn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--focus-ring) 18%, transparent); color: var(--focus-ring);
+}
+
+.preview-error-badge {
+  position: absolute; z-index: 4; top: 10px; left: 50%; translate: -50% 0;
+  min-height: 30px; padding: 3px 12px; border: 1px solid var(--danger); border-radius: 999px;
+  background: var(--card-background); color: var(--danger); box-shadow: var(--shadow-l1);
+  font-size: var(--font-size-xs); font-weight: 600; cursor: pointer; white-space: nowrap;
+}
+.preview-error-badge[hidden], .preview-progress[hidden] { display: none; }
+
+.preview-progress {
+  position: absolute; z-index: 3; top: 50%; left: 50%; translate: -50% -50%;
+  max-width: calc(100% - 32px); padding: 10px 16px; border: 1px solid var(--line);
+  border-radius: var(--radius-control); background: var(--card-background); box-shadow: var(--shadow-l1);
+  color: var(--text-body); font-size: var(--font-size-sm); text-align: center;
+}
