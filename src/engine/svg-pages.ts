@@ -76,9 +76,14 @@ function usedIds(page: string, byId: Map<string, Def>): Set<string> {
   return used;
 }
 
-const byIdOrder = (a: Def, b: Def) => (a.id ?? '').localeCompare(b.id ?? '');
+const byIdOrder = (a: Def, b: Def) => {
+  const [x, y] = [a.id ?? '', b.id ?? ''];
+  return x < y ? -1 : x > y ? 1 : 0;
+};
 
-export function splitSvgPages(svg: string, sizes: PageSize[]): SvgPages {
+export function splitSvgPages(rendered: string, sizes: PageSize[]): SvgPages {
+  // Location links can sit in definitions too (a link inside a tiling), so the whole SVG is rewritten.
+  const svg = rendered.replace(LOCATION_LINK, 'xlink:href="#loc-$1x$2x$3"');
   const root = ROOT.exec(svg);
   if (!root) throw unexpected('no root element');
   const end = svg.lastIndexOf('</svg>');
@@ -95,7 +100,7 @@ export function splitSvgPages(svg: string, sizes: PageSize[]): SvgPages {
   const cache: string[] = [];
 
   const build = (index: number) => {
-    const body = svg.slice(starts[index], starts[index + 1] ?? end).replace(LOCATION_LINK, 'xlink:href="#loc-$1x$2x$3"');
+    const body = svg.slice(starts[index], starts[index + 1] ?? end);
     if (!body.endsWith('</g>')) throw unexpected(`page ${index + 1} is not one group`);
     const origin = PAGE_ORIGIN.exec(body);
     if (!origin) throw unexpected(`page ${index + 1} has no position`);

@@ -53,6 +53,9 @@ export function createPageView(
   let sizes: PageSize[] = [];
   let zoom = 1;
   let generation = 0;
+  // A render that failed isn't retried, and isn't reported again, until the next document: every
+  // scroll frame would otherwise render the whole document again and repeat the message.
+  let failedGeneration = -1;
   const pages: HTMLElement[] = [];
   const shown = new Map<number, Shown>();
   const inflight = new Set<number>();
@@ -121,6 +124,7 @@ export function createPageView(
   // Pages leave as soon as they are no longer wanted, and arrive only while they still are, so no
   // more than PREVIEW.maxRenderedPages are ever rendered at once.
   const refresh = async () => {
+    if (failedGeneration === generation) return;
     wanted = pickWanted();
     // Deleting the entry being visited is safe while iterating a Map.
     for (const index of shown.keys()) if (!wanted.has(index)) unrender(index);
@@ -132,6 +136,10 @@ export function createPageView(
       const rendered = await render(needed);
       if (asked !== generation) return;
       for (const page of rendered) if (wanted.has(page.index)) place(page);
+    } catch (err) {
+      if (asked !== generation || failedGeneration === asked) return;
+      failedGeneration = asked;
+      onError(err);
     } finally {
       if (asked === generation) for (const i of needed) inflight.delete(i);
     }
@@ -142,7 +150,7 @@ export function createPageView(
     if (frame) return;
     frame = requestAnimationFrame(() => {
       frame = 0;
-      refresh().catch(onError);
+      void refresh();
     });
   };
   const observer = new IntersectionObserver(schedule, { root: scroller, rootMargin: '100% 0px' });

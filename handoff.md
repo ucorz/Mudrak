@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-05 M1-T08-R — Claude Code / Opus 5.5
+- Done: fixed three minor findings from a fresh-context review of M1-T08 (same model family, so the cross-family review is still owed): location links in definitions lose their inline handler too, a failed page render is reported once and not retried every frame, and on phones the preview keeps its page across a recompile while hidden. Two findings are deferred (typst.ts CSS scoping, worker-side hashing). **Not committed:** commit message `fix: address review of M1-T08 [M1-T08-R]`.
+- Files: src/engine/{svg-pages.ts,svg-pages.test.ts}, tests/fixtures/svg-samples.json, src/app/preview/{pages.ts,preview.ts}, tests/e2e/mobile.spec.ts; DECISIONS.md, handoff.md
+- Checks: npm test (147 passed), lint ok, build ok, check:dist ok, e2e chromium (29 passed); preview.spec.ts passes in firefox and webkit (14 passed), mobile.spec.ts in mobile-chrome and mobile-safari (4 passed)
+- Decisions: seven M1-T08-R lines in DECISIONS.md, two of them deferred.
+- Open / next: M1-T10, in progress.
+
 ## 2026-12-05 M1-T09 — Claude Code / Opus 5.5
 - Done: CodeMirror 6 Typst editor (line numbers, bracket matching, auto-close, history, search and replace, comment toggle, lint marks, wrap toggle), the debounced compile scheduler feeding the preview, the diagnostics summary and list with jump-to-line, and the status bar (cursor, words, Typst version, compile time). The editor works while the engine downloads. **Not committed:** commit message `feat(editor): CodeMirror Typst editor with debounced compile and diagnostics [M1-T09]`.
 - Files: src/engine/{scheduler.ts,scheduler.test.ts}, src/core/{words.ts,words.test.ts}, src/app/editor/{editor.ts,editor.css,typst-lang.ts,typst-lang.test.ts,lint.ts,lint.test.ts}, src/app/{diagnostics-view.ts,status.ts,main.ts}, tests/e2e/editor.spec.ts, package.json, package-lock.json; plan checkboxes, DECISIONS.md, handoff.md

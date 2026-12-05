@@ -77,16 +77,24 @@ export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMe
     return size && width > 0 ? fitPageZoom(width, scroller.clientHeight - 2 * PAD_Y, size.width, size.height) : zoom;
   };
 
-  // The scroll anchor (spec §6.7): the page under the top edge and how far down it is.
-  const anchor = () => {
+  // The scroll anchor (spec §6.7): the page under the top edge and how far down it is. On phones the
+  // preview is hidden while the editor tab is open, where nothing has a size, so the last anchor
+  // taken while it showed is kept, and restored when it shows again.
+  type Anchor = { page: number; fraction: number };
+  let lastAnchor: Anchor | null = null;
+  const showing = () => scroller.clientHeight > 0;
+  const anchor = (): Anchor | null => {
+    if (!showing()) return lastAnchor;
     if (view.pageCount() === 0) return null;
     const y = scroller.scrollTop + PAD_Y;
     const page = view.pageAt(y);
     const height = view.pageHeight(page);
     return { page, fraction: height > 0 ? (y - view.pageTop(page)) / height : 0 };
   };
-  const restore = (a: { page: number; fraction: number } | null) => {
-    if (!a || view.pageCount() === 0) return;
+  const restore = (a: Anchor | null) => {
+    if (!a) return;
+    lastAnchor = a;
+    if (!showing() || view.pageCount() === 0) return;
     const page = Math.min(a.page, view.pageCount() - 1);
     scroller.scrollTop = view.pageTop(page) + a.fraction * view.pageHeight(page) - PAD_Y;
   };
@@ -123,6 +131,7 @@ export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMe
   };
 
   scroller.addEventListener('scroll', () => {
+    if (showing()) lastAnchor = anchor();
     if (placedAt !== null && Math.abs(scroller.scrollTop - placedAt) < 2) return;
     placedAt = null;
     current = view.pageAt(scroller.scrollTop + PAD_Y);
@@ -144,7 +153,21 @@ export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMe
     lastWheel = e.timeStamp;
     setZoom(nextZoom(zoom, e.deltaY < 0 ? 1 : -1));
   }, { passive: false });
-  new ResizeObserver(() => { if (typeof mode !== 'number') applyZoom(); }).observe(scroller);
+  let hidden = !showing();
+  new ResizeObserver(() => {
+    if (!showing()) {
+      hidden = true;
+      return;
+    }
+    if (hidden) {
+      hidden = false;
+      const kept = lastAnchor;
+      updateZoom();
+      restore(kept);
+    } else if (typeof mode !== 'number') {
+      applyZoom();
+    }
+  }).observe(scroller);
 
   find('btn-prev-page').addEventListener('click', () => scrollToPage(current - 1));
   find('btn-next-page').addEventListener('click', () => scrollToPage(current + 1));

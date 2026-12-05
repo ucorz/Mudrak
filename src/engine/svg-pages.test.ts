@@ -5,7 +5,7 @@ import { splitSvgPages } from './svg-pages';
 
 // Real renderer output (tests/fixtures/svg-samples.json, captured in M1-T08 with js: false).
 interface Sample { sizes: PageSize[]; svg: string; svgRecompiled?: string }
-const samples = JSON.parse(readFileSync('tests/fixtures/svg-samples.json', 'utf8')) as { links: Sample; rich: Sample };
+const samples = JSON.parse(readFileSync('tests/fixtures/svg-samples.json', 'utf8')) as { links: Sample; rich: Sample; tiling: Sample };
 
 const allPages = (sample: Sample, svg = sample.svg) => {
   const doc = splitSvgPages(svg, sample.sizes);
@@ -39,6 +39,14 @@ describe('splitSvgPages', () => {
 
   // The renderer itself references some glyphs it never defines (glyphs without an outline, such
   // as spaces), so "every one it uses" means every one the document defines.
+  it('rewrites location links inside definitions too, such as a link in a tiling', () => {
+    const { tiling } = samples;
+    expect(tiling.svg).toContain('onclick="handleTypstLocation(this, 2, 0, 0); return false"');
+    const [first] = allPages(tiling);
+    expect(first).toContain('xlink:href="#loc-2x0x0"');
+    expect(first).not.toMatch(/\son[a-z]+=/i);
+  });
+
   it('keeps only the definitions a page uses, and every one it uses', () => {
     for (const sample of [samples.links, samples.rich]) {
       const inDocument = new Set(definedIds(sample.svg));
@@ -60,7 +68,7 @@ describe('splitSvgPages', () => {
   });
 
   it('never contains a script or an event handler', () => {
-    for (const page of [...allPages(samples.links), ...allPages(samples.rich)]) {
+    for (const page of [...allPages(samples.links), ...allPages(samples.rich), ...allPages(samples.tiling)]) {
       expect(page).not.toMatch(/<script|\son[a-z]+=/i);
     }
   });
