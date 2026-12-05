@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-05 M1-T02 — Claude Code / Opus 5.5
+- Done: core contracts: constants, messages, data types and the engine worker protocol, with tests. **Not committed:** the owner commits. The commit message is `feat(core): constants, messages, types and engine protocol [M1-T02]`.
+- Files: src/core/constants.ts, src/core/messages.ts, src/core/types.ts, src/engine/protocol.ts, src/core/constants.test.ts, src/core/messages.test.ts; plan checkboxes, DECISIONS.md, handoff.md
+- Checks: npm test (22 passed), lint ok, build ok
+- Decisions: four M1-T02 lines in DECISIONS.md (marker word split in the test, message parameter types, no key for the `Reload` button, `satisfies` on `MSG.sync`).
+- Open / next: M1-T03 (header, tokens and theme) once the owner has committed. Index §8 lets M1-T05 run alongside M1-T03 in a worktree, at the owner's choice.
+
 ## 2026-12-05 M1-T01 — Claude Code / Opus 5.5
 - Done: bootstrapped npm, TypeScript 7, Vite 8, Vitest, Playwright and oxlint on branch `m1-foundation`; repo tests and a smoke e2e test. **Not committed:** the owner makes every `git add`, commit and push. The commit message is `chore: bootstrap Mudrak repository [M1-T01]`.
 - Files: package.json, package-lock.json, .npmrc, .nvmrc, LICENSE, tsconfig.json, vite.config.ts, playwright.config.ts, index.html, src/vite-env.d.ts, src/app/main.ts, src/repo.test.ts, tests/e2e/smoke.spec.ts, scripts/check-dist.mjs, .env, .env.example; plan checkboxes, DECISIONS.md, handoff.md

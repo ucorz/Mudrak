@@ -23,3 +23,7 @@ One line per decision, in the form `<task-id>: chose X because Y`. Add new lines
 - M1-T01: chose to count every `.ts` file under `src/`, tests included, in the `source files are short` test, because the card says "every .ts file" and AGENTS.md §9.4 has no exception for tests (gati-chitra skipped `.test.ts`).
 - M1-T01: chose `width=device-width, initial-scale=1` for the viewport meta, because the card names the tag but not its content and this is the standard value.
 - M1-T01: chose to leave the task's changes uncommitted, because the owner said on 2026-12-05 that they make every `git add`, commit and push themselves (AGENTS.md §8).
+- M1-T02: chose to build the forbidden marker word in `src/core/messages.test.ts` from two strings, because `src/repo.test.ts` rejects that word in every file under `src/` except itself.
+- M1-T02: chose `skipTooLarge(limit: string)` (an already formatted size), and numbers for `offlinePreparing` and `offlineNeedsPackages`, because spec §14 shows `{l}` as display text and M3-T02 calls `offlinePreparing(16)` and `offlineNeedsPackages(1)`.
+- M1-T02: chose no `MSG` key for the update toast's `Reload` button, because spec §14 lists it as a button label rather than a key, and M1-T12 and M3-T02 pass the literal `'Reload'`.
+- M1-T02: chose `satisfies Record<SyncStatus, string>` for `MSG.sync`, so the type check fails if a status label is missing or extra.

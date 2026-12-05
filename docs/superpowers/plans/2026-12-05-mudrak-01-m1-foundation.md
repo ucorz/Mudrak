@@ -116,8 +116,8 @@ Index §3 applies to every task. M1 adds two rules:
 **Interfaces:** exactly the exports listed for these four modules in index §4.
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `constants.test.ts`:
     - `LIMITS.maxFileBytes` is `52428800`;
     - `TIMING.compileTimeoutMs` is `20000`;
@@ -132,8 +132,8 @@ Index §3 applies to every task. M1 adds two rules:
     - `MSG.packageMissing('@preview/cetz:0.4.2')` is `"@preview/cetz:0.4.2 isn't downloaded yet. Connect to the internet once to fetch it."`;
     - every string in `MSG` is non-empty and contains neither `Typst Studio` nor `TODO`;
     - `Object.keys(MSG.sync)` equals the eight `SyncStatus` values.
-- [ ] Run `npx vitest run src/core` and check they fail because the modules are missing.
-- [ ] Create `src/core/constants.ts` with exactly this content:
+- [x] Run `npx vitest run src/core` and check they fail because the modules are missing.
+- [x] Create `src/core/constants.ts` with exactly this content:
   ```ts
   const MiB = 1024 * 1024;
   export const BRAND = {
@@ -190,19 +190,19 @@ Index §3 applies to every task. M1 adds two rules:
     'DejaVuSansMono.ttf', 'DejaVuSansMono-Bold.ttf', 'DejaVuSansMono-Oblique.ttf', 'DejaVuSansMono-BoldOblique.ttf',
   ] as const;
   ```
-- [ ] Create `src/core/messages.ts` exporting `MSG`. Copy every key and text from spec §14's message table. Templated messages are functions, and `engineLoading` formats both numbers with `toFixed(1)`. Add these keys:
+- [x] Create `src/core/messages.ts` exporting `MSG`. Copy every key and text from spec §14's message table. Templated messages are functions, and `engineLoading` formats both numbers with `toFixed(1)`. Add these keys:
   - `engineFailed: 'The Typst engine failed to start. Reload the page to try again.'`
   - `packageDownloading: (spec: string) => \`Downloading ${spec}…\``
   - `clientIdInvalid: "That doesn't look like a Google OAuth Client ID."`
   - `mainFileDeleted: 'The main file was deleted. Choose a new main file in the Explorer.'`
   - `sync`, a record from each `SyncStatus` to its label: `Not connected`, `Synced`, `Syncing…`, `Changes not synced`, `Offline`, `Conflict`, `Reconnect needed`, `Sync error`.
-- [ ] Create `src/core/types.ts`. Copy spec §15's code block exactly (it already includes `Diagnostic`, `PageSize` and `NewFile`; check them against this list):
+- [x] Create `src/core/types.ts`. Copy spec §15's code block exactly (it already includes `Diagnostic`, `PageSize` and `NewFile`; check them against this list):
   - `export interface Diagnostic { path: string; package?: string; severity: 'error' | 'warning'; message: string; line: number; col: number; endLine: number; endCol: number }` (1-based lines and columns);
   - `export interface PageSize { width: number; height: number }` (points);
   - `export interface NewFile { path: string; text?: string; blob?: Blob; id?: FileId }` (a given `id` is kept; M5 uses it to keep Drive identities).
-- [ ] Create `src/engine/protocol.ts`. Copy every type in spec §5's protocol block, each exported: `ToEngine`, `FromEngine`, `EngineFile`, `PackageBlob`, `RenderedPage` (`{ index: number; svg: string }`) and `EngineProgress` (`{ phase: 'engine' | 'fonts'; loaded: number; total: number }`). Import `Diagnostic` and `PageSize` from `../core/types`.
-- [ ] Run the tests and see them pass. Checks: `npm run lint && npm test && npm run build`.
-- [ ] Record, then commit: `feat(core): constants, messages, types and engine protocol [M1-T02]`
+- [x] Create `src/engine/protocol.ts`. Copy every type in spec §5's protocol block, each exported: `ToEngine`, `FromEngine`, `EngineFile`, `PackageBlob`, `RenderedPage` (`{ index: number; svg: string }`) and `EngineProgress` (`{ phase: 'engine' | 'fonts'; loaded: number; total: number }`). Import `Diagnostic` and `PageSize` from `../core/types`.
+- [x] Run the tests and see them pass. Checks: `npm run lint && npm test && npm run build`.
+- [x] Record, then commit: `feat(core): constants, messages, types and engine protocol [M1-T02]`
 
 **Done when:** the tests pass; `src/core/*` and `src/engine/protocol.ts` import nothing outside `src/core` and `src/engine`.
 

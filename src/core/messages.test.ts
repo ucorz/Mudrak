@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { MSG } from './messages';
+import type { SyncStatus } from './types';
+
+// Built from two parts because src/repo.test.ts rejects the marker word anywhere under src/.
+const FORBIDDEN = ['Typst Studio', 'TO' + 'DO'];
+
+const SYNC_STATUSES: SyncStatus[] = [
+  'not-connected', 'synced', 'syncing', 'changes-not-synced', 'offline', 'conflict', 'reconnect-needed', 'error',
+];
+
+// Templated messages are called with a number for every parameter: numbers format with toFixed,
+// and template strings accept them too.
+function allStrings(value: unknown): string[] {
+  if (typeof value === 'string') return [value];
+  if (typeof value === 'function') {
+    const fn = value as (...args: number[]) => unknown;
+    return allStrings(fn(...Array<number>(fn.length).fill(7)));
+  }
+  if (value !== null && typeof value === 'object') return Object.values(value).flatMap(allStrings);
+  return [];
+}
+
+describe('messages', () => {
+  it('engineLoading formats both sizes with one decimal', () => {
+    expect(MSG.engineLoading(4.1, 10.9)).toBe('Loading Typst engine… 4.1 / 10.9 MB');
+  });
+
+  it('packageMissing names the package spec', () => {
+    expect(MSG.packageMissing('@preview/cetz:0.4.2')).toBe(
+      "@preview/cetz:0.4.2 isn't downloaded yet. Connect to the internet once to fetch it.",
+    );
+  });
+
+  it('every message is non-empty and free of old names and markers', () => {
+    const texts = allStrings(MSG);
+    expect(texts.length).toBeGreaterThan(0);
+    for (const text of texts) {
+      expect(text.length, 'empty message').toBeGreaterThan(0);
+      for (const bad of FORBIDDEN) expect(text, `"${text}" contains "${bad}"`).not.toContain(bad);
+    }
+  });
+
+  it('sync labels cover the eight SyncStatus values', () => {
+    expect(Object.keys(MSG.sync)).toEqual(SYNC_STATUSES);
+  });
+});
