@@ -39,10 +39,10 @@ Index §3 applies to every task. M1 adds two rules:
 **Interfaces:** npm scripts `dev`, `build`, `preview`, `test`, `test:e2e`, `lint`, `check:dist`; the build-time constant `__APP_VERSION__` (the `package.json` version).
 
 **Steps:**
-- [ ] Brief (AGENTS.md §2.2). Then create the branch: `git switch -c m1-foundation main`.
-- [ ] Clone the reference app outside the repo (never commit it): `git clone --depth 1 https://github.com/U77w41/gati-chitra.git ../gati-chitra-ref`
-- [ ] Write `.npmrc` with exactly two lines, `save-exact=true` and `ignore-scripts=true`. Copy `.nvmrc` and `LICENSE` from `../gati-chitra-ref/` unchanged (the owner's usual licence).
-- [ ] Create `package.json` with exactly this content. Don't run `npm init`; the installs below add the dependency blocks.
+- [x] Brief (AGENTS.md §2.2). Then create the branch: `git switch -c m1-foundation main`.
+- [x] Clone the reference app outside the repo (never commit it): `git clone --depth 1 https://github.com/U77w41/gati-chitra.git ../gati-chitra-ref`
+- [x] Write `.npmrc` with exactly two lines, `save-exact=true` and `ignore-scripts=true`. Copy `.nvmrc` and `LICENSE` from `../gati-chitra-ref/` unchanged (the owner's usual licence).
+- [x] Create `package.json` with exactly this content. Don't run `npm init`; the installs below add the dependency blocks.
   ```json
   {
     "name": "mudrak",
@@ -62,9 +62,9 @@ Index §3 applies to every task. M1 adds two rules:
   }
   ```
   M1-T07 adds the worker type check to `build`, and M1-T12 the service-worker one, when those files first exist (`tsc` fails on a config whose `include` matches nothing).
-- [ ] Install the dev tools: `npm install -D typescript@7.0.2 vite@8.4.1 vitest@5.1.2 @playwright/test@1.65.2 @axe-core/playwright@4.14.1 oxlint@1.96.0 @types/node@26.6.6`
-- [ ] `tsconfig.json`: copy gati-chitra's (it includes `src`, `tests`, `scripts` and both config files, with `types: ["node"]`), and set `"exclude": ["src/sw", "src/**/*.worker.ts"]`.
-- [ ] `vite.config.ts`, adapted from gati-chitra's (`defineConfig` from `vitest/config`), with no plugins yet (M1-T12 adds them):
+- [x] Install the dev tools: `npm install -D typescript@7.0.2 vite@8.4.1 vitest@5.1.2 @playwright/test@1.65.2 @axe-core/playwright@4.14.1 oxlint@1.96.0 @types/node@26.6.6`
+- [x] `tsconfig.json`: copy gati-chitra's (it includes `src`, `tests`, `scripts` and both config files, with `types: ["node"]`), and set `"exclude": ["src/sw", "src/**/*.worker.ts"]`.
+- [x] `vite.config.ts`, adapted from gati-chitra's (`defineConfig` from `vitest/config`), with no plugins yet (M1-T12 adds them):
   ```ts
   import fs from 'node:fs';
   import { defineConfig } from 'vitest/config';
@@ -79,13 +79,13 @@ Index §3 applies to every task. M1 adds two rules:
     test: { environment: 'node', include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'] },
   });
   ```
-- [ ] `src/vite-env.d.ts`: `/// <reference types="vite/client" />` and `declare const __APP_VERSION__: string;`
-- [ ] `playwright.config.ts`: copy gati-chitra's (five projects; the mobile projects run only `mobile.spec.ts`; the macOS home-folder fix at the top). Change the web server command to `npm run build && npm run preview -- --port 4173 --strictPort`.
-- [ ] `index.html`: `<!doctype html>`, `<html lang="en" data-scheme="light">`, a head with `<meta charset="utf-8">`, the viewport meta and `<title>Mudrak</title>`. The body holds `<header id="site-header" data-testid="site-header"></header>`, `<main id="app"></main>` and `<script type="module" src="/src/app/main.ts"></script>`.
-- [ ] `src/app/main.ts`: `document.documentElement.dataset.app = 'mudrak';`
-- [ ] `scripts/check-dist.mjs`, first version: exit code 1 unless `dist/index.html` exists and contains `<title>Mudrak</title>`. M1-T12 extends it.
-- [ ] `.env` and `.env.example` hold the same three lines: `VITE_SITE_URL=https://ucorz.github.io/Mudrak/`, `VITE_SOURCE_URL=https://github.com/ucorz/Mudrak` and `VITE_GOOGLE_CLIENT_ID=`. In `.env.example`, add a comment line saying the Client ID is public and that secrets never go in these files.
-- [ ] Write `src/repo.test.ts` (port gati-chitra's `src/repo.test.ts`) with these tests:
+- [x] `src/vite-env.d.ts`: `/// <reference types="vite/client" />` and `declare const __APP_VERSION__: string;`
+- [x] `playwright.config.ts`: copy gati-chitra's (five projects; the mobile projects run only `mobile.spec.ts`; the macOS home-folder fix at the top). Change the web server command to `npm run build && npm run preview -- --port 4173 --strictPort`.
+- [x] `index.html`: `<!doctype html>`, `<html lang="en" data-scheme="light">`, a head with `<meta charset="utf-8">`, the viewport meta and `<title>Mudrak</title>`. The body holds `<header id="site-header" data-testid="site-header"></header>`, `<main id="app"></main>` and `<script type="module" src="/src/app/main.ts"></script>`.
+- [x] `src/app/main.ts`: `document.documentElement.dataset.app = 'mudrak';`
+- [x] `scripts/check-dist.mjs`, first version: exit code 1 unless `dist/index.html` exists and contains `<title>Mudrak</title>`. M1-T12 extends it.
+- [x] `.env` and `.env.example` hold the same three lines: `VITE_SITE_URL=https://ucorz.github.io/Mudrak/`, `VITE_SOURCE_URL=https://github.com/ucorz/Mudrak` and `VITE_GOOGLE_CLIENT_ID=`. In `.env.example`, add a comment line saying the Client ID is public and that secrets never go in these files.
+- [x] Write `src/repo.test.ts` (port gati-chitra's `src/repo.test.ts`) with these tests:
   - `kit files exist`: AGENTS.md, CLAUDE.md, GEMINI.md, DECISIONS.md, handoff.md, README.md, LICENSE, the spec, the index, the six milestone files and `docs/notes/typst-ts-api.md`.
   - `AGENTS.md names the skills and the plan`: it contains `superpowers`, `humanizer`, `brainstorming`, `writing-plans`, `executing-plans`, `test-driven-development`, `systematic-debugging`, `verification-before-completion`, `requesting-code-review`, `npx skills add blader/humanizer` and `2026-12-05-mudrak-00-index.md`.
   - `CLAUDE.md imports AGENTS.md`: it contains `@AGENTS.md` and `/plugin install superpowers@claude-plugins-official`.
@@ -96,11 +96,11 @@ Index §3 applies to every task. M1 adds two rules:
   - `source files are short`: every `.ts` file under `src/` has fewer than 300 lines.
   - `no TODO or FIXME`: no file under `src/` other than `src/repo.test.ts` contains `TODO` or `FIXME`.
   - `README keeps the owner's lines`: the first line of `README.md` is `# Mudrak`.
-- [ ] `tests/e2e/smoke.spec.ts`, test `loads the app`: open `./`, expect the title `Mudrak` and `html[data-app="mudrak"]`.
-- [ ] Run `npm test`. Fix the files until every repo test passes. Don't change the tests to fit.
+- [x] `tests/e2e/smoke.spec.ts`, test `loads the app`: open `./`, expect the title `Mudrak` and `html[data-app="mudrak"]`.
+- [x] Run `npm test`. Fix the files until every repo test passes. Don't change the tests to fit.
 - [ ] `npx playwright install chromium firefox webkit` (first time on the machine).
-- [ ] Checks: `npm run lint && npm test && npm run build && npm run check:dist && npm run test:e2e -- --project=chromium`
-- [ ] Record (AGENTS.md §2.8), then commit: `chore: bootstrap Mudrak repository [M1-T01]`
+- [x] Checks: `npm run lint && npm test && npm run build && npm run check:dist && npm run test:e2e -- --project=chromium`
+- [x] Record (AGENTS.md §2.8), then commit: `chore: bootstrap Mudrak repository [M1-T01]`
 
 **Done when:** all five commands pass; `git diff main -- README.md` is empty; `git status` is clean after the commit.
 

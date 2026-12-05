@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-05 M1-T01 — Claude Code / Opus 5.5
+- Done: bootstrapped npm, TypeScript 7, Vite 8, Vitest, Playwright and oxlint on branch `m1-foundation`; repo tests and a smoke e2e test. **Not committed:** the owner makes every `git add`, commit and push. The commit message is `chore: bootstrap Mudrak repository [M1-T01]`.
+- Files: package.json, package-lock.json, .npmrc, .nvmrc, LICENSE, tsconfig.json, vite.config.ts, playwright.config.ts, index.html, src/vite-env.d.ts, src/app/main.ts, src/repo.test.ts, tests/e2e/smoke.spec.ts, scripts/check-dist.mjs, .env, .env.example; plan checkboxes, DECISIONS.md, handoff.md
+- Checks: npm test (10 passed), lint ok, build ok, check:dist ok, e2e chromium (1 passed)
+- Decisions: three M1-T01 lines in DECISIONS.md (line-count test covers test files, viewport content, changes left uncommitted).
+- Open / next: M1-T02 (core contracts), once the owner has committed M1-T01. The reference app is cloned at `../gati-chitra-ref`. Node is 26 (`.nvmrc`). Chromium 1255 is installed for Playwright. Firefox 1572 and WebKit 2388 were still downloading at the end of the session, so their plan step stays unticked: run `npx playwright install firefox webkit` if they're missing, before any run across all browsers (M1-T13 at the latest). Because the owner commits, the AGENTS.md §1.6 check only sees a task as done after their commit: check this file and `git status` first.
+
 ## 2026-12-05 setup — owner
 - Done: added the agent kit (spec, plan, engine notes, agent rules) on `main`. There is no code yet.
 - Files: AGENTS.md, CLAUDE.md, GEMINI.md, .gitignore, DECISIONS.md, handoff.md, docs/

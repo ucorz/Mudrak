@@ -20,3 +20,6 @@ One line per decision, in the form `<task-id>: chose X because Y`. Add new lines
 
 ## Build log
 
+- M1-T01: chose to count every `.ts` file under `src/`, tests included, in the `source files are short` test, because the card says "every .ts file" and AGENTS.md §9.4 has no exception for tests (gati-chitra skipped `.test.ts`).
+- M1-T01: chose `width=device-width, initial-scale=1` for the viewport meta, because the card names the tag but not its content and this is the standard value.
+- M1-T01: chose to leave the task's changes uncommitted, because the owner said on 2026-12-05 that they make every `git add`, commit and push themselves (AGENTS.md §8).
