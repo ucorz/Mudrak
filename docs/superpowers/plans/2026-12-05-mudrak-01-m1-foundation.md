@@ -377,17 +377,17 @@ export function mountLayout(root: HTMLElement): LayoutApi;
 **Interfaces:** `public/fonts/manifest.json` has the shape `{ "version": 1, "lazy": boolean, "fonts": [{ "file": string, "info"?: unknown }] }`, in `FONT_FILES` order.
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing test `scripts/fonts.test.ts`:
+- [x] Brief.
+- [x] Write the failing test `scripts/fonts.test.ts`:
   - every name in `FONT_FILES` exists in `public/fonts/` and is larger than 10 KB;
   - its SHA-256 equals the value in `scripts/fonts.lock.json`;
   - `manifest.json` lists exactly `FONT_FILES`, in order;
   - when `lazy` is true, every entry has `info`.
-- [ ] `fetch-fonts.mjs`: download `https://raw.githubusercontent.com/typst/typst-assets/${ENGINE.assetsTag}/files/fonts/<file>` for every name into `public/fonts/`. With `--update` it writes the lock file; without it, it fails if any hash differs. Run it with `--update` once.
-- [ ] `font-manifest.mjs`: in Node, initialise `createTypstFontBuilder()` with the compiler WASM read from `node_modules`, call `getFontInfo` for each file, and write the manifest with `lazy: true`. If `getFontInfo` can't run in Node, write the entries without `info` and set `lazy: false`. In that case, add `M1-T06: fonts preload eagerly because <reason>` to `DECISIONS.md` (spec §6.3 allows this).
-- [ ] Copy the three licence texts. Libertinus: SIL OFL 1.1. New Computer Modern: GUST Font License. DejaVu: the Bitstream Vera / DejaVu licence. Take them from the upstream font projects or the typst-assets repository.
-- [ ] Run the tests and see them pass. Checks: `npm run lint && npm test && npm run build && npm run check:dist`
-- [ ] Record, then commit: `feat(fonts): vendor Typst default fonts with manifest and licences [M1-T06]`
+- [x] `fetch-fonts.mjs`: download `https://raw.githubusercontent.com/typst/typst-assets/${ENGINE.assetsTag}/files/fonts/<file>` for every name into `public/fonts/`. With `--update` it writes the lock file; without it, it fails if any hash differs. Run it with `--update` once.
+- [x] `font-manifest.mjs`: in Node, initialise `createTypstFontBuilder()` with the compiler WASM read from `node_modules`, call `getFontInfo` for each file, and write the manifest with `lazy: true`. If `getFontInfo` can't run in Node, write the entries without `info` and set `lazy: false`. In that case, add `M1-T06: fonts preload eagerly because <reason>` to `DECISIONS.md` (spec §6.3 allows this).
+- [x] Copy the three licence texts. Libertinus: SIL OFL 1.1. New Computer Modern: GUST Font License. DejaVu: the Bitstream Vera / DejaVu licence. Take them from the upstream font projects or the typst-assets repository.
+- [x] Run the tests and see them pass. Checks: `npm run lint && npm test && npm run build && npm run check:dist`
+- [x] Record, then commit: `feat(fonts): vendor Typst default fonts with manifest and licences [M1-T06]`
 
 **Done when:** 17 fonts and 3 licences are committed; the lock and the manifest match; the tests pass.
 

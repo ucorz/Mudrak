@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-05 M1-T06 — Claude Code / Opus 5.5
+- Done: vendored the 17 default fonts from typst-assets v0.15.1 (9.3 MiB) with a SHA-256 lock, a lazy font manifest built with `getFontInfo` in Node, and the three licences. **Not committed:** commit message `feat(fonts): vendor Typst default fonts with manifest and licences [M1-T06]`.
+- Files: scripts/{fetch-fonts.mjs,fonts.lock.json,font-manifest.mjs,fonts.test.ts}, public/fonts/ (17 fonts, manifest.json, LICENSES/{OFL-Libertinus.txt,GUST-NewCM.txt,DejaVu.txt}), package.json; plan checkboxes, DECISIONS.md, handoff.md
+- Checks: npm test (59 passed), lint ok, build ok, check:dist ok
+- Decisions: four M1-T06 lines in DECISIONS.md.
+- Open / next: M1-T07 (engine worker), tier 3. Notes for it: register fonts with `loadFonts(manifest.fonts.map(f => ({ info: f.info, url: BASE_URL + 'fonts/' + f.file })))`; lazy fonts fail silently with empty bytes; wasm-bindgen logs "using deprecated parameters for the initialization function" when `getModule` returns raw bytes (harmless).
+
 ## 2026-12-05 M1-T05 — Claude Code / Opus 5.5
 - Done: installed typst.ts 0.8.0-rc4 (three packages), checked every line of the engine notes against `node_modules` (28 ok, 8 changed, none left `[?]`), recorded the WASM sizes. Nothing in spec §6 breaks. **Not committed:** commit message `docs(engine): verify typst.ts API notes and record engine sizes [M1-T05]`.
 - Files: package.json, package-lock.json, docs/notes/typst-ts-api.md, src/repo.test.ts, scripts/measure-engine.mjs, scripts/engine-sizes.json; plan checkboxes, DECISIONS.md, handoff.md
