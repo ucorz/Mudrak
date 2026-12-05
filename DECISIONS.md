@@ -32,3 +32,9 @@ One line per decision, in the form `<task-id>: chose X because Y`. Add new lines
 - M1-T03: chose gati-chitra's logo paths (512 viewBox, 32px) as the Gati-chitra tool icon, because gati-chitra's `icons.ts` has no tool icon for itself.
 - M1-T03: chose to have `getSetting` and `setSetting` call `safeStore()` on every call (no cached store), so tests can swap the store; the probe costs one write and one remove.
 - M1-T03: chose to add `class="site-header"` to the header in `index.html`, because `chrome.css` styles `.site-header`, as in gati-chitra's page.
+- M1-T01: Firefox 1572 and WebKit 2388 finished installing during M1-T04, so the browser-install step is now ticked.
+- M1-T04: chose to put the dock's toggle, message slot and actions in its title row, with an empty collapsible body for later, as in gati-chitra's dock (Share and Export sit at the right of its title row), so messages and Export stay reachable when the dock is collapsed.
+- M1-T04: chose to pick the phone card in CSS from the workspace's `data-panel` attribute instead of setting `hidden` on cards, so moving between phone and desktop widths needs no resize listener; phones open on the Editor tab.
+- M1-T04: chose a fraction (0.2 to 0.8, two decimals) for `splitter-right`'s `aria-valuenow`, and to store the split rounded to three decimals so repeated 0.02 steps don't add float noise.
+- M1-T04: chose pointer capture on the handle in `setupSplitter` instead of gati-chitra's window listeners, so the module needs no `window` and the fake-handle test covers dragging.
+- M1-T04: chose to make `LayoutApi.explorer`, `editor` and `preview` the content hosts inside each card (M1-T08 and M1-T09 mount into them), and to keep the Mod+\ listener in `layout.ts` until M4-T04's command registry.

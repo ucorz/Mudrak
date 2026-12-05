@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-05 M1-T04 — Claude Code / Opus 5.5
+- Done: three-card studio layout (Explorer, Editor with status bar, Preview with the "Sync & export" dock), two keyboard splitters, phone tabs, remembered layout and dock state, Mod+\ toggles the explorer. **Not committed:** commit message `feat(app): three-card studio layout with splitters and phone tabs [M1-T04]`.
+- Files: src/app/{layout-math.ts,layout-math.test.ts,splitter.ts,splitter.test.ts,layout.ts,shell.css,main.ts}, tests/e2e/{layout.spec.ts,mobile.spec.ts}; plan checkboxes (also the M1-T01 browser-install step), DECISIONS.md, handoff.md
+- Checks: npm test (53 passed), lint ok, build ok, check:dist ok, e2e chromium + mobile-chrome (13 passed, axe clean)
+- Decisions: six lines in DECISIONS.md (one M1-T01, five M1-T04).
+- Open / next: M1-T05 (engine API notes). Firefox and WebKit are installed now.
+
 ## 2026-12-05 M1-T03 — Claude Code / Opus 5.5
 - Done: ported gati-chitra's header, tokens, theme switch and control styles, with the ucorz mark and "Mudrak"; added the settings helpers and `escapeXml`. Fixed the My Other Tools entries overlapping (a gati-chitra bug). **Not committed:** commit message `feat(app): port gati-chitra header, tokens and theme [M1-T03]`.
 - Files: src/app/{tokens.css,chrome.css,style.css,icons.ts,message.ts,scheme.ts,scheme.test.ts,chrome.ts,chrome.test.ts,settings.ts,settings.test.ts,main.ts}, src/core/{escape.ts,escape.test.ts}, public/theme-init.js, public/brand/ucorz.svg, tests/e2e/chrome.spec.ts, index.html, package.json, package-lock.json; plan checkboxes, DECISIONS.md, handoff.md

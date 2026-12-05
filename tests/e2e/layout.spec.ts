@@ -1,0 +1,65 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test } from '@playwright/test';
+
+test.describe('studio layout', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+  });
+
+  test('three cards on desktop', async ({ page }) => {
+    await page.goto('./');
+    for (const id of ['card-explorer', 'card-editor', 'card-preview', 'dock', 'status-bar']) {
+      await expect(page.getByTestId(id)).toBeVisible();
+    }
+    for (const id of ['phone-tab-files', 'phone-tab-editor', 'phone-tab-preview']) {
+      await expect(page.getByTestId(id)).toBeHidden();
+    }
+  });
+
+  test('splitter moves with arrow keys', async ({ page }) => {
+    await page.goto('./');
+    const explorer = page.getByTestId('card-explorer');
+    const before = (await explorer.boundingBox())!.width;
+    await page.getByTestId('splitter-left').focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(async () => (await explorer.boundingBox())!.width).toBe(before + 32);
+
+    await page.reload();
+    await expect.poll(async () => (await page.getByTestId('card-explorer').boundingBox())!.width).toBe(before + 32);
+  });
+
+  test('dock collapses and remembers', async ({ page }) => {
+    await page.goto('./');
+    const toggle = page.getByTestId('dock-toggle');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('#dock-body')).toBeVisible();
+
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#dock-body')).toBeHidden();
+
+    await page.reload();
+    await expect(page.getByTestId('dock-toggle')).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#dock-body')).toBeHidden();
+    await expect(page.getByTestId('dock-message')).toHaveAttribute('aria-live', 'polite');
+  });
+
+  test('Mod+\\ toggles the explorer', async ({ page }) => {
+    await page.goto('./');
+    const explorer = page.getByTestId('card-explorer');
+    await expect(explorer).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+Backslash');
+    await expect(explorer).toBeHidden();
+    await expect(page.getByTestId('card-editor')).toBeVisible();
+    await page.keyboard.press('ControlOrMeta+Backslash');
+    await expect(explorer).toBeVisible();
+  });
+
+  test('axe finds no violations on the empty shell', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.getByTestId('card-editor')).toBeVisible();
+    const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+    expect(results.violations).toEqual([]);
+  });
+});

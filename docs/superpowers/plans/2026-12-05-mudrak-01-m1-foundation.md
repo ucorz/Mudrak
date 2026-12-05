@@ -98,7 +98,7 @@ Index §3 applies to every task. M1 adds two rules:
   - `README keeps the owner's lines`: the first line of `README.md` is `# Mudrak`.
 - [x] `tests/e2e/smoke.spec.ts`, test `loads the app`: open `./`, expect the title `Mudrak` and `html[data-app="mudrak"]`.
 - [x] Run `npm test`. Fix the files until every repo test passes. Don't change the tests to fit.
-- [ ] `npx playwright install chromium firefox webkit` (first time on the machine).
+- [x] `npx playwright install chromium firefox webkit` (first time on the machine).
 - [x] Checks: `npm run lint && npm test && npm run build && npm run check:dist && npm run test:e2e -- --project=chromium`
 - [x] Record (AGENTS.md §2.8), then commit: `chore: bootstrap Mudrak repository [M1-T01]`
 
@@ -312,8 +312,8 @@ export function mountLayout(root: HTMLElement): LayoutApi;
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `layout-math.test.ts`:
     - `clampExplorerWidth(100)` is 180, `(500)` is 420 and `(300)` is 300;
     - `clampSplit(0.1)` is 0.2 and `clampSplit(0.9)` is 0.8;
@@ -328,15 +328,15 @@ export function mountLayout(root: HTMLElement): LayoutApi;
     - `Mod+\ toggles the explorer`.
     - `axe finds no violations on the empty shell` (`@axe-core/playwright`, tags `wcag2a` and `wcag2aa`).
   - `mobile.spec.ts` (runs in the `mobile-chrome` and `mobile-safari` projects only): `phone shows one panel`: the three phone tabs are visible and exactly one card is visible; tapping `phone-tab-preview` shows `card-preview`.
-- [ ] Run the tests and see them fail.
-- [ ] Implement:
+- [x] Run the tests and see them fail.
+- [x] Implement:
   - `layout.ts` builds spec §10's wireframe with the index §5 test ids: the Explorer card, the Editor card (with `editor-tabs`, the editor host, the diagnostics area and `status-bar` with its six `status-*` spans), and the Preview card with the dock under it. The dock has a title "Sync & export", `dock-toggle`, `dock-message` (`aria-live="polite"`) and an actions area (`dockActions`) that later tasks fill.
   - Two splitters: `splitter-left` sets the explorer width in px (`step` `LAYOUT.splitterStepPx`); `splitter-right` sets the editor/preview split as a fraction (`step` 0.02). Both have `role="separator"` and `aria-valuenow`, and a double-click resets them to `DEFAULT_LAYOUT`.
   - Below `LAYOUT.phoneMaxWidth` px, the phone tabs show and `showPanel` shows one card at a time; the editor is 60dvh high.
   - Persist the layout under `SETTINGS_KEYS.layout` and the dock state under `SETTINGS_KEYS.dock` with the `settings.ts` helpers.
   - `main.ts` calls `mountLayout`, then `setMessageElement(layout.dockMessage)`.
-- [ ] Checks: `npm run lint && npm test && npm run build && npm run check:dist && npm run test:e2e -- --project=chromium --project=mobile-chrome`
-- [ ] Record, then commit: `feat(app): three-card studio layout with splitters and phone tabs [M1-T04]`
+- [x] Checks: `npm run lint && npm test && npm run build && npm run check:dist && npm run test:e2e -- --project=chromium --project=mobile-chrome`
+- [x] Record, then commit: `feat(app): three-card studio layout with splitters and phone tabs [M1-T04]`
 
 **Done when:** the layout matches spec §10 on desktop and phone; axe is clean; the tests pass.
 
