@@ -1,0 +1,233 @@
+/* Page frame copied from the author's diff-checker site. Colours come from tokens.css only. */
+*,
+*::before,
+*::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  margin: 0;
+  background: var(--body-background);
+  color: var(--text-body);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+a { color: inherit; }
+button { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+.theme-ready body,
+.theme-ready .site-header,
+.theme-ready .switcher,
+.theme-ready .card,
+.theme-ready .btn-primary,
+.theme-ready .btn-secondary {
+  transition: background-color .3s, color .3s, border-color .3s, box-shadow .3s;
+}
+
+.container,
+.container-wide { width: 100%; max-width: 100%; padding: 0 var(--gutter); margin: 0 auto; }
+
+.card {
+  padding: 24px;
+  background: var(--card-background);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-l1);
+}
+.btn-primary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 10px 20px; border: none;
+  border-radius: var(--radius-card);
+  background: var(--accent); color: var(--accent-text);
+  box-shadow: var(--shadow-l1); font-weight: 700; cursor: pointer;
+}
+.btn-secondary {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 36px; padding: 6px 14px;
+  border: 1px solid var(--border); border-radius: var(--radius-control);
+  background: var(--card-background); color: var(--text-main);
+  font-weight: 600; cursor: pointer;
+}
+.btn-secondary:hover { border-color: var(--border-strong); background: var(--card-background-muted); }
+.btn-primary:disabled,
+.btn-secondary:disabled { opacity: .5; cursor: not-allowed; }
+
+/* ---- header ---- */
+/* One slim row: the logo and name on the left, then icon-only controls whose names show on hover
+   or keyboard focus (.action-btn and .action-label in style.css). */
+.site-header { position: relative; background: var(--card-background); border-bottom: 1px solid var(--line); }
+.header-inner { display: flex; align-items: center; gap: 4px; min-height: 48px; padding-top: 6px; padding-bottom: 6px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: auto; text-decoration: none; }
+.brand-icon { width: 28px; height: 28px; flex-shrink: 0; color: var(--accent); }
+.brand-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.brand-name { color: var(--accent); font-size: 16px; font-weight: 700; white-space: nowrap; }
+.brand:hover .brand-name { opacity: .8; }
+
+.site-nav ul { display: flex; align-items: center; gap: 2px; margin: 0; padding: 0; list-style: none; }
+.site-nav a,
+.site-nav-btn,
+.menu-social-dropdown-toggle {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 34px; padding: 0 8px;
+  border: none; border-radius: var(--radius-control); background: transparent; color: var(--text-body);
+  font-family: inherit; font-size: 14px; line-height: 1; white-space: nowrap; text-decoration: none; cursor: pointer;
+  transition: background-color .2s, color .2s, padding .18s ease, gap .18s ease;
+}
+.site-nav a:hover,
+.site-nav-btn:hover,
+.menu-social-dropdown-toggle:hover { color: var(--text-main); background: var(--card-background-muted); }
+.site-nav-btn[hidden] { display: none !important; }
+.nav-icon { flex-shrink: 0; width: 18px; height: 18px; }
+.support-link-item .heart-icon { fill: none; transition: fill .2s, stroke .2s; }
+.support-link-item:hover .heart-icon { fill: var(--danger); stroke: var(--danger); }
+
+/* ---- "My Other Tools" menu ---- */
+.menu-social-dropdown { position: relative; display: inline-flex; align-items: center; }
+.menu-social-dropdown-toggle { margin: 0; }
+.menu-social-dropdown-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.menu-social-dropdown-toggle[aria-expanded="true"] { color: var(--accent); }
+.menu-social-dropdown-panel {
+  position: absolute; top: calc(100% + 8px); right: 0; z-index: 50;
+  width: 320px; max-width: calc(100vw - 32px); padding: 8px;
+  background: var(--card-background); border: 1px solid var(--border); border-radius: var(--radius-card);
+  box-shadow: var(--shadow-l2), 0 12px 32px #0000001f;
+}
+[data-scheme="dark"] .menu-social-dropdown-panel { box-shadow: 0 12px 32px #00000080; }
+.menu-social-dropdown-panel[hidden] { display: none; }
+.menu-social-dropdown-title {
+  margin: 6px 10px; color: var(--text-muted);
+  font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+}
+.menu-social-dropdown-panel ul { display: block; margin: 0; padding: 0; list-style: none; }
+.menu-social-dropdown-panel a {
+  display: flex; align-items: center; gap: 12px; padding: 10px;
+  border-radius: var(--radius-control); color: var(--text-main); font-size: 14px; text-decoration: none; white-space: normal;
+  transition: background-color .15s;
+}
+/* Mudrak fix: `.site-nav a` fixes links at 34px, which cut off the two-line entries here (gati-chitra has the same bug). */
+.menu-social-dropdown-panel a { height: auto; }
+.menu-social-dropdown-panel a:hover { background: var(--card-background-muted); }
+.menu-social-dropdown-panel a:focus-visible { background: var(--card-background-muted); outline: 2px solid var(--accent); outline-offset: -2px; }
+.menu-social-dropdown-icon { display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.menu-social-dropdown-icon svg { width: 32px; height: 32px; stroke: var(--accent); }
+.menu-social-dropdown-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; text-align: left; }
+.menu-social-dropdown-name { color: var(--text-main); font-size: 14px; font-weight: 700; }
+.menu-social-dropdown-description { color: var(--text-muted); font-size: 12px; line-height: 1.35; }
+.menu-social-dropdown-external { display: flex; flex-shrink: 0; margin-left: auto; color: var(--text-muted); }
+.menu-social-dropdown-external svg { width: 16px; height: 16px; }
+
+/* ---- theme glide toggle ---- */
+.switcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 58px;
+  height: 28px;
+  border-radius: 14px;
+  background: var(--card-background-muted);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+  user-select: none;
+  box-sizing: border-box;
+}
+.switcher input {
+  appearance: none;
+  -webkit-appearance: none;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  z-index: 3;
+  cursor: pointer;
+  margin: 0;
+  border-radius: 14px;
+}
+.switcher input:focus-visible ~ .switcher-track {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+  border-radius: 14px;
+}
+.switcher-track {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  height: 100%;
+  padding: 0 2px;
+  pointer-events: none;
+}
+.switcher-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 25px;
+  height: 100%;
+  transition: color .3s, opacity .3s;
+}
+.switcher-option .nav-icon {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  transition: transform .3s ease, color .3s;
+}
+.switcher label {
+  z-index: 1;
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  border-radius: 11px;
+  pointer-events: none;
+  box-shadow: var(--shadow-l1);
+}
+
+/* switcher-1 glide animation */
+/* When unchecked: Light mode is active (thumb on left over sun) */
+.switcher-1 input:not(:checked) + .switcher-track .switcher-light {
+  color: var(--text-main);
+}
+.switcher-1 input:not(:checked) + .switcher-track .switcher-light .nav-icon {
+  transform: scale(1.12);
+}
+.switcher-1 input:not(:checked) + .switcher-track .switcher-dark {
+  color: var(--text-muted);
+  opacity: 0.55;
+}
+.switcher-1 input:not(:checked) ~ label {
+  left: 2px;
+  right: 29px;
+  background: var(--card-background);
+  transition: left .5s, right .4s .2s, background-color .3s;
+}
+
+/* When checked: Dark mode is active (thumb on right over moon) */
+.switcher-1 input:checked + .switcher-track .switcher-dark {
+  color: var(--text-main);
+}
+.switcher-1 input:checked + .switcher-track .switcher-dark .nav-icon {
+  transform: scale(1.12);
+}
+.switcher-1 input:checked + .switcher-track .switcher-light {
+  color: var(--text-muted);
+  opacity: 0.55;
+}
+.switcher-1 input:checked ~ label {
+  left: 29px;
+  right: 2px;
+  background: var(--card-background);
+  transition: left .4s .2s, right .5s, background-color .3s;
+}
+
+/* ---- small screens ---- */
+/* The same single row; the support link is left out to make room. */
+@media (width <= 768px) {
+  .mobile-hide { display: none !important; }
+  .menu-social-dropdown { position: static; }
+  .menu-social-dropdown-panel { top: 100%; right: auto; left: var(--gutter); width: min(320px, 100vw - 32px); }
+}

@@ -1,0 +1,81 @@
+/* Ported from gati-chitra src/app/style.css: buttons, icon buttons, action labels, pill toggles,
+   switches, dialogs, corner strips and their focus rings. Workspace rules live in shell.css. */
+.icon-btn[aria-pressed="true"] { background: color-mix(in srgb, var(--focus-ring) 18%, transparent); color: var(--focus-ring); }
+.icon-btn {
+  display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; padding: 0;
+  border: 0; border-radius: 6px; background: transparent; color: var(--text-main); cursor: pointer;
+}
+.icon-btn:hover:not(:disabled) { background: var(--card-background-muted); }
+.icon-btn:disabled { color: var(--text-muted); opacity: .5; cursor: not-allowed; }
+/* A zero-height strip right after the canvas or the editor marks that element's bottom edge, so a
+   toggle can hang in its corner without wrapping it. The editor needs this because CodeMirror empties
+   #source when it mounts, and the canvas because its corner moves with the dock below it. */
+.corner-strip { position: relative; flex: none; height: 0; z-index: 4; }
+.corner-strip .control-pill-toggle {
+  position: absolute; bottom: 10px;
+  background: var(--card-background); box-shadow: var(--shadow-l1); color: var(--text-main);
+}
+.corner-strip .control-pill-toggle:has(input:checked) {
+  background: color-mix(in srgb, var(--focus-ring) 14%, var(--card-background));
+}
+/* Grid is an icon toggle; the checkbox stays in the label, hidden, so keyboard and screen readers use it. */
+.icon-toggle {
+  position: absolute; left: 10px; bottom: 10px;
+  display: inline-flex; align-items: center; justify-content: center; min-width: 38px; height: 38px; padding: 0 9px;
+  border: 1px solid var(--line); border-radius: var(--radius-control); cursor: pointer;
+  background: var(--card-background); color: var(--text-main); box-shadow: var(--shadow-l1);
+}
+.icon-toggle:hover { border-color: var(--focus-ring); }
+.icon-toggle:has(input:checked) {
+  border-color: var(--focus-ring); color: var(--focus-ring);
+  background: color-mix(in srgb, var(--focus-ring) 14%, var(--card-background));
+}
+.icon-toggle:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.control-pill-toggle {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px;
+  border: 1px solid var(--line); border-radius: 999px; cursor: pointer; user-select: none;
+  font-size: 13px; font-weight: 500; background: var(--card-background); transition: all 0.15s ease;
+}
+.control-pill-toggle:hover { border-color: var(--focus-ring); }
+.control-pill-toggle:has(input:checked) {
+  border-color: var(--focus-ring); background: color-mix(in srgb, var(--focus-ring) 14%, transparent);
+}
+/* Wrap text and Lock background are switches: a track whose knob slides right when on. */
+.switch-toggle { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; font-size: 13px; font-weight: 500; color: var(--text-main); }
+button.switch-toggle { border: 0; background: transparent; font-family: inherit; }
+.switch-track { position: relative; flex: none; width: 28px; height: 16px; border-radius: 999px; background: var(--border); transition: background-color .15s; }
+.switch-track::after {
+  content: ''; position: absolute; top: 2px; left: 2px; width: 12px; height: 12px; border-radius: 50%;
+  background: var(--card-background); box-shadow: 0 1px 2px #0000004d; transition: transform .15s;
+}
+.switch-toggle[aria-checked="true"] .switch-track, .switch-toggle:has(input:checked) .switch-track { background: var(--accent); }
+.switch-toggle[aria-checked="true"] .switch-track::after, .switch-toggle:has(input:checked) .switch-track::after { transform: translateX(12px); }
+.switch-toggle:focus-visible, .switch-toggle:has(input:focus-visible) { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.corner-strip .control-pill-toggle.switch-toggle:has(input:checked) { background: var(--card-background); border-color: var(--line); }
+dialog {
+  padding: 20px; border: 1px solid var(--border); border-radius: var(--radius-card);
+  background: var(--card-background); color: var(--text-main); box-shadow: var(--shadow-l2);
+  margin: auto; max-width: 440px; width: 90%;
+}
+dialog::backdrop { background: #00000066; }
+.dialog-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
+.dialog-header h2 { margin: 0; font-size: var(--font-size-md); }
+.dialog-body { display: flex; flex-direction: column; gap: 8px; font-size: var(--font-size-sm); }
+.dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+/* Every icon control shows only its icon; pointing at one (where the device can hover) or tabbing
+   to it widens it to show its name. The label stays in the accessibility tree either way. */
+.action-btn { width: auto; min-width: 30px; gap: 0; transition: gap .18s ease, background-color .15s, color .15s; }
+.icon-btn.action-btn { padding: 0 6px; }
+.action-label {
+  max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; font-size: 13px; font-weight: 600;
+  transition: max-width .2s ease, opacity .15s ease;
+}
+.action-btn:focus-visible { gap: 6px; }
+.action-btn:focus-visible .action-label { max-width: 160px; opacity: 1; }
+@media (hover: hover) {
+  .action-btn:hover { gap: 6px; }
+  .action-btn:hover .action-label { max-width: 160px; opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .action-btn, .action-label, .switch-track, .switch-track::after { transition: none; }
+}

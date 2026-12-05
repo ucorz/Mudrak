@@ -244,9 +244,9 @@ export function mountChrome(doc: Document, store: KeyValueStore | null, onScheme
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Copy unchanged: `src/app/tokens.css`, `src/app/chrome.css`, `public/theme-init.js`. From gati-chitra's `src/app/style.css`, copy only the rules for buttons, icon buttons, `.action-label`, pill toggles, switches, `<dialog>`, corner strips and focus rings into our `src/app/style.css`.
-- [ ] Port with these changes, and nothing else:
+- [x] Brief.
+- [x] Copy unchanged: `src/app/tokens.css`, `src/app/chrome.css`, `public/theme-init.js`. From gati-chitra's `src/app/style.css`, copy only the rules for buttons, icon buttons, `.action-label`, pill toggles, switches, `<dialog>`, corner strips and focus rings into our `src/app/style.css`.
+- [x] Port with these changes, and nothing else:
   - `scheme.ts`: import `KeyValueStore` from `./settings`; use `THEME_KEY` from `../core/constants` where gati-chitra uses `SCHEME.storageKey`, and the literals `'#f5f5fa'` and `'#303030'` for `SCHEME.lightThemeColor` and `SCHEME.darkThemeColor`; define `SchemePref` in this file. Port `scheme.test.ts` with the same changes.
   - `message.ts`: unchanged. M1-T04 points it at the dock.
   - `icons.ts`: keep `ICONS.install`, `help`, `grid`, `external`, `briefcase`, `support`, `sun` and `moon`; add one icon per tool id (`gati-chitra`, `diff`, `anurup`); drop `logoSvg` and every other icon.
@@ -257,8 +257,8 @@ export function mountChrome(doc: Document, store: KeyValueStore | null, onScheme
     - render `#btn-install` and `#btn-help` with the `hidden` attribute (M3-T02 shows Install, M4-T05 shows Help);
     - add `data-testid="theme-switch"` to `#theme-toggle`;
     - texts say "Mudrak" wherever gati-chitra says "Gati-chitra".
-- [ ] `public/brand/ucorz.svg`, a placeholder until the owner supplies the logo: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#34495e"/><path d="M7 7v6a5 5 0 0 0 10 0V7" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/></svg>`
-- [ ] Write the failing tests:
+- [x] `public/brand/ucorz.svg`, a placeholder until the owner supplies the logo: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect width="24" height="24" rx="5" fill="#34495e"/><path d="M7 7v6a5 5 0 0 0 10 0V7" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/></svg>`
+- [x] Write the failing tests:
   - `settings.test.ts` (a fake store): `getJsonSetting('k', { a: 1 })` returns the fallback for a missing key and for invalid JSON; `setJsonSetting` then `getJsonSetting` round-trips; a store whose `setItem` throws doesn't make `setSetting` throw.
   - `escape.test.ts`: `escapeXml('<a href="x">&\'</a>')` is `'&lt;a href=&quot;x&quot;&gt;&amp;&apos;&lt;/a&gt;'`.
   - `chrome.test.ts`: `headerHtml()` contains `Mudrak`, `brand/ucorz.svg`, `https://u77w41.github.io/resume/`, `https://u77w41.github.io/support-my-work/`, `Gati-chitra`, `Diff Checker`, `ANURUP` and `data-testid="theme-switch"`, and contains no `<script`.
@@ -269,9 +269,9 @@ export function mountChrome(doc: Document, store: KeyValueStore | null, onScheme
     - `scheme follows system preference`: dark gives `html[data-scheme="dark"]` and a body background of `rgb(48, 48, 48)`; light gives `rgb(245, 245, 250)`.
     - `theme switch toggles and persists`: with light preference, clicking `theme-switch` gives `data-scheme="dark"` and `localStorage.StackColorScheme === 'dark'`; after a reload it stays dark.
     - `support link hides on phones`: at 390×844 the Support my work link isn't visible.
-- [ ] Run the tests and see them fail. Implement: `index.html` loads `theme-init.js` in `<head>` before any CSS, as a plain `<script src>` (never inline). `main.ts` imports `@fontsource/lato` and the CSS files, then calls `mountChrome(document, safeStore())`.
-- [ ] Checks: `npm run lint && npm test && npm run build && npm run check:dist && npm run test:e2e -- --project=chromium`
-- [ ] Record, then commit: `feat(app): port gati-chitra header, tokens and theme [M1-T03]`
+- [x] Run the tests and see them fail. Implement: `index.html` loads `theme-init.js` in `<head>` before any CSS, as a plain `<script src>` (never inline). `main.ts` imports `@fontsource/lato` and the CSS files, then calls `mountChrome(document, safeStore())`.
+- [x] Checks: `npm run lint && npm test && npm run build && npm run check:dist && npm run test:e2e -- --project=chromium`
+- [x] Record, then commit: `feat(app): port gati-chitra header, tokens and theme [M1-T03]`
 
 **Done when:** the header matches gati-chitra's, with the ucorz mark and "Mudrak"; the tests pass.
 

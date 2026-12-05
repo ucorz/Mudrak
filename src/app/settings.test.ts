@@ -1,0 +1,67 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getJsonSetting, getSetting, safeStore, setJsonSetting, setSetting, type KeyValueStore } from './settings';
+
+function memoryStore(): KeyValueStore & { data: Map<string, string> } {
+  const data = new Map<string, string>();
+  return {
+    data,
+    getItem: key => data.get(key) ?? null,
+    setItem: (key, value) => { data.set(key, value); },
+    removeItem: key => { data.delete(key); },
+  };
+}
+
+function useStore(store: KeyValueStore): void {
+  vi.stubGlobal('window', { localStorage: store });
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('settings', () => {
+  it('safeStore is null without window or when the write probe fails', () => {
+    expect(safeStore()).toBeNull();
+    useStore({ getItem: () => null, setItem: () => { throw new Error('denied'); } });
+    expect(safeStore()).toBeNull();
+  });
+
+  it('getJsonSetting returns the fallback for a missing key', () => {
+    useStore(memoryStore());
+    expect(getJsonSetting('k', { a: 1 })).toEqual({ a: 1 });
+  });
+
+  it('getJsonSetting returns the fallback for invalid JSON', () => {
+    const store = memoryStore();
+    store.data.set('k', '{bad');
+    useStore(store);
+    expect(getJsonSetting('k', { a: 1 })).toEqual({ a: 1 });
+  });
+
+  it('setJsonSetting then getJsonSetting round-trips', () => {
+    useStore(memoryStore());
+    setJsonSetting('k', { a: 2, b: [true, 'x'] });
+    expect(getJsonSetting('k', { a: 1 })).toEqual({ a: 2, b: [true, 'x'] });
+  });
+
+  it('a store whose setItem throws does not make setSetting throw', () => {
+    const quotaFull: KeyValueStore = {
+      getItem: () => null,
+      // The probe write succeeds, as it does in a real browser; the real write then runs out of quota.
+      setItem: key => { if (key !== '__storage_probe__') throw new Error('QuotaExceededError'); },
+      removeItem: () => {},
+    };
+    useStore(quotaFull);
+    expect(() => setSetting('k', 'v')).not.toThrow();
+    useStore({ getItem: () => null, setItem: () => { throw new Error('denied'); } });
+    expect(() => setSetting('k', 'v')).not.toThrow();
+  });
+
+  it('getSetting never throws and is null without storage', () => {
+    expect(getSetting('k')).toBeNull();
+    const store = memoryStore();
+    store.getItem = () => { throw new Error('denied'); };
+    useStore(store);
+    expect(getSetting('k')).toBeNull();
+  });
+});

@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-05 M1-T03 — Claude Code / Opus 5.5
+- Done: ported gati-chitra's header, tokens, theme switch and control styles, with the ucorz mark and "Mudrak"; added the settings helpers and `escapeXml`. Fixed the My Other Tools entries overlapping (a gati-chitra bug). **Not committed:** commit message `feat(app): port gati-chitra header, tokens and theme [M1-T03]`.
+- Files: src/app/{tokens.css,chrome.css,style.css,icons.ts,message.ts,scheme.ts,scheme.test.ts,chrome.ts,chrome.test.ts,settings.ts,settings.test.ts,main.ts}, src/core/{escape.ts,escape.test.ts}, public/theme-init.js, public/brand/ucorz.svg, tests/e2e/chrome.spec.ts, index.html, package.json, package-lock.json; plan checkboxes, DECISIONS.md, handoff.md
+- Checks: npm test (40 passed), lint ok, build ok, check:dist ok, e2e chromium (7 passed)
+- Decisions: five M1-T03 lines in DECISIONS.md.
+- Open / next: M1-T04 (studio layout). `public/brand/ucorz.svg` is the placeholder until the owner supplies the logo.
+
 ## 2026-12-05 M1-T02 — Claude Code / Opus 5.5
 - Done: core contracts: constants, messages, data types and the engine worker protocol, with tests. **Not committed:** the owner commits. The commit message is `feat(core): constants, messages, types and engine protocol [M1-T02]`.
 - Files: src/core/constants.ts, src/core/messages.ts, src/core/types.ts, src/engine/protocol.ts, src/core/constants.test.ts, src/core/messages.test.ts; plan checkboxes, DECISIONS.md, handoff.md

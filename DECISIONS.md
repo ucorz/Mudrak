@@ -27,3 +27,8 @@ One line per decision, in the form `<task-id>: chose X because Y`. Add new lines
 - M1-T02: chose `skipTooLarge(limit: string)` (an already formatted size), and numbers for `offlinePreparing` and `offlineNeedsPackages`, because spec §14 shows `{l}` as display text and M3-T02 calls `offlinePreparing(16)` and `offlineNeedsPackages(1)`.
 - M1-T02: chose no `MSG` key for the update toast's `Reload` button, because spec §14 lists it as a button label rather than a key, and M1-T12 and M3-T02 pass the literal `'Reload'`.
 - M1-T02: chose `satisfies Record<SyncStatus, string>` for `MSG.sync`, so the type check fails if a status label is missing or extra.
+- M1-T03: chose to add one rule to the ported `chrome.css` (`.menu-social-dropdown-panel a { height: auto; }`), because `.site-nav a` fixes links at 34px and the two-line entries in My Other Tools overlapped; the live gati-chitra site has the same bug. Test: `tools menu entries do not overlap`.
+- M1-T03: chose to port only the `.control-pill-toggle` pill rules from `style.css`, not gati-chitra's `#editor-tabs` segmented toggle, because its selectors are tied to gati-chitra ids; the Explorer's Files | Outline | Sync toggle can port it when it is built.
+- M1-T03: chose gati-chitra's logo paths (512 viewBox, 32px) as the Gati-chitra tool icon, because gati-chitra's `icons.ts` has no tool icon for itself.
+- M1-T03: chose to have `getSetting` and `setSetting` call `safeStore()` on every call (no cached store), so tests can swap the store; the probe costs one write and one remove.
+- M1-T03: chose to add `class="site-header"` to the header in `index.html`, because `chrome.css` styles `.site-header`, as in gati-chitra's page.

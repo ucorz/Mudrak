@@ -1,0 +1,1 @@
+(()=>{try{var e=localStorage.getItem('StackColorScheme')}catch{}document.documentElement.setAttribute('data-scheme','dark'===e||'light'!==e&&matchMedia('(prefers-color-scheme:dark)').matches?'dark':'light')})();
