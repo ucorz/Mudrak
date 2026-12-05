@@ -21,11 +21,13 @@ async function clickLink(page: Page, n: number) {
 type Hook = {
   engine: import('../../src/engine/client').EngineClient;
   preview: import('../../src/app/preview/preview').PreviewApi;
+  booted: Promise<void>;
 };
 
 async function openDocument(page: Page, text: string) {
   return page.evaluate(async text => {
-    const { engine, preview } = (window as unknown as { __mudrak: Hook }).__mudrak;
+    const { engine, preview, booted } = (window as unknown as { __mudrak: Hook }).__mudrak;
+    await booted;
     await engine.ready;
     engine.openProject({ mainFile: 'main.typ', files: [{ path: 'main.typ', text }] });
     const result = await engine.compile('main.typ');

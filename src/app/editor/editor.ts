@@ -76,7 +76,9 @@ export function createEditor(el: HTMLElement, opts: { doc: string; onChange(text
       wrap.of(wrapOn ? EditorView.lineWrapping : []),
       language.of([]),
       theme,
-      EditorView.contentAttributes.of({ 'aria-label': 'Typst source', 'data-testid': 'editor' }),
+      // An explicit tabindex: axe doesn't count a contenteditable as focusable, so without it the
+      // scrolling editor is reported as a scroll region keyboard users can't reach.
+      EditorView.contentAttributes.of({ 'aria-label': 'Typst source', 'data-testid': 'editor', tabindex: '0' }),
       EditorView.updateListener.of(update => {
         if (update.docChanged && !programmatic) opts.onChange(update.state.doc.toString());
         if (update.docChanged || update.selectionSet) {

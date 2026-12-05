@@ -5,6 +5,8 @@ import { expect, test, type Page } from '@playwright/test';
 test.describe.configure({ timeout: 120_000 });
 
 const firstPage = (page: Page) => page.locator('[data-testid="page"] svg').first();
+// Text typed at the end of the template lands on its last page, so these look at the whole preview.
+const preview = (page: Page) => page.getByTestId('preview');
 
 async function openEditorAtEnd(page: Page) {
   await page.getByTestId('editor').click();
@@ -14,10 +16,10 @@ async function openEditorAtEnd(page: Page) {
 test('typing updates the preview', async ({ page }) => {
   await page.goto('./');
   await expect(firstPage(page)).toBeVisible({ timeout: 60_000 });
-  await expect(firstPage(page)).not.toContainText('Fresh heading');
+  await expect(preview(page)).not.toContainText('Fresh heading');
   await openEditorAtEnd(page);
   await page.keyboard.type('\n= Fresh heading\n');
-  await expect(firstPage(page)).toContainText('Fresh heading', { timeout: 3_000 });
+  await expect(preview(page)).toContainText('Fresh heading', { timeout: 3_000 });
   await expect(page.getByTestId('status-compile')).toHaveText(/^\d+ ms$/);
   await expect(page.getByTestId('status-typst')).toHaveText('Typst 0.15.1');
   await expect(page.getByTestId('status-words')).toHaveText(/^≈ \d+ words$/);
@@ -26,20 +28,21 @@ test('typing updates the preview', async ({ page }) => {
 test('shows and jumps to an error', async ({ page }) => {
   await page.goto('./');
   await expect(firstPage(page)).toBeVisible({ timeout: 60_000 });
-  await openEditorAtEnd(page);
-  await page.keyboard.type('#let x =');
+  await page.getByTestId('editor').click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.type('#let x =\n');
   const summary = page.getByTestId('diagnostics-summary');
   await expect(summary).toHaveText('1 error');
   await expect(page.getByTestId('preview-error-badge')).toHaveText('1 error');
   await expect(firstPage(page)).toBeVisible();
 
-  await page.keyboard.press('ControlOrMeta+Home');
-  await expect(page.getByTestId('status-cursor')).toHaveText('Ln 1, Col 1');
+  await page.keyboard.press('ControlOrMeta+End');
+  await expect(page.getByTestId('status-cursor')).not.toContainText('Ln 1,');
   const item = page.getByTestId('diagnostic-item');
   await expect(item).toHaveCount(1);
-  await expect(item).toContainText('main.typ:4:');
+  await expect(item).toContainText('main.typ:1:');
   await item.getByRole('button').click();
-  await expect(page.getByTestId('status-cursor')).toContainText('Ln 4,');
+  await expect(page.getByTestId('status-cursor')).toContainText('Ln 1,');
   await expect(page.locator('.cm-lint-marker-error, .cm-lintRange-error').first()).toBeVisible();
 });
 
@@ -57,7 +60,7 @@ test('types while engine loads', async ({ page }) => {
   await expect(page.getByTestId('editor')).toContainText('Typed early');
   await expect(progress).toBeVisible();
   // Once the engine is ready, the pending compile shows what was typed.
-  await expect(firstPage(page)).toContainText('Typed early', { timeout: 60_000 });
+  await expect(preview(page)).toContainText('Typed early', { timeout: 60_000 });
   await expect(progress).toBeHidden();
 });
 

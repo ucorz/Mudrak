@@ -37,8 +37,9 @@ test.describe('phone layout', () => {
     await page.goto('./?e2e=1');
     await page.getByTestId('phone-tab-preview').tap();
     await page.evaluate(async text => {
-      type Hook = { engine: import('../../src/engine/client').EngineClient; preview: import('../../src/app/preview/preview').PreviewApi };
-      const { engine, preview } = (window as unknown as { __mudrak: Hook }).__mudrak;
+      type Hook = { engine: import('../../src/engine/client').EngineClient; preview: import('../../src/app/preview/preview').PreviewApi; booted: Promise<void> };
+      const { engine, preview, booted } = (window as unknown as { __mudrak: Hook }).__mudrak;
+      await booted;
       await engine.ready;
       engine.openProject({ mainFile: 'main.typ', files: [{ path: 'main.typ', text }] });
       await preview.show(await engine.compile('main.typ'));

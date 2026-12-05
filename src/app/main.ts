@@ -8,21 +8,21 @@ import compilerWasmUrl from '@myriaddreamin/typst-ts-web-compiler/wasm?url';
 import rendererWasmUrl from '@myriaddreamin/typst-ts-renderer/wasm?url';
 import { TIMING } from '../core/constants';
 import { MSG } from '../core/messages';
-import { createEngineClient } from '../engine/client';
+import { createEngineClient, type EngineClient } from '../engine/client';
 import { createCompileScheduler } from '../engine/scheduler';
+import { openMudrakDb } from '../storage/db';
+import { createIdbStore } from '../storage/idb-store';
+import type { ProjectStore } from '../storage/project-store';
 import { mountChrome } from './chrome';
 import { mountDiagnostics } from './diagnostics-view';
 import { createEditor } from './editor/editor';
-import { mountLayout } from './layout';
+import { type LayoutApi, mountLayout } from './layout';
 import { setMessageElement, showMessage } from './message';
-import { mountPreview } from './preview/preview';
+import { type PreviewApi, mountPreview } from './preview/preview';
+import { createAutosave, engineFilesOf, openStartupProject, openUnsaved } from './project-loader';
 import { safeStore } from './settings';
 import { mountStatus } from './status';
 import { exposeTestHook } from './test-hook';
-
-// The editor starts with this until M1-T10 opens the Academic Paper template from project storage.
-const STARTER = '= Mudrak\n\nWrite Typst in the editor and the preview follows as you type.\n';
-const MAIN_FILE = 'main.typ';
 
 document.documentElement.dataset.app = 'mudrak';
 mountChrome(document, safeStore());
@@ -40,47 +40,85 @@ const engine = createEngineClient({
 const preview = layout ? mountPreview(layout.preview, engine, { onMessage: text => showMessage(text) }) : null;
 exposeTestHook({ engine, preview });
 
-if (layout && preview) {
-  const status = mountStatus(layout.status);
+// The project used last, or "Academic Paper" on a first visit (spec §9.5). A browser that blocks
+// IndexedDB still gets the template, unsaved, with a warning.
+async function openProject(store: ProjectStore | null, base: string) {
+  if (store) {
+    const opened = await openStartupProject(store, base).catch(() => null);
+    if (opened) return { projectId: opened.project.id, mainFile: opened.project.mainFile, files: opened.files };
+  }
+  showMessage(MSG.storageBlocked);
+  return { projectId: null, ...(await openUnsaved(base)) };
+}
+
+async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Promise<void> {
+  const status = mountStatus(ui.status);
+  const store = await openMudrakDb().then(createIdbStore, () => null);
+  exposeTestHook({ store });
+  const project = await openProject(store, absolute(import.meta.env.BASE_URL));
+  const mainFile = project.mainFile;
+  const mainText = project.files.find(f => f.path === mainFile)?.text ?? '';
+
+  const autosave = createAutosave(text => {
+    if (!store || !project.projectId) return Promise.resolve();
+    return store.writeText(project.projectId, mainFile, text);
+  }, {
+    saved: () => status.setSave(store && project.projectId ? MSG.savedLocally : ''),
+    failed: err => showMessage(err instanceof DOMException && err.name === 'QuotaExceededError' ? MSG.storageFull : MSG.storageBlocked),
+  });
   const summary = document.getElementById('diagnostics-summary');
   const list = document.getElementById('diagnostics');
-  const editor = createEditor(layout.editor, {
-    doc: STARTER,
-    // Each edit reaches the engine at once; the compile waits for the debounce (spec §6.5).
+  const editor = createEditor(ui.editor, {
+    doc: mainText,
+    // Each edit reaches the engine at once; the compile waits for the debounce (spec §6.5), and the
+    // save for TIMING.autosaveMs (spec §7.1).
     onChange(text) {
-      engine.updateFile({ path: MAIN_FILE, text });
+      client.updateFile({ path: mainFile, text });
       status.setText(text);
+      status.setSave('');
       scheduler.schedule();
+      autosave.change(text);
     },
     onCursor: (line, col) => status.setCursor(line, col),
   });
   const diagnostics = summary && list ? mountDiagnostics(summary, list, d => editor.goTo(d.line, d.col)) : null;
   const scheduler = createCompileScheduler({
     debounceMs: TIMING.compileDebounceMs,
-    run: () => engine.compile(MAIN_FILE).catch((err: unknown) => {
+    run: () => client.compile(mainFile).catch((err: unknown) => {
       showMessage(MSG.engineFailed);
       throw err;
     }),
     onResult(result) {
       // Warnings never hide the preview; after errors the last good pages stay (spec §6.6, §6.7).
-      preview.show(result).catch(() => showMessage(MSG.engineFailed));
+      view.show(result).catch(() => showMessage(MSG.engineFailed));
       diagnostics?.show(result.diagnostics);
-      editor.setDiagnostics(result.diagnostics.filter(d => !d.package && d.path === MAIN_FILE));
+      editor.setDiagnostics(result.diagnostics.filter(d => !d.package && d.path === mainFile));
       status.setCompileMs(result.ms);
     },
   });
 
-  status.setText(STARTER);
-  engine.ready.then(v => status.setTypst(v.typstVersion), () => showMessage(MSG.engineFailed));
-  engine.openProject({ mainFile: MAIN_FILE, files: [{ path: MAIN_FILE, text: STARTER }] });
+  status.setText(mainText);
+  client.ready.then(v => status.setTypst(v.typstVersion), () => showMessage(MSG.engineFailed));
+  client.openProject({ mainFile, files: await engineFilesOf(project.files) });
   scheduler.schedule(true);
 
-  // Mod+Enter compiles now (spec §9.6). The capture phase runs before CodeMirror, whose default
-  // keymap would insert a blank line.
+  // Mod+Enter compiles now; Mod+S saves now and compiles (spec §9.6). The capture phase runs before
+  // CodeMirror, whose default keymap would insert a blank line, and before the browser's Save dialog.
   document.addEventListener('keydown', e => {
-    if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+    const key = e.key.toLowerCase();
+    if (key !== 'enter' && key !== 's') return;
     e.preventDefault();
     e.stopPropagation();
+    if (key === 's') void autosave.flush();
     scheduler.schedule(true);
   }, true);
+  // A pending save is written when the page is hidden, which is the last reliable moment.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') void autosave.flush();
+  });
 }
+
+// e2e tests that open their own documents wait for `booted`, so startup can't replace them.
+const booted = layout && preview ? boot(layout, preview, engine).catch(() => showMessage(MSG.engineFailed)) : Promise.resolve();
+exposeTestHook({ booted });

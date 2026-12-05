@@ -607,8 +607,8 @@ The version-1 stores, key paths and indexes (spec §15 names the stores; these a
 New ids come from `crypto.randomUUID()`. A `NewFile` with an `id` keeps it.
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `hash.test.ts`: `sha256Hex('abc')` is `ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad`.
   - `idb-store.test.ts` (`import 'fake-indexeddb/auto'`, a fresh database name per test):
     - `createProject stores project and files together`;
@@ -618,8 +618,8 @@ New ids come from `crypto.randomUUID()`. A `NewFile` with an `id` keeps it.
     - `readFile returns undefined for a missing path`;
     - `a NewFile id is kept`: `createProject` with `files: [{ path: 'a.typ', text: 'x', id: 'f-1' }]` stores the file with `id: 'f-1'`;
     - `the database has the version-1 stores`: the store names, key paths and indexes equal the table above.
-- [ ] Implement `hash.ts`, `db.ts` (the table above, in an `upgrade` callback for version 1) and `idb-store.ts`. In `createProject`, every write happens in one `readwrite` transaction over `projects`, `files` and `folders`.
-- [ ] Template. Create `public/templates/index.json` as `[{ "id": "academic-paper", "name": "Academic Paper", "main": "main.typ", "files": ["main.typ", "refs.bib", "figure.svg"] }]`, then add the three template files below.
+- [x] Implement `hash.ts`, `db.ts` (the table above, in an `upgrade` callback for version 1) and `idb-store.ts`. In `createProject`, every write happens in one `readwrite` transaction over `projects`, `files` and `folders`.
+- [x] Template. Create `public/templates/index.json` as `[{ "id": "academic-paper", "name": "Academic Paper", "main": "main.typ", "files": ["main.typ", "refs.bib", "figure.svg"] }]`, then add the three template files below.
   - `main.typ`:
     ```typst
     #set document(title: "A Short Paper", author: "Your Name")
@@ -660,14 +660,14 @@ New ids come from `crypto.randomUUID()`. A `NewFile` with an `id` keeps it.
     ```
   - `refs.bib`: `@book{knuth1984, title = {The TeXbook}, author = {Knuth, Donald E.}, publisher = {Addison-Wesley}, year = {1984}}`
   - `figure.svg`: `<svg xmlns="http://www.w3.org/2000/svg" width="240" height="120" viewBox="0 0 240 120"><rect x="10" y="10" width="90" height="100" rx="8" fill="#34495e"/><circle cx="170" cy="60" r="45" fill="#ecf0f1" stroke="#34495e" stroke-width="4"/></svg>`
-- [ ] `project-loader.ts`:
+- [x] `project-loader.ts`:
   - On startup, open the project in `SETTINGS_KEYS.currentProject`. If there is none, create "Academic Paper" from the template with origin `'template'`.
   - Send all its files to the engine with `openProject`, and show `mainFile` in the editor.
   - Each edit is saved with `writeText` after `TIMING.autosaveMs`, and `status-save` shows `MSG.savedLocally`. Mod+S saves at once and compiles at once (`schedule(true)`); M2-T13 and M5-T06 add history and sync to it.
-- [ ] Write `first-run.spec.ts`:
+- [x] Write `first-run.spec.ts`:
   - `first visit shows the compiled template`: three or more pages render, with no diagnostics.
   - `edits survive a reload`: type `Hello Mudrak`, wait for `Saved locally`, reload, and the text is still there.
-- [ ] Checks (all five). Record, then commit: `feat(storage): IndexedDB project store and first-run template [M1-T10]`
+- [x] Checks (all five). Record, then commit: `feat(storage): IndexedDB project store and first-run template [M1-T10]`
 
 **Done when:** the tests pass; the template compiles with zero errors.
 

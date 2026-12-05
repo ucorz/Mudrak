@@ -48,7 +48,8 @@ test.describe('site chrome and scheme', () => {
     }));
     for (const [i, box] of boxes.entries()) {
       expect(box.clipped, `entry ${i} is cut off`).toBe(false);
-      if (i > 0) expect(box.top, `entry ${i} overlaps the one above`).toBeGreaterThanOrEqual(boxes[i - 1].bottom);
+      // Half a pixel of slack: Firefox lays the entries out with sub-pixel rounding (256.79999 after 256.80000).
+      if (i > 0) expect(box.top, `entry ${i} overlaps the one above`).toBeGreaterThanOrEqual(boxes[i - 1].bottom - 0.5);
     }
   });
 

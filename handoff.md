@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-05 M1-T10 — Claude Code / Opus 5.5
+- Done: IndexedDB version 1 (all nine stores), the project store (atomic create, text and binary writes with SHA-256), the Academic Paper template, and the first-run and later-visit loader with autosave (400 ms, Mod+S at once, flushed when the page is hidden). A first visit shows the compiled template, and edits survive a reload. **Not committed:** commit message `feat(storage): IndexedDB project store and first-run template [M1-T10]`.
+- Files: src/core/{hash.ts,hash.test.ts}, src/storage/{db.ts,project-store.ts,idb-store.ts,idb-store.test.ts}, src/app/{project-loader.ts,main.ts}, src/app/editor/editor.ts (tabindex), public/templates/{index.json,academic-paper/main.typ,academic-paper/refs.bib,academic-paper/figure.svg}, tests/e2e/{first-run,editor,engine,preview,mobile,chrome}.spec.ts, package.json, package-lock.json; plan checkboxes, DECISIONS.md, handoff.md
+- Checks: npm test (147 passed), lint ok, build ok, check:dist ok, e2e all five projects (100 passed)
+- Decisions: eleven M1-T10 lines in DECISIONS.md. **The owner should know:** the template gives two pages, not three, so the first-run test expects two or more (first line).
+- Open / next: M1-T11 (PDF export). The engine still answers `exportPdf` with an error.
+
 ## 2026-12-05 M1-T08-R — Claude Code / Opus 5.5
 - Done: fixed three minor findings from a fresh-context review of M1-T08 (same model family, so the cross-family review is still owed): location links in definitions lose their inline handler too, a failed page render is reported once and not retried every frame, and on phones the preview keeps its page across a recompile while hidden. Two findings are deferred (typst.ts CSS scoping, worker-side hashing). **Not committed:** commit message `fix: address review of M1-T08 [M1-T08-R]`.
 - Files: src/engine/{svg-pages.ts,svg-pages.test.ts}, tests/fixtures/svg-samples.json, src/app/preview/{pages.ts,preview.ts}, tests/e2e/mobile.spec.ts; DECISIONS.md, handoff.md

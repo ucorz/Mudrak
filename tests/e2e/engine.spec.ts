@@ -9,7 +9,8 @@ interface Files { [path: string]: string }
 
 async function compile(page: Page, files: Files, mainFile = 'main.typ') {
   return page.evaluate(async ({ files, mainFile }) => {
-    const hook = (window as unknown as { __mudrak: { engine: import('../../src/engine/client').EngineClient } }).__mudrak;
+    const hook = (window as unknown as { __mudrak: { engine: import('../../src/engine/client').EngineClient; booted: Promise<void> } }).__mudrak;
+    await hook.booted;
     await hook.engine.ready;
     // SVG images go in as bytes, as the app sends binary files, so mapShadow and the transfer run too.
     const entries = Object.entries(files).map(([path, text]) =>
@@ -42,7 +43,8 @@ test('reports a diagnostic', async ({ page }) => {
 
 test('sys.version matches ENGINE', async ({ page }) => {
   const value = await page.evaluate(async () => {
-    const hook = (window as unknown as { __mudrak: { engine: import('../../src/engine/client').EngineClient } }).__mudrak;
+    const hook = (window as unknown as { __mudrak: { engine: import('../../src/engine/client').EngineClient; booted: Promise<void> } }).__mudrak;
+    await hook.booted;
     await hook.engine.ready;
     hook.engine.openProject({ mainFile: 'main.typ', files: [{ path: 'main.typ', text: '#metadata(str(sys.version)) <v>' }] });
     return hook.engine.query('main.typ', '<v>', 'value');
@@ -70,7 +72,9 @@ test('keeps warnings on a successful compile', async ({ page }) => {
 
 test('updateFile and removeFile change the next compile', async ({ page }) => {
   const results = await page.evaluate(async () => {
-    const engine = (window as unknown as { __mudrak: { engine: import('../../src/engine/client').EngineClient } }).__mudrak.engine;
+    const hook = (window as unknown as { __mudrak: { engine: import('../../src/engine/client').EngineClient; booted: Promise<void> } }).__mudrak;
+    await hook.booted;
+    const engine = hook.engine;
     await engine.ready;
     engine.openProject({ mainFile: 'main.typ', files: [{ path: 'main.typ', text: '#include "a.typ"' }, { path: 'a.typ', text: 'A' }] });
     const first = await engine.compile('main.typ');
