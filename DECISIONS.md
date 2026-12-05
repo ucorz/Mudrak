@@ -1,0 +1,22 @@
+# Decisions
+
+One line per decision, in the form `<task-id>: chose X because Y`. Add new lines at the bottom of the build log. Blockers use `<task-id>: blocked: <what, command, error>`.
+
+## Settled before the build (from the spec; don't re-decide)
+
+- D1: UI stack is vanilla TypeScript, Vite and plain CSS ported from gati-chitra, because the look must match gati-chitra and its header, service worker, checks and tests can be reused as-is.
+- D2: typst.ts low-level compiler and renderer run in one module worker, because the page must stay responsive and the page CSP must stay strict.
+- D3: engine is typst.ts 0.8.0-rc4 (Typst 0.15.1). If an M1 gate fails because of the release candidate, pin 0.7.0 (Typst 0.14.2) and record why. M1-T13 confirms or changes this line.
+- D4: storage is IndexedDB through `idb`, behind a `ProjectStore` interface. `FolderStore` (File System Access, Chromium) comes in M4.
+- D5: offline uses gati-chitra's custom service worker, extended to shell, engine and font caches. No Workbox, no coi-serviceworker.
+- D6: Google sign-in uses the GIS token client, loaded only after the user opts in (two-click connect).
+- D7: Drive mirrors the project tree. File identity lives in `appProperties`; change detection uses `headRevisionId` and `sha256Checksum`; each file gets a three-way decision.
+- D8: zips use fflate's synchronous API inside our own zip worker, because fflate's async API spawns `blob:` workers that the CSP forbids.
+- D9: preview is one SVG per page, virtualized, rendered in the worker with `data_selection.js = false`.
+- O-1: the site is `https://ucorz.github.io/Mudrak/`, from repo `ucorz/Mudrak`. GitHub Pages paths are case-sensitive, so the base path is `/Mudrak/` with a capital M. `ucorz.github.io` is the ucorz suite origin (spec §3.1).
+- O-2: the name is Mudrak. Internal names (database, cache, storage keys, locks) use the lowercase slug `mudrak`.
+- O-3: the Google consent screen shows Mudrak with the ucorz logo, through brand verification (spec §18).
+- O-4: `README.md` is the owner's file until M6-T03. Its first two lines ("# Mudrak" and the tagline) stay.
+
+## Build log
+

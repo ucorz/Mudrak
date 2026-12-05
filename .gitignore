@@ -1,0 +1,27 @@
+# dependencies and build output
+node_modules/
+dist/
+coverage/
+
+# test output
+playwright-report/
+test-results/
+blob-report/
+
+# local environment (".env" is committed: public defaults only)
+.env.local
+.env.*.local
+
+# agent working files
+.agent-lock
+.worktrees/
+docs/superpowers/plans/scratch/
+.claude/settings.local.json
+
+# editors and operating systems
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+*.swp
+*.log
