@@ -98,3 +98,7 @@
 @media (prefers-reduced-motion: reduce) {
   .dock-chevron { transition: none; }
 }
+
+/* Export is the only filled (accent) button in the app (spec §10), as gati-chitra's #btn-export. */
+#btn-export { background: var(--accent); color: var(--accent-text); }
+#btn-export:hover:not(:disabled) { background: var(--accent-darker); }

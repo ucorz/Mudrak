@@ -684,17 +684,17 @@ New ids come from `crypto.randomUUID()`. A `NewFile` with an `id` keeps it.
 **Interfaces:** `exportPdf(mainFile: string): Promise<Uint8Array>`; `downloadBlob(blob: Blob, filename: string): void`; `slugify(name: string): string`.
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `download.test.ts`: `slugify('Academic Paper')` is `'academic-paper'`; `slugify('  Ä/b:c  ')` is `'a-b-c'`; `slugify('')` is `'document'`.
   - `export.spec.ts`:
     - `exports a PDF`: click `btn-export`, then `export-pdf`; a download named `academic-paper.pdf` starts with `%PDF-`.
     - `Mod+Shift+E exports a PDF`.
-- [ ] Implement:
+- [x] Implement:
   - The worker compiles with `format: CompileFormatEnum.pdf` and transfers the buffer.
   - `downloadBlob` uses an `<a download>` and revokes the object URL after the click. It never navigates.
   - `btn-export` sits in the dock's actions area as the only filled (accent) button in the app. It opens the Export dialog (`dialog-export`), which has `export-pdf` for now.
-- [ ] Checks (all five). Record, then commit: `feat(export): PDF export from the worker [M1-T11]`
+- [x] Checks (all five). Record, then commit: `feat(export): PDF export from the worker [M1-T11]`
 
 **Done when:** the tests pass.
 

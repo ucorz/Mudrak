@@ -46,9 +46,9 @@ export async function openStartupProject(store: ProjectStore, base: string): Pro
 }
 
 // Without storage (a browser that blocks IndexedDB) the template is opened unsaved.
-export async function openUnsaved(base: string): Promise<{ mainFile: string; files: NewFile[] }> {
+export async function openUnsaved(base: string): Promise<{ name: string; mainFile: string; files: NewFile[] }> {
   const template = await fetchTemplate(base).catch(() => null);
-  return template ? { mainFile: template.main, files: template.files } : { mainFile: 'main.typ', files: FALLBACK };
+  return template ? { name: template.name, mainFile: template.main, files: template.files } : { name: 'Untitled', mainFile: 'main.typ', files: FALLBACK };
 }
 
 export async function engineFilesOf(files: { path: string; text?: string; blob?: Blob }[]): Promise<EngineFile[]> {

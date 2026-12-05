@@ -15,6 +15,8 @@ import { createIdbStore } from '../storage/idb-store';
 import type { ProjectStore } from '../storage/project-store';
 import { mountChrome } from './chrome';
 import { mountDiagnostics } from './diagnostics-view';
+import { mountExportDialog } from './dialogs/export';
+import { downloadBlob, slugify } from './download';
 import { createEditor } from './editor/editor';
 import { type LayoutApi, mountLayout } from './layout';
 import { setMessageElement, showMessage } from './message';
@@ -45,7 +47,7 @@ exposeTestHook({ engine, preview });
 async function openProject(store: ProjectStore | null, base: string) {
   if (store) {
     const opened = await openStartupProject(store, base).catch(() => null);
-    if (opened) return { projectId: opened.project.id, mainFile: opened.project.mainFile, files: opened.files };
+    if (opened) return { projectId: opened.project.id, name: opened.project.name, mainFile: opened.project.mainFile, files: opened.files };
   }
   showMessage(MSG.storageBlocked);
   return { projectId: null, ...(await openUnsaved(base)) };
@@ -97,17 +99,36 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     },
   });
 
+  // PDF of the main file, downloaded as <project-slug>.pdf (spec §6.8). A document with errors gives
+  // no PDF, and the message names the first error.
+  const exportPdf = async () => {
+    try {
+      const bytes = await client.exportPdf(mainFile);
+      downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }), `${slugify(project.name)}.pdf`);
+    } catch (err) {
+      showMessage(err instanceof Error ? err.message : MSG.engineFailed);
+    }
+  };
+  mountExportDialog(ui.dockActions, { onPdf: () => void exportPdf() });
+
   status.setText(mainText);
   client.ready.then(v => status.setTypst(v.typstVersion), () => showMessage(MSG.engineFailed));
   client.openProject({ mainFile, files: await engineFilesOf(project.files) });
   scheduler.schedule(true);
 
-  // Mod+Enter compiles now; Mod+S saves now and compiles (spec §9.6). The capture phase runs before
-  // CodeMirror, whose default keymap would insert a blank line, and before the browser's Save dialog.
+  // Mod+Enter compiles now, Mod+S saves now and compiles, Mod+Shift+E exports a PDF (spec §9.6). The
+  // capture phase runs before CodeMirror, whose default keymap would insert a blank line, and before
+  // the browser's own shortcuts.
   document.addEventListener('keydown', e => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey) return;
+    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
     const key = e.key.toLowerCase();
-    if (key !== 'enter' && key !== 's') return;
+    if (e.shiftKey && key === 'e') {
+      e.preventDefault();
+      e.stopPropagation();
+      void exportPdf();
+      return;
+    }
+    if (e.shiftKey || (key !== 'enter' && key !== 's')) return;
     e.preventDefault();
     e.stopPropagation();
     if (key === 's') void autosave.flush();

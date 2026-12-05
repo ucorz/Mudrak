@@ -19,6 +19,7 @@ export interface EngineClient {
   removeFile(path: string): void;
   compile(mainFile: string): Promise<CompileResult>;
   renderPages(pages: number[]): Promise<RenderedPage[]>;
+  exportPdf(mainFile: string): Promise<Uint8Array>;
   query(mainFile: string, selector: string, field?: string): Promise<unknown>;
   dispose(): void;
 }
@@ -174,6 +175,9 @@ export function createEngineClient(opts: EngineClientOptions): EngineClient {
     },
     renderPages(pages) {
       return request<RenderedPage[]>(reqId => ({ t: 'renderPages', reqId, pages }));
+    },
+    async exportPdf(mainFile) {
+      return new Uint8Array(await request<ArrayBuffer>(reqId => ({ t: 'exportPdf', reqId, mainFile })));
     },
     query(mainFile, selector, field) {
       return request<unknown>(reqId => ({ t: 'query', reqId, mainFile, selector, field }));

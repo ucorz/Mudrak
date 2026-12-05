@@ -57,14 +57,20 @@ async function handle(msg: ToEngine): Promise<void> {
       send({ t: 'pages', reqId: msg.reqId, pages });
       return;
     }
+    case 'exportPdf': {
+      const pdf = await engine().compiler.exportPdf(msg.mainFile);
+      // The bytes are transferred, so they must be a buffer of their own, not a view into a larger one.
+      const bytes = pdf.byteOffset === 0 && pdf.byteLength === pdf.buffer.byteLength ? pdf.buffer : pdf.slice().buffer;
+      send({ t: 'pdf', reqId: msg.reqId, bytes: bytes as ArrayBuffer }, [bytes as ArrayBuffer]);
+      return;
+    }
     case 'query': {
       const value = await engine().compiler.query(msg.mainFile, msg.selector, msg.field);
       send({ t: 'queryResult', reqId: msg.reqId, value });
       return;
     }
     case 'addPackage':
-    case 'exportPdf':
-      // Added by later tasks (M3-T05, M1-T11).
+      // Added by M3-T05.
       throw new Error(`The engine can't handle "${msg.t}" yet.`);
   }
 }

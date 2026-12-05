@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-05 M1-T11 — Claude Code / Opus 5.5
+- Done: PDF export from the worker (transferred bytes), downloaded as `<project-slug>.pdf` through `<a download>` with a revoked object URL; the accent Export button in the dock opens the Export dialog; Mod+Shift+E exports at once. **Not committed:** commit message `feat(export): PDF export from the worker [M1-T11]`.
+- Files: src/app/{download.ts,download.test.ts,dialogs/export.ts,main.ts,project-loader.ts,shell.css}, src/engine/{compiler.ts,client.ts,client.test.ts,engine.worker.ts}, tests/e2e/export.spec.ts; plan checkboxes, DECISIONS.md, handoff.md
+- Checks: npm test (150 passed), lint ok, build ok, check:dist ok, e2e all five projects (106 passed)
+- Decisions: five M1-T11 lines in DECISIONS.md.
+- Open / next: M1-T12 (hardening and CI), tier 3. Before it, the owner commits M1-T03 to M1-T11 and arranges the cross-family reviews of M1-T07 and M1-T08.
+
 ## 2026-12-05 M1-T10 — Claude Code / Opus 5.5
 - Done: IndexedDB version 1 (all nine stores), the project store (atomic create, text and binary writes with SHA-256), the Academic Paper template, and the first-run and later-visit loader with autosave (400 ms, Mod+S at once, flushed when the page is hidden). A first visit shows the compiled template, and edits survive a reload. **Not committed:** commit message `feat(storage): IndexedDB project store and first-run template [M1-T10]`.
 - Files: src/core/{hash.ts,hash.test.ts}, src/storage/{db.ts,project-store.ts,idb-store.ts,idb-store.test.ts}, src/app/{project-loader.ts,main.ts}, src/app/editor/editor.ts (tabindex), public/templates/{index.json,academic-paper/main.typ,academic-paper/refs.bib,academic-paper/figure.svg}, tests/e2e/{first-run,editor,engine,preview,mobile,chrome}.spec.ts, package.json, package-lock.json; plan checkboxes, DECISIONS.md, handoff.md

@@ -92,6 +92,18 @@ describe('engine client', () => {
     await expect(pages).resolves.toEqual([{ index: 2, svg: '<svg/>' }, { index: 3, svg: '<svg></svg>' }]);
   });
 
+  it('exportPdf returns the transferred bytes', async () => {
+    const { worker, client } = setup();
+    const pdf = client.exportPdf('main.typ');
+    await flush();
+    expect(worker.posted.find(p => p.msg.t === 'exportPdf')?.msg).toMatchObject({ t: 'exportPdf', mainFile: 'main.typ' });
+    const [reqId] = reqIdOf(worker, 'exportPdf');
+    worker.reply({ t: 'pdf', reqId, bytes: new TextEncoder().encode('%PDF-1.7').buffer });
+    const bytes = await pdf;
+    expect(bytes).toBeInstanceOf(Uint8Array);
+    expect(new TextDecoder().decode(bytes)).toBe('%PDF-1.7');
+  });
+
   it('ready resolves with typstVersion', async () => {
     const { worker, client } = setup();
     worker.reply({ t: 'ready', typstVersion: '0.15.1' });

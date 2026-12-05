@@ -10,6 +10,7 @@ export interface EngineCompiler {
   removeFile(path: string): void;
   compile(mainFile: string, inputs?: Record<string, string>): Promise<{ result?: Uint8Array; diagnostics: RawDiagnostic[] }>;
   query(mainFile: string, selector: string, field?: string): Promise<unknown>;
+  exportPdf(mainFile: string): Promise<Uint8Array>;
 }
 
 // Project files live at the VFS root (spec §6.2): `main.typ` is `/main.typ`, and documents compile
@@ -63,6 +64,17 @@ export async function createEngineCompiler(module: WebAssembly.Module | string, 
     },
     // compiler.query() queries a world that hasn't compiled yet ("document is not compiled" in
     // 0.8.0-rc4), so the world is compiled first and queried directly; world.query parses the JSON.
+    // A document with errors gives no PDF; the message names the first error.
+    exportPdf(mainFile) {
+      return withWorld(mainFile, undefined, async world => {
+        const checked = await world.compile({ diagnostics: 'full' });
+        const first = (checked.diagnostics ?? []).find(d => d.severity === 'error');
+        if (checked.hasError) throw new Error(first ? `Export failed: ${first.message}` : 'Export failed: the document has errors.');
+        const out = await world.pdf({ diagnostics: 'full' });
+        if (!out.result) throw new Error('Export failed: the engine gave no PDF.');
+        return out.result;
+      });
+    },
     query(mainFile, selector, field) {
       return withWorld(mainFile, undefined, async world => {
         const checked = await world.compile({ diagnostics: 'full' });
