@@ -1,0 +1,132 @@
+import './editor.css';
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import type { Diagnostic as LintDiagnostic } from '@codemirror/lint';
+import { Compartment, type EditorState, type TransactionSpec } from '@codemirror/state';
+import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
+import { SETTINGS_KEYS } from '../../core/constants';
+import type { Diagnostic } from '../../core/types';
+import { getJsonSetting, setJsonSetting } from '../settings';
+import { positionToOffset, toLintDiagnostics } from './lint';
+
+// The Typst source editor (spec §9.1), CodeMirror 6. The core editor loads with the page; the
+// language and everything that needs it come in a separate chunk (typst-lang.ts), so typing works
+// at once, before that chunk or the engine has arrived.
+
+export interface EditorApi { setDoc(text: string): void; getDoc(): string; setDiagnostics(d: Diagnostic[]): void; goTo(line: number, col: number): void; focus(): void; setWrap(on: boolean): void }
+
+type SetLint = (state: EditorState, diagnostics: readonly LintDiagnostic[]) => TransactionSpec;
+
+// CodeMirror's colours come from the app's tokens, so the editor follows the light and dark themes.
+const theme = EditorView.theme({
+  '&': { height: '100%', color: 'var(--text-main)', backgroundColor: 'var(--card-background)', fontSize: '14px' },
+  '.cm-scroller': { fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace', lineHeight: '1.55' },
+  '.cm-content': { caretColor: 'var(--text-main)', paddingBottom: '56px' },
+  '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--text-main)' },
+  '.cm-gutters': { backgroundColor: 'var(--card-background)', color: 'var(--text-muted)', borderRight: '1px solid var(--line)' },
+  '.cm-activeLine': { backgroundColor: 'color-mix(in srgb, var(--focus-ring) 7%, transparent)' },
+  '.cm-activeLineGutter': { backgroundColor: 'color-mix(in srgb, var(--focus-ring) 10%, transparent)', color: 'var(--text-main)' },
+  '&.cm-focused .cm-selectionBackground, .cm-selectionBackground, ::selection': {
+    backgroundColor: 'color-mix(in srgb, var(--focus-ring) 28%, transparent)',
+  },
+  '&.cm-focused': { outline: 'none' },
+  '.cm-matchingBracket': { backgroundColor: 'color-mix(in srgb, var(--focus-ring) 22%, transparent)' },
+  '.cm-panels': { backgroundColor: 'var(--card-background-muted)', color: 'var(--text-main)' },
+  '.cm-panels.cm-panels-top': { borderBottom: '1px solid var(--line)' },
+});
+
+// The column is counted in code points, as the engine counts them in diagnostics.
+const cursorOf = (state: EditorState) => {
+  const head = state.selection.main.head;
+  const line = state.doc.lineAt(head);
+  return { line: line.number, col: Array.from(line.text.slice(0, head - line.from)).length + 1 };
+};
+
+function wrapToggle(el: HTMLElement, onToggle: (on: boolean) => void): HTMLInputElement {
+  const strip = document.createElement('div');
+  strip.className = 'corner-strip editor-corner';
+  strip.innerHTML =
+    '<label class="control-pill-toggle switch-toggle" data-testid="wrap-toggle">' +
+    '<input class="visually-hidden" type="checkbox" role="switch" />' +
+    '<span class="switch-track" aria-hidden="true"></span><span>Wrap text</span></label>';
+  el.after(strip);
+  const input = strip.querySelector('input') as HTMLInputElement;
+  input.addEventListener('change', () => onToggle(input.checked));
+  return input;
+}
+
+export function createEditor(el: HTMLElement, opts: { doc: string; onChange(text: string): void; onCursor(line: number, col: number): void }): EditorApi {
+  const wrap = new Compartment();
+  const language = new Compartment();
+  let programmatic = false;
+  let setLint: SetLint | null = null;
+  let diagnostics: Diagnostic[] = [];
+
+  const wrapOn = getJsonSetting<unknown>(SETTINGS_KEYS.wrap, true) !== false;
+  el.replaceChildren();
+  const view = new EditorView({
+    parent: el,
+    doc: opts.doc,
+    extensions: [
+      lineNumbers(),
+      highlightActiveLineGutter(),
+      history(),
+      drawSelection(),
+      highlightActiveLine(),
+      keymap.of([...defaultKeymap, ...historyKeymap]),
+      wrap.of(wrapOn ? EditorView.lineWrapping : []),
+      language.of([]),
+      theme,
+      EditorView.contentAttributes.of({ 'aria-label': 'Typst source', 'data-testid': 'editor' }),
+      EditorView.updateListener.of(update => {
+        if (update.docChanged && !programmatic) opts.onChange(update.state.doc.toString());
+        if (update.docChanged || update.selectionSet) {
+          const { line, col } = cursorOf(update.state);
+          opts.onCursor(line, col);
+        }
+      }),
+    ],
+  });
+
+  const applyLint = () => {
+    if (setLint) view.dispatch(setLint(view.state, toLintDiagnostics(view.state.doc, diagnostics)));
+  };
+  // If the chunk can't load (offline before it was ever cached), the editor stays plain text.
+  import('./typst-lang').then(m => {
+    view.dispatch({ effects: language.reconfigure(m.typstExtensions()) });
+    setLint = m.setDiagnostics;
+    applyLint();
+  }, () => undefined);
+
+  const toggle = wrapToggle(el, on => api.setWrap(on));
+  toggle.checked = wrapOn;
+
+  const api: EditorApi = {
+    setDoc(text) {
+      programmatic = true;
+      try {
+        view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+      } finally {
+        programmatic = false;
+      }
+    },
+    getDoc: () => view.state.doc.toString(),
+    setDiagnostics(d) {
+      diagnostics = d;
+      applyLint();
+    },
+    goTo(line, col) {
+      const at = positionToOffset(view.state.doc, line, col);
+      view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: 'center' }) });
+      view.focus();
+    },
+    focus: () => view.focus(),
+    setWrap(on) {
+      view.dispatch({ effects: wrap.reconfigure(on ? EditorView.lineWrapping : []) });
+      toggle.checked = on;
+      setJsonSetting(SETTINGS_KEYS.wrap, on);
+    },
+  };
+  const { line, col } = cursorOf(view.state);
+  opts.onCursor(line, col);
+  return api;
+}

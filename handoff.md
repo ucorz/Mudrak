@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-05 M1-T09 — Claude Code / Opus 5.5
+- Done: CodeMirror 6 Typst editor (line numbers, bracket matching, auto-close, history, search and replace, comment toggle, lint marks, wrap toggle), the debounced compile scheduler feeding the preview, the diagnostics summary and list with jump-to-line, and the status bar (cursor, words, Typst version, compile time). The editor works while the engine downloads. **Not committed:** commit message `feat(editor): CodeMirror Typst editor with debounced compile and diagnostics [M1-T09]`.
+- Files: src/engine/{scheduler.ts,scheduler.test.ts}, src/core/{words.ts,words.test.ts}, src/app/editor/{editor.ts,editor.css,typst-lang.ts,typst-lang.test.ts,lint.ts,lint.test.ts}, src/app/{diagnostics-view.ts,status.ts,main.ts}, tests/e2e/editor.spec.ts, package.json, package-lock.json; plan checkboxes, DECISIONS.md, handoff.md
+- Checks: npm test (134 passed), lint ok, build ok, check:dist ok, e2e chromium (29 passed); editor.spec.ts also passes in firefox and webkit (8 passed)
+- Decisions: ten M1-T09 lines in DECISIONS.md.
+- Open / next: M1-T10 (project storage and first run). `main.ts` still opens the starter document (`STARTER`); M1-T10 replaces it with the Academic Paper template and sets `status-save`. M1-T08 still needs its cross-review.
+
 ## 2026-12-05 M1-T08 — Claude Code / Opus 5.5
 - Done: virtualized SVG preview: placeholders sized from page sizes, at most 12 pages rendered (the nearest within one screen), pages replaced only when their SVG changes, scroll anchor kept across recompiles and zoom, fit width, fit page and zoom steps (persisted), Ctrl/Cmd+wheel, page navigation, link guard, error badge, engine progress. The worker answers `renderPages` by splitting one full SVG (`js: false`). **Not committed:** commit message `feat(preview): virtualized SVG pages with zoom and link guard [M1-T08]`.
 - Files: src/app/preview/{preview.ts,pages.ts,zoom.ts,zoom.test.ts,links.ts,links.test.ts,preview.css}, src/engine/{svg-pages.ts,svg-pages.test.ts,renderer.ts,client.ts,client.test.ts,engine.worker.ts}, src/app/main.ts, tests/e2e/preview.spec.ts, tests/fixtures/docs/{long.typ,links.typ}, tests/fixtures/svg-samples.json; plan checkboxes, DECISIONS.md, handoff.md

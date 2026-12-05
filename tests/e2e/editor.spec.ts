@@ -1,0 +1,74 @@
+import { expect, test, type Page } from '@playwright/test';
+
+// The editor and the compile loop with the real engine. The first test in a worker downloads and
+// compiles the 30 MB compiler, so the timeout is generous.
+test.describe.configure({ timeout: 120_000 });
+
+const firstPage = (page: Page) => page.locator('[data-testid="page"] svg').first();
+
+async function openEditorAtEnd(page: Page) {
+  await page.getByTestId('editor').click();
+  await page.keyboard.press('ControlOrMeta+End');
+}
+
+test('typing updates the preview', async ({ page }) => {
+  await page.goto('./');
+  await expect(firstPage(page)).toBeVisible({ timeout: 60_000 });
+  await expect(firstPage(page)).not.toContainText('Fresh heading');
+  await openEditorAtEnd(page);
+  await page.keyboard.type('\n= Fresh heading\n');
+  await expect(firstPage(page)).toContainText('Fresh heading', { timeout: 3_000 });
+  await expect(page.getByTestId('status-compile')).toHaveText(/^\d+ ms$/);
+  await expect(page.getByTestId('status-typst')).toHaveText('Typst 0.15.1');
+  await expect(page.getByTestId('status-words')).toHaveText(/^≈ \d+ words$/);
+});
+
+test('shows and jumps to an error', async ({ page }) => {
+  await page.goto('./');
+  await expect(firstPage(page)).toBeVisible({ timeout: 60_000 });
+  await openEditorAtEnd(page);
+  await page.keyboard.type('#let x =');
+  const summary = page.getByTestId('diagnostics-summary');
+  await expect(summary).toHaveText('1 error');
+  await expect(page.getByTestId('preview-error-badge')).toHaveText('1 error');
+  await expect(firstPage(page)).toBeVisible();
+
+  await page.keyboard.press('ControlOrMeta+Home');
+  await expect(page.getByTestId('status-cursor')).toHaveText('Ln 1, Col 1');
+  const item = page.getByTestId('diagnostic-item');
+  await expect(item).toHaveCount(1);
+  await expect(item).toContainText('main.typ:4:');
+  await item.getByRole('button').click();
+  await expect(page.getByTestId('status-cursor')).toContainText('Ln 4,');
+  await expect(page.locator('.cm-lint-marker-error, .cm-lintRange-error').first()).toBeVisible();
+});
+
+test('types while engine loads', async ({ page }) => {
+  // Holds the compiler download back for 3 s, as a slow first visit would.
+  await page.route('**/typst_ts_web_compiler_bg*.wasm', async route => {
+    await new Promise(resolve => setTimeout(resolve, 3_000));
+    await route.continue();
+  });
+  await page.goto('./');
+  const progress = page.getByTestId('engine-progress');
+  await expect(progress).toBeVisible();
+  await openEditorAtEnd(page);
+  await page.keyboard.type('Typed early');
+  await expect(page.getByTestId('editor')).toContainText('Typed early');
+  await expect(progress).toBeVisible();
+  // Once the engine is ready, the pending compile shows what was typed.
+  await expect(firstPage(page)).toContainText('Typed early', { timeout: 60_000 });
+  await expect(progress).toBeHidden();
+});
+
+test('the wrap toggle is remembered', async ({ page }) => {
+  await page.goto('./');
+  const toggle = page.getByTestId('wrap-toggle');
+  const input = toggle.locator('input');
+  await expect(input).toBeChecked();
+  await toggle.click();
+  await expect(input).not.toBeChecked();
+  await expect(page.locator('.cm-content')).not.toHaveClass(/cm-lineWrapping/);
+  await page.reload();
+  await expect(page.getByTestId('wrap-toggle').locator('input')).not.toBeChecked();
+});

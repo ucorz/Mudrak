@@ -539,26 +539,26 @@ export function countWords(text: string): number;   // matches of /[\p{L}\p{N}]+
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing `scheduler.test.ts` (Vitest fake timers):
+- [x] Brief.
+- [x] Write the failing `scheduler.test.ts` (Vitest fake timers):
   - three `schedule()` calls within 300 ms cause one `run`;
   - a `schedule()` while a run is in flight causes exactly one more run after it;
   - `schedule(true)` runs at once;
   - `onResult` gets the results in order;
   - after `dispose()` nothing runs.
-- [ ] Write the failing `words.test.ts`: `countWords('')` is 0; `countWords('Hello, wörld 42')` is 3; `countWords('= Title\n#lorem(2)')` is 3.
-- [ ] Implement the scheduler. Then the editor:
+- [x] Write the failing `words.test.ts`: `countWords('')` is 0; `countWords('Hello, wörld 42')` is 3; `countWords('= Title\n#lorem(2)')` is 3.
+- [x] Implement the scheduler. Then the editor:
   - Line numbers, bracket matching, auto-close for `[ ( { " $`, history, search and replace (`@codemirror/search`; Mod+F opens the panel, Mod+H opens it with the replace field focused), and comment toggling (Mod+/).
   - Lazy-load `typst_lezer()` from `codemirror-lang-typst/lezer` in `typst-lang.ts`, and map its highlight tags to the `--hl-*` tokens.
   - `lint.ts` turns `Diagnostic[]` into CodeMirror lint ranges.
   - The wrap toggle sits in the corner strip and is persisted under `SETTINGS_KEYS.wrap`.
-- [ ] `diagnostics-view.ts`: the summary ("2 errors · 1 warning") and the list (`path:line:col`, a severity icon, the message). Clicking an item calls `goTo`. An entry with a `package` shows `@preview/name:version` instead of the path and isn't clickable. Warnings never hide the preview. `status.ts`: `status-cursor` (`Ln 4, Col 9`), `status-words` (`≈ N words`, from `countWords`, updated at most once a second), `status-typst` (`Typst <version>` from `ready`), `status-compile` (`84 ms`) and `status-save`. `status-offline` stays empty until M3-T02.
-- [ ] Wire `main.ts`: editor change, then `engine.updateFile`, then `scheduler.schedule()`; on the result, update the preview, the diagnostics and the status. `Mod+Enter` and the Compile action call `schedule(true)`.
-- [ ] Write `editor.spec.ts`:
+- [x] `diagnostics-view.ts`: the summary ("2 errors · 1 warning") and the list (`path:line:col`, a severity icon, the message). Clicking an item calls `goTo`. An entry with a `package` shows `@preview/name:version` instead of the path and isn't clickable. Warnings never hide the preview. `status.ts`: `status-cursor` (`Ln 4, Col 9`), `status-words` (`≈ N words`, from `countWords`, updated at most once a second), `status-typst` (`Typst <version>` from `ready`), `status-compile` (`84 ms`) and `status-save`. `status-offline` stays empty until M3-T02.
+- [x] Wire `main.ts`: editor change, then `engine.updateFile`, then `scheduler.schedule()`; on the result, update the preview, the diagnostics and the status. `Mod+Enter` and the Compile action call `schedule(true)`.
+- [x] Write `editor.spec.ts`:
   - `typing updates the preview`: type a new heading, and the preview SVG changes within 3 s.
   - `shows and jumps to an error`: append `#let x =`; the summary reads `1 error`; clicking the item moves `status-cursor` to that line.
   - `types while engine loads`: use `page.route` to delay the compiler `.wasm` response by 3 s; while `engine-progress` is visible, type text and expect it in the editor.
-- [ ] Checks (all five). Record, then commit: `feat(editor): CodeMirror Typst editor with debounced compile and diagnostics [M1-T09]`
+- [x] Checks (all five). Record, then commit: `feat(editor): CodeMirror Typst editor with debounced compile and diagnostics [M1-T09]`
 
 **Done when:** the tests pass; the initial JS budget will be checked in M1-T12, so keep the language support lazy now.
 
