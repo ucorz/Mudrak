@@ -11,7 +11,10 @@ async function compile(page: Page, files: Files, mainFile = 'main.typ') {
   return page.evaluate(async ({ files, mainFile }) => {
     const hook = (window as unknown as { __mudrak: { engine: import('../../src/engine/client').EngineClient } }).__mudrak;
     await hook.engine.ready;
-    hook.engine.openProject({ mainFile, files: Object.entries(files).map(([path, text]) => ({ path, text })) });
+    // SVG images go in as bytes, as the app sends binary files, so mapShadow and the transfer run too.
+    const entries = Object.entries(files).map(([path, text]) =>
+      path.endsWith('.svg') ? { path, bytes: new TextEncoder().encode(text).buffer } : { path, text });
+    hook.engine.openProject({ mainFile, files: entries });
     return hook.engine.compile(mainFile);
   }, { files, mainFile });
 }
@@ -63,4 +66,24 @@ test('keeps warnings on a successful compile', async ({ page }) => {
   const result = await compile(page, { 'main.typ': 'Hi **' });
   expect(result.ok).toBe(true);
   expect(result.diagnostics).toEqual([expect.objectContaining({ severity: 'warning', path: 'main.typ', line: 1 })]);
+});
+
+test('updateFile and removeFile change the next compile', async ({ page }) => {
+  const results = await page.evaluate(async () => {
+    const engine = (window as unknown as { __mudrak: { engine: import('../../src/engine/client').EngineClient } }).__mudrak.engine;
+    await engine.ready;
+    engine.openProject({ mainFile: 'main.typ', files: [{ path: 'main.typ', text: '#include "a.typ"' }, { path: 'a.typ', text: 'A' }] });
+    const first = await engine.compile('main.typ');
+    engine.removeFile('a.typ');
+    const second = await engine.compile('main.typ');
+    engine.updateFile({ path: 'a.typ', text: '#nope' });
+    const third = await engine.compile('main.typ');
+    return [first, second, third].map(r => ({
+      ok: r.ok,
+      errors: r.diagnostics.filter(d => d.severity === 'error').map(d => `${d.path}:${d.message}`),
+    }));
+  });
+  expect(results[0]).toEqual({ ok: true, errors: [] });
+  expect(results[1].ok).toBe(false);
+  expect(results[2]).toEqual({ ok: false, errors: ['a.typ:unknown variable: nope'] });
 });

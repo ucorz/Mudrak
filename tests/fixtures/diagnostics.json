@@ -134,6 +134,21 @@
           "message": "unexpected argument"
         }
       ]
+    },
+    "missingMainFile": {
+      "files": {
+        "/other.typ": "Hi\n"
+      },
+      "ok": false,
+      "diagnostics": [
+        {
+          "package": "",
+          "path": "",
+          "range": "",
+          "severity": "error",
+          "message": "failed to load file (access denied)"
+        }
+      ]
     }
   }
 }

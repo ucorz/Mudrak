@@ -29,8 +29,10 @@ async function handle(msg: ToEngine): Promise<void> {
     }
     case 'openProject': {
       const e = engine();
-      e.compiler.openProject(msg.files);
+      // The new session opens first, so a project that fails to load halfway never shows the
+      // previous project's pages.
       await e.renderer.openSession();
+      e.compiler.openProject(msg.files);
       return;
     }
     case 'updateFile':

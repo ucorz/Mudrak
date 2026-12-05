@@ -8,7 +8,9 @@ interface FontManifest { version: number; lazy: boolean; fonts: { file: string; 
 // Builds the compiler's font loader from fonts/manifest.json. With `lazy`, each face is fetched
 // only when a document first uses it (spec §6.3). typst.ts reads lazy fonts with synchronous XHR and
 // turns a failed request into empty bytes without an error, so the first URL is checked up front:
-// a wrong base path then fails init loudly instead of producing documents without text.
+// a wrong base path then fails init loudly instead of producing documents without text. The check is
+// a GET, because the service worker answers only GETs (spec §8.1) and a HEAD would fail offline;
+// only an HTTP error fails, since a network error says nothing about the path.
 export async function fontLoader(
   manifestUrl: string,
   onProgress: (loaded: number, total: number) => void,
@@ -21,8 +23,9 @@ export async function fontLoader(
   if (manifest.lazy && manifest.fonts.every(f => f.info !== undefined)) {
     const first = manifest.fonts[0];
     if (first) {
-      const probe = await fetch(urlOf(first.file), { method: 'HEAD' });
-      if (!probe.ok) throw new Error(`Fonts not found at ${urlOf(first.file)} (HTTP ${probe.status}).`);
+      const probe = await fetch(urlOf(first.file)).catch(() => null);
+      await probe?.body?.cancel();
+      if (probe && !probe.ok) throw new Error(`Fonts not found at ${urlOf(first.file)} (HTTP ${probe.status}).`);
     }
     // A lazy font is the getFontInfo result spread out, plus the URL; nesting it under `info`
     // makes the compiler throw "invalid type … expected a sequence".

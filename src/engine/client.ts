@@ -52,10 +52,10 @@ export function createEngineClient(opts: EngineClientOptions): EngineClient {
   let disposed = false;
 
   let settleReady: { resolve(v: { typstVersion: string }): void; reject(err: Error): void } | null = null;
+  let isReady = false;
   const ready = new Promise<{ typstVersion: string }>((resolve, reject) => { settleReady = { resolve, reject }; });
   // Callers that never await `ready` shouldn't see an unhandled rejection; callers that do still get it.
   ready.catch(() => undefined);
-  const failReady = (err: Error) => settleReady?.reject(err);
   // The latest progress is replayed to new subscribers, so a progress bar mounted late still shows it.
   let lastProgress: EngineProgress | null = null;
   const emit = (p: EngineProgress) => {
@@ -71,15 +71,32 @@ export function createEngineClient(opts: EngineClientOptions): EngineClient {
     pending.get(reqId)?.reject(err);
     pending.delete(reqId);
   };
-  const failAll = (err: Error) => {
+  const failPending = (err: Error) => {
     for (const id of pending.keys()) fail(id, err);
-    failReady(err);
+  };
+  // After a failed download, a failed init or a crashed worker nothing will ever answer, so every
+  // request from then on is rejected at once instead of waiting forever.
+  let fatal: Error | null = null;
+  const die = (err: Error) => {
+    fatal ??= err;
+    failPending(err);
+    settleReady?.reject(err);
+  };
+  // openProject, updateFile and removeFile get no reply. If one fails, the project in the engine is
+  // incomplete: the requests already sent after it are rejected, or else the next request is.
+  let carried: Error | null = null;
+  const failUnanswered = (err: Error) => {
+    if (pending.size > 0) failPending(err);
+    else carried = err;
   };
 
   worker.onmessage = (e: MessageEvent<FromEngine>) => {
     const msg = e.data;
     switch (msg.t) {
-      case 'ready': settleReady?.resolve({ typstVersion: msg.typstVersion }); break;
+      case 'ready':
+        isReady = true;
+        settleReady?.resolve({ typstVersion: msg.typstVersion });
+        break;
       case 'progress': emit({ phase: msg.phase, loaded: msg.loaded, total: msg.total }); break;
       case 'compiled': {
         const { ok, ms, pages, diagnostics, missingPackages } = msg;
@@ -90,12 +107,13 @@ export function createEngineClient(opts: EngineClientOptions): EngineClient {
       case 'pdf': settle(msg.reqId, msg.bytes); break;
       case 'queryResult': settle(msg.reqId, msg.value); break;
       case 'error':
-        if (msg.reqId === undefined) failReady(new Error(msg.message));
-        else fail(msg.reqId, new Error(msg.message));
+        if (msg.reqId !== undefined) fail(msg.reqId, new Error(msg.message));
+        else if (isReady) failUnanswered(new Error(msg.message));
+        else die(new Error(msg.message));
         break;
     }
   };
-  worker.onerror = (e: ErrorEvent) => failAll(new Error(e.message || 'The engine worker stopped.'));
+  worker.onerror = (e: ErrorEvent) => die(new Error(e.message || 'The engine worker stopped.'));
 
   // Everything waits for init to be posted, so the worker always sees it first.
   const started = (async () => {
@@ -103,17 +121,30 @@ export function createEngineClient(opts: EngineClientOptions): EngineClient {
     if (disposed) return;
     worker.postMessage({ t: 'init', module, rendererUrl: opts.rendererWasmUrl, fontManifestUrl: opts.fontManifestUrl } satisfies ToEngine);
   })();
-  started.catch(err => failAll(toError(err)));
+  started.catch(err => die(toError(err)));
+  const post = (msg: ToEngine, transfer: Transferable[]) => {
+    if (disposed || fatal) return;
+    try {
+      worker.postMessage(msg, transfer);
+    } catch (err) {
+      if ('reqId' in msg) fail(msg.reqId, toError(err));
+      else failUnanswered(toError(err));
+    }
+  };
   const send = (msg: ToEngine, transfer: Transferable[] = []) => {
-    started.then(() => { if (!disposed) worker.postMessage(msg, transfer); }, () => undefined);
+    started.then(() => post(msg, transfer), () => undefined);
   };
   const request = <T>(build: (reqId: number) => ToEngine): Promise<T> => {
     if (disposed) return Promise.reject(new Error('The engine was closed.'));
+    const failure = fatal ?? carried;
+    if (failure) {
+      carried = null;
+      return Promise.reject(failure);
+    }
     const reqId = nextId++;
     const result = new Promise<T>((resolve, reject) => {
       pending.set(reqId, { resolve: v => resolve(v as T), reject });
     });
-    started.catch(err => fail(reqId, toError(err)));
     send(build(reqId));
     return result;
   };
@@ -147,7 +178,9 @@ export function createEngineClient(opts: EngineClientOptions): EngineClient {
       if (disposed) return;
       disposed = true;
       worker.terminate();
-      failAll(new Error('The engine was closed.'));
+      const closed = new Error('The engine was closed.');
+      failPending(closed);
+      settleReady?.reject(closed);
     },
   };
 }

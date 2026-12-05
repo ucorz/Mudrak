@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-05 M1-T07-R — Claude Code / Opus 5.5
+- Done: fixed seven findings from a fresh-context review of M1-T07 (same model family, so the cross-family review is still owed): the font check is a GET (works offline behind the service worker), failed queries no longer leak WASM memory, requests fail at once after a fatal engine error, failed fire-and-forget messages surface, and the render session opens before project files load. **Not committed:** commit message `fix: address review of M1-T07 [M1-T07-R]`.
+- Files: src/engine/{client.ts,client.test.ts,compiler.ts,compiler.test.ts,fonts.ts,fonts.test.ts,engine.worker.ts}, src/core/diagnostics.test.ts, tests/fixtures/diagnostics.json, tests/e2e/engine.spec.ts; DECISIONS.md, handoff.md
+- Checks: npm test (89 passed), lint ok, build ok, check:dist ok, e2e chromium (18 passed); engine.spec.ts also passes in firefox and webkit (12 passed)
+- Decisions: seven M1-T07-R lines in DECISIONS.md, one of them deferred (Chrome WASM code cache).
+- Open / next: M1-T08. M1-T09 must treat a diagnostic with `path: ''` as not clickable.
+
 ## 2026-12-05 M1-T07 — Claude Code / Opus 5.5
 - Done: typst.ts engine in a module worker (compile with warnings kept, query, page sizes, lazy fonts), the page-side `EngineClient` (module compiled on the page with byte progress, replies routed by reqId), normalised diagnostics pinned by real engine samples, and the `?e2e=1` test hook. **Not committed:** commit message `feat(engine): typst.ts worker with compile, diagnostics and page sizes [M1-T07]`.
 - Files: tsconfig.worker.json, src/engine/{engine.worker.ts,compiler.ts,renderer.ts,fonts.ts,client.ts,client.test.ts}, src/core/{diagnostics.ts,diagnostics.test.ts}, src/app/{test-hook.ts,main.ts}, tests/e2e/engine.spec.ts, tests/fixtures/diagnostics.json, package.json (`build`); plan checkboxes, DECISIONS.md, handoff.md

@@ -24,20 +24,26 @@ function fakeWorker(): FakeWorker {
 
 const flush = () => new Promise(resolve => setTimeout(resolve, 0));
 
-function setup() {
+type CompileModule = (url: string, onBytes: (loaded: number, total: number) => void) => Promise<WebAssembly.Module>;
+const downloaded: CompileModule = async (_url, onBytes) => {
+  onBytes(5, 10);
+  return {} as WebAssembly.Module;
+};
+
+function setup(compileModule: CompileModule = downloaded) {
   const worker = fakeWorker();
   const client = createEngineClient({
     compilerWasmUrl: 'https://example.test/c.wasm',
     rendererWasmUrl: 'https://example.test/r.wasm',
     fontManifestUrl: 'https://example.test/fonts/manifest.json',
     createWorker: () => worker as unknown as Worker,
-    compileModule: async (_url, onBytes) => {
-      onBytes(5, 10);
-      return {} as WebAssembly.Module;
-    },
+    compileModule,
   });
   return { worker, client };
 }
+
+const reqIdOf = (worker: FakeWorker, t: ToEngine['t']) =>
+  worker.posted.filter(p => p.msg.t === t).map(p => (p.msg as { reqId: number }).reqId);
 
 const result = (n: number): CompileResult => ({
   ok: true, ms: n, pages: [{ width: 595, height: 842 }], diagnostics: [], missingPackages: [],
@@ -131,5 +137,82 @@ describe('engine client', () => {
     client.dispose();
     expect(worker.terminated).toBe(true);
     await expect(c).rejects.toThrow();
+  });
+});
+
+describe('engine client failures', () => {
+  it('a worker crash fails pending requests, and later ones at once', async () => {
+    const { worker, client } = setup();
+    const pending = client.compile('main.typ');
+    await flush();
+    worker.onerror?.({ message: 'chunk failed to load' } as ErrorEvent);
+    await expect(pending).rejects.toThrow('chunk failed to load');
+    const posted = worker.posted.length;
+    await expect(client.compile('main.typ')).rejects.toThrow('chunk failed to load');
+    await flush();
+    expect(worker.posted).toHaveLength(posted);
+  });
+
+  it('a failed engine download rejects ready and every request', async () => {
+    const { worker, client } = setup(async () => { throw new Error('offline'); });
+    const pending = client.compile('main.typ');
+    await expect(client.ready).rejects.toThrow('offline');
+    await expect(pending).rejects.toThrow('offline');
+    await expect(client.query('main.typ', '<v>')).rejects.toThrow('offline');
+    expect(worker.posted).toEqual([]);
+  });
+
+  it('an init error fails later requests at once', async () => {
+    const { worker, client } = setup();
+    await flush();
+    worker.reply({ t: 'error', message: 'fonts missing' });
+    await expect(client.ready).rejects.toThrow('fonts missing');
+    await expect(client.compile('main.typ')).rejects.toThrow('fonts missing');
+    await flush();
+    expect(reqIdOf(worker, 'compile')).toEqual([]);
+  });
+
+  it('dispose before the download ends posts nothing', async () => {
+    let finish: (m: WebAssembly.Module) => void = () => {};
+    const { worker, client } = setup(() => new Promise(resolve => { finish = resolve; }));
+    client.openProject({ mainFile: 'main.typ', files: [] });
+    client.dispose();
+    finish({} as WebAssembly.Module);
+    await flush();
+    expect(worker.posted).toEqual([]);
+    await expect(client.compile('main.typ')).rejects.toThrow('closed');
+  });
+
+  it('a request that cannot be posted fails', async () => {
+    const { worker, client } = setup();
+    await flush();
+    worker.postMessage = () => { throw new Error('DataCloneError'); };
+    await expect(client.compile('main.typ')).rejects.toThrow('DataCloneError');
+  });
+
+  it('a failed message without a reply fails the next request', async () => {
+    const { worker, client } = setup();
+    await flush();
+    worker.reply({ t: 'ready', typstVersion: '0.15.1' });
+    const post = worker.postMessage;
+    worker.postMessage = () => { throw new Error('DataCloneError'); };
+    client.updateFile({ path: 'a.png', bytes: new ArrayBuffer(1) });
+    await flush();
+    worker.postMessage = post;
+    await expect(client.compile('main.typ')).rejects.toThrow('DataCloneError');
+    const next = client.compile('main.typ');
+    await flush();
+    worker.reply({ t: 'compiled', reqId: reqIdOf(worker, 'compile')[0], ...result(3) });
+    expect((await next).ms).toBe(3);
+  });
+
+  it('an error without reqId after ready fails the pending requests', async () => {
+    const { worker, client } = setup();
+    await flush();
+    worker.reply({ t: 'ready', typstVersion: '0.15.1' });
+    const pending = client.compile('main.typ');
+    await flush();
+    worker.reply({ t: 'error', message: 'update failed' });
+    await expect(pending).rejects.toThrow('update failed');
   });
 });

@@ -1,5 +1,6 @@
 import { createTypstCompiler } from '@myriaddreamin/typst.ts/compiler';
 import { disableDefaultFontAssets, type BeforeBuildFn } from '@myriaddreamin/typst.ts/options.init';
+import type { TypstWorld } from '@myriaddreamin/typst.ts/compiler';
 import type { RawDiagnostic } from '../core/diagnostics';
 import type { EngineFile } from './protocol';
 
@@ -25,6 +26,20 @@ export async function createEngineCompiler(module: WebAssembly.Module | string, 
   };
   // `inputs: undefined` would keep the previous sys.inputs (engine notes), so `{}` is always passed.
   const snapshot = (mainFile: string, inputs: Record<string, string> = {}) => ({ mainFilePath: vfsPath(mainFile), root: '/', inputs });
+  // runWithWorld frees the world only when its callback returns (no try/finally in 0.8.0-rc4), so a
+  // throwing callback would leak the world's WASM memory. The callback never throws: the error is
+  // carried out and thrown once the world is freed.
+  const withWorld = async <T>(mainFile: string, inputs: Record<string, string> | undefined, fn: (world: TypstWorld) => Promise<T>): Promise<T> => {
+    const out = await compiler.runWithWorld(snapshot(mainFile, inputs), async world => {
+      try {
+        return { value: await fn(world) };
+      } catch (error) {
+        return { error };
+      }
+    });
+    if ('error' in out) throw out.error;
+    return out.value;
+  };
 
   return {
     openProject(files) {
@@ -38,7 +53,7 @@ export async function createEngineCompiler(module: WebAssembly.Module | string, 
     // world.compile() reports warnings even when the document builds, which compile() with an
     // artifact format drops (seen with 0.8.0-rc4), so the check and the export are two steps.
     compile(mainFile, inputs) {
-      return compiler.runWithWorld(snapshot(mainFile, inputs), async world => {
+      return withWorld(mainFile, inputs, async world => {
         const checked = await world.compile({ diagnostics: 'full' });
         const diagnostics: RawDiagnostic[] = [...(checked.diagnostics ?? [])];
         if (checked.hasError) return { diagnostics };
@@ -49,7 +64,7 @@ export async function createEngineCompiler(module: WebAssembly.Module | string, 
     // compiler.query() queries a world that hasn't compiled yet ("document is not compiled" in
     // 0.8.0-rc4), so the world is compiled first and queried directly; world.query parses the JSON.
     query(mainFile, selector, field) {
-      return compiler.runWithWorld(snapshot(mainFile), async world => {
+      return withWorld(mainFile, undefined, async world => {
         const checked = await world.compile({ diagnostics: 'full' });
         if (checked.hasError) {
           const first = (checked.diagnostics ?? []).find(d => d.severity === 'error');

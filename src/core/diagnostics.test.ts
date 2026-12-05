@@ -52,4 +52,11 @@ describe('normalizeDiagnostic', () => {
     const d = normalizeDiagnostic({ package: '@preview/cetz:0.4.2', path: '/src/lib.typ', severity: 'error', range: '?', message: 'm' });
     expect(d).toMatchObject({ package: '@preview/cetz:0.4.2', path: 'src/lib.typ', line: 1, col: 1, endLine: 1, endCol: 1 });
   });
+
+  // A diagnostic with no location (here the main file is missing) keeps an empty path, which the
+  // diagnostics list (M1-T09) must show as not clickable.
+  it('keeps an empty path when the engine gives no location', () => {
+    const d = normalizeDiagnostic(sample('missingMainFile'));
+    expect(d).toEqual({ severity: 'error', path: '', line: 1, col: 1, endLine: 1, endCol: 1, message: 'failed to load file (access denied)' });
+  });
 });
