@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
+import { ENGINE } from './core/constants';
 
 const read = (p: string) => readFileSync(p, 'utf8');
 const PLANS = 'docs/superpowers/plans';
@@ -94,4 +95,11 @@ it('no TODO or FIXME', () => {
 
 it("README keeps the owner's lines", () => {
   expect(read('README.md').split('\n')[0]).toBe('# Mudrak');
+});
+
+it('engine packages match ENGINE', () => {
+  const pkg = JSON.parse(read('package.json')) as { dependencies?: Record<string, string> };
+  for (const name of ['@myriaddreamin/typst.ts', '@myriaddreamin/typst-ts-web-compiler', '@myriaddreamin/typst-ts-renderer']) {
+    expect(pkg.dependencies?.[name], name).toBe(ENGINE.tsVersion);
+  }
 });

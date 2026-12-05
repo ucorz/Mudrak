@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-05 M1-T05 — Claude Code / Opus 5.5
+- Done: installed typst.ts 0.8.0-rc4 (three packages), checked every line of the engine notes against `node_modules` (28 ok, 8 changed, none left `[?]`), recorded the WASM sizes. Nothing in spec §6 breaks. **Not committed:** commit message `docs(engine): verify typst.ts API notes and record engine sizes [M1-T05]`.
+- Files: package.json, package-lock.json, docs/notes/typst-ts-api.md, src/repo.test.ts, scripts/measure-engine.mjs, scripts/engine-sizes.json; plan checkboxes, DECISIONS.md, handoff.md
+- Checks: npm test (54 passed), lint ok, build ok
+- Decisions: nine M1-T05 lines in DECISIONS.md.
+- Open / next: M1-T06 (default fonts). M1-T07 must remember: lazy fonts fail silently (empty bytes), `inputs` must always be passed, `data_selection` needs all four fields.
+
 ## 2026-12-05 M1-T04 — Claude Code / Opus 5.5
 - Done: three-card studio layout (Explorer, Editor with status bar, Preview with the "Sync & export" dock), two keyboard splitters, phone tabs, remembered layout and dock state, Mod+\ toggles the explorer. **Not committed:** commit message `feat(app): three-card studio layout with splitters and phone tabs [M1-T04]`.
 - Files: src/app/{layout-math.ts,layout-math.test.ts,splitter.ts,splitter.test.ts,layout.ts,shell.css,main.ts}, tests/e2e/{layout.spec.ts,mobile.spec.ts}; plan checkboxes (also the M1-T01 browser-install step), DECISIONS.md, handoff.md

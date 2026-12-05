@@ -38,3 +38,12 @@ One line per decision, in the form `<task-id>: chose X because Y`. Add new lines
 - M1-T04: chose a fraction (0.2 to 0.8, two decimals) for `splitter-right`'s `aria-valuenow`, and to store the split rounded to three decimals so repeated 0.02 steps don't add float noise.
 - M1-T04: chose pointer capture on the handle in `setupSplitter` instead of gati-chitra's window listeners, so the module needs no `window` and the fake-handle test covers dragging.
 - M1-T04: chose to make `LayoutApi.explorer`, `editor` and `preview` the content hosts inside each card (M1-T08 and M1-T09 mount into them), and to keep the Mod+\ listener in `layout.ts` until M4-T04's command registry.
+- M1-T05: the renderer WASM is 1,278,771 bytes raw and 486,731 bytes gzip, not "about 1 MB"; `scripts/engine-sizes.json` records both files.
+- M1-T05: `compile()`'s `diagnostics` option is optional, and `inputs: undefined` keeps the previous `sys.inputs`; the worker (M1-T07) always passes `diagnostics: 'full'` and an explicit `inputs` object.
+- M1-T05: `CompileFormatEnum` also has `_dummy = 2`; only `vector` and `pdf` are used.
+- M1-T05: lazy `{ info, url }` fonts are read with synchronous XHR (allowed in workers, as spec §6.3 needs), and a failed request yields empty bytes without an error, so M1-T07 must check that the font URLs load.
+- M1-T05: `FetchPackageRegistry` keeps an in-memory cache per instance (not "nothing"); Mudrak still writes its own registry (M3-T05).
+- M1-T05: `renderSvg`'s `data_selection` fields are all required when the object is passed, so the worker passes `{ body: true, defs: true, css: true, js: false }`, which spec §6.7 already asks for.
+- M1-T05: `renderCanvas` takes a canvas or 2D context, not `OffscreenRenderCanvasOptions`, and no card uses it (spec §6.8 rasterises page SVG on the main thread), so the note no longer says M4-T06 uses it.
+- M1-T05: typst.ts `init.mjs` constructs `new Function(...)` in every `loadFonts` call, browsers included, so typst.ts on the page would break under the strict CSP; this backs spec §6.1's worker-only rule and changes nothing in the plan.
+- M1-T05: chose to keep the notes' legend line, which shows the `[?]` mark in backticks, because it documents the format for the next engine upgrade; no bullet line is marked `[?]`.

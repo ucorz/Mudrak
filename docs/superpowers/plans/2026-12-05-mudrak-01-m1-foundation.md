@@ -353,14 +353,14 @@ export function mountLayout(root: HTMLElement): LayoutApi;
 **Interfaces:** `scripts/engine-sizes.json` has the shape `{ "compiler": { "raw": number, "gzip": number }, "renderer": { "raw": number, "gzip": number } }`.
 
 **Steps:**
-- [ ] Brief.
-- [ ] Install the engine: `npm install @myriaddreamin/typst.ts@0.8.0-rc4 @myriaddreamin/typst-ts-web-compiler@0.8.0-rc4 @myriaddreamin/typst-ts-renderer@0.8.0-rc4`
-- [ ] Add to `src/repo.test.ts` the test `engine packages match ENGINE`: in `package.json`, all three packages have the version `ENGINE.tsVersion`. Run it and see it pass.
-- [ ] Run each command in the notes' checklist. Mark every line `[ok file:line]`, or `[changed]` followed by the corrected text. No line may stay `[?]`.
-- [ ] `scripts/measure-engine.mjs`: read both `.wasm` files from `node_modules`, gzip them at level 9 with `node:zlib`, and write `scripts/engine-sizes.json`. Run it.
-- [ ] For every `[changed]` line, add a `DECISIONS.md` line `M1-T05: <what differs>`. If a difference breaks spec §6 (for example, no way to pass `js: false`), stop (AGENTS.md §6.2).
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `docs(engine): verify typst.ts API notes and record engine sizes [M1-T05]`
+- [x] Brief.
+- [x] Install the engine: `npm install @myriaddreamin/typst.ts@0.8.0-rc4 @myriaddreamin/typst-ts-web-compiler@0.8.0-rc4 @myriaddreamin/typst-ts-renderer@0.8.0-rc4`
+- [x] Add to `src/repo.test.ts` the test `engine packages match ENGINE`: in `package.json`, all three packages have the version `ENGINE.tsVersion`. Run it and see it pass.
+- [x] Run each command in the notes' checklist. Mark every line `[ok file:line]`, or `[changed]` followed by the corrected text. No line may stay `[?]`.
+- [x] `scripts/measure-engine.mjs`: read both `.wasm` files from `node_modules`, gzip them at level 9 with `node:zlib`, and write `scripts/engine-sizes.json`. Run it.
+- [x] For every `[changed]` line, add a `DECISIONS.md` line `M1-T05: <what differs>`. If a difference breaks spec §6 (for example, no way to pass `js: false`), stop (AGENTS.md §6.2).
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `docs(engine): verify typst.ts API notes and record engine sizes [M1-T05]`
 
 **Done when:** the notes contain no `[?]` marks; `engine-sizes.json` exists; the tests pass.
 
