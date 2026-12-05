@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../support/csp';
 import { MSG } from '../../src/core/messages';
 
 // The preview with the real engine. Documents are opened through window.__mudrak (?e2e=1); the first

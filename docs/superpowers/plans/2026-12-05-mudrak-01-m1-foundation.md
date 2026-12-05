@@ -726,9 +726,9 @@ export function isFramed(win: { top: unknown; self: unknown }): boolean;
 `splitCacheLists` rules: skip `sw.js`, `*.map`, `sitemap.xml`, `og-image.png`, anything under `font-packs/` and `fonts/LICENSES/`, and `brand/*.png`. Put `*.wasm` in `engine`, other files under `fonts/` in `fonts`, and everything else in `shell`. Add the base URL itself to `shell`. Each list is sorted and has no duplicates.
 
 **Steps:**
-- [ ] Brief.
-- [ ] Service-worker type checks: copy gati-chitra's `tsconfig.sw.json`, and change the `build` script to `tsc --noEmit && tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.sw.json && vite build`.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Service-worker type checks: copy gati-chitra's `tsconfig.sw.json`, and change the `build` script to `tsc --noEmit && tsc --noEmit -p tsconfig.worker.json && tsc --noEmit -p tsconfig.sw.json && vite build`.
+- [x] Write the failing tests:
   - `cache-lists.test.ts`:
     - `splitCacheLists(['index.html', '404.html', 'assets/a-1.js', 'assets/a-1.js.map', 'assets/typst_ts_web_compiler_bg-x.wasm', 'fonts/manifest.json', 'fonts/NewCM10-Regular.otf', 'fonts/LICENSES/OFL.txt', 'font-packs/NotoColorEmoji.ttf', 'sw.js', 'templates/index.json'], '/Mudrak/')` gives `shell: ['/Mudrak/', '/Mudrak/404.html', '/Mudrak/assets/a-1.js', '/Mudrak/index.html', '/Mudrak/templates/index.json']`, `engine: ['/Mudrak/assets/typst_ts_web_compiler_bg-x.wasm']` and `fonts: ['/Mudrak/fonts/NewCM10-Regular.otf', '/Mudrak/fonts/manifest.json']`;
     - `listId` is 10 lowercase hex characters, doesn't depend on entry order, and changes when one hash changes.
@@ -742,29 +742,29 @@ export function isFramed(win: { top: unknown; self: unknown }): boolean;
     - `framed page shows the banner`: `page.setContent` with an `<iframe>` pointing at the app; inside the frame, `banner-framed` is visible.
   - `network.spec.ts`, test `every request is same-origin`: open the app, edit, compile and export a PDF; every request URL has the page's origin.
   - `tests/support/csp.ts`: a Playwright fixture (`test.extend`) that adds a `securitypolicyviolation` listener to every page and fails the test if one fires, or if a console message contains `Content Security Policy`.
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - `cspPlugin` (`apply: 'build'`) inserts the exact CSP meta as the first child of `<head>`. The dev server gets no CSP.
   - `swPlugin` (port): collect the emitted files and `public/` files, call `splitCacheLists`, compute `CacheIds` with `listId` over each list (hashing each file's content with SHA-256), build `src/sw/sw.ts` as an IIFE, and replace `self.__LISTS__` and `self.__IDS__` with the JSON values.
   - The SW in this task: **install** precaches the shell list; **activate** deletes `cachesToDelete(keys, all three current names)`, then claims clients; **fetch** answers `'navigation'` network-first with a `TIMING.navigationTimeoutMs` timeout, falling back to the cached copy of that URL, then to the cached base URL (`index.html`); answers `'shell'` cache-first, and lets everything else (`'engine'`, `'fonts'`, `'pass'`) go to the network untouched until M3-T01; **message** `{ type: 'skipWaiting' }` calls `skipWaiting()`.
   - `sw-register.ts` (port): registers only in production builds, or with `?sw=1`. Its `showUpdate(onReload)` calls `showMessage(MSG.updateReady, { label: 'Reload', run: onReload })` until M3-T02 adds the toast.
   - `frame-guard.ts`: when framed, show `banner-framed` with `MSG.framed` and disable export and (later) Drive actions.
-- [ ] Full `check-dist.mjs`:
+- [x] Full `check-dist.mjs`:
   - the budgets from index §3.3, measured with `node:zlib` gzip at level 9;
   - every asset URL in `dist/*.html` and `dist/assets/*.js` starts with `BASE_PATH`;
   - the CSP string is exact;
   - no inline `<script>` (one `<script type="application/ld+json">` data block is allowed, from M6-T01) and no `on*=` attributes in any `dist/*.html`;
   - every URL in the shell list exists in `dist/`, and the shell list has no `.wasm` and nothing under `fonts/` or `font-packs/`;
   - each WASM file is at most 110 % of its size in `scripts/engine-sizes.json`.
-- [ ] `deploy.yml`, ported from gati-chitra:
+- [x] `deploy.yml`, ported from gati-chitra:
   - `permissions: contents: read` at the top; `pages: write` and `id-token: write` only on the deploy job.
   - Pin every action to a full commit SHA with a version comment. Keep gati-chitra's pins and versions, or look each one up with `gh api repos/<owner>/<action>/git/ref/tags/<tag>`; note which in `DECISIONS.md`.
   - `BASE_PATH="/${{ github.event.repository.name }}/"` (giving `/Mudrak/`), or `/` for a repository named `<owner>.github.io`.
   - Steps: `npm ci`, `npx playwright install --with-deps`, `npm run lint`, `npm test`, `npm run build`, `npm run check:dist`, `npm run test:e2e`, `npm audit --omit=dev --audit-level=high`, then upload and deploy `dist/`.
   - `VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}` in the build step's environment.
-- [ ] `dependabot.yml`: weekly updates for `npm` and `github-actions`. `404.html`: gati-chitra's, adapted to Mudrak (a link back to `./`).
-- [ ] Switch every existing e2e spec to `import { test, expect } from '../support/csp'`.
-- [ ] Checks (all five). Record, then commit: `build: CSP, dist checks, shell service worker and deploy workflow [M1-T12]`
+- [x] `dependabot.yml`: weekly updates for `npm` and `github-actions`. `404.html`: gati-chitra's, adapted to Mudrak (a link back to `./`).
+- [x] Switch every existing e2e spec to `import { test, expect } from '../support/csp'`.
+- [x] Checks (all five). Record, then commit: `build: CSP, dist checks, shell service worker and deploy workflow [M1-T12]`
 
 **Done when:** `npm run check:dist` passes; the e2e suite passes with the CSP fixture; the workflow references only SHA-pinned actions; the shell precache holds no WASM or font file.
 

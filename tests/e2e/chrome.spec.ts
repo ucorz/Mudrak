@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/csp';
 
 test.describe('site chrome and scheme', () => {
   test('header shows the actions', async ({ page }) => {

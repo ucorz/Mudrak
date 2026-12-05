@@ -1,7 +1,7 @@
 // The Export button in the dock and its dialog (spec §6.8, §10). Export is the only filled (accent)
 // button in the app. The dialog offers PDF for now; later tasks add ZIP, the current file, PNG and SVG.
 
-export interface ExportDialog { open(): void; close(): void }
+export interface ExportDialog { open(): void; close(): void; disable(): void }
 
 const ICON =
   '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" ' +
@@ -30,6 +30,7 @@ export function mountExportDialog(actions: HTMLElement, opts: { onPdf(): void })
   const api: ExportDialog = {
     open: () => { if (!dialog.open) dialog.showModal(); },
     close: () => dialog.close(),
+    disable: () => { button.disabled = true; },
   };
   button.addEventListener('click', api.open);
   dialog.querySelector('[data-close]')?.addEventListener('click', api.close);

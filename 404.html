@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en" data-scheme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Page not found · Mudrak</title>
+    <meta name="description" content="Mudrak is an online Typst editor that runs in your browser.">
+    <meta name="theme-color" content="#f5f5fa" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#303030" media="(prefers-color-scheme: dark)">
+    <link rel="icon" type="image/svg+xml" href="%BASE_URL%brand/ucorz.svg">
+    <script src="%BASE_URL%theme-init.js"></script>
+    <style>
+      body {
+        margin: 0; min-height: 100vh; padding: 24px; box-sizing: border-box;
+        display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        background: #f5f5fa; color: #1e1e1e;
+      }
+      :root[data-scheme="dark"] body { background: #1e1e1e; color: #e0e0e0; }
+      @media (prefers-color-scheme: dark) { :root[data-scheme="auto"] body { background: #1e1e1e; color: #e0e0e0; } }
+      .logo { width: 64px; height: 64px; margin-bottom: 16px; }
+      h1 { margin: 0 0 12px; font-size: 24px; }
+      p { margin: 0 0 24px; font-size: 16px; }
+      a { color: #0b57d0; text-decoration: underline; }
+      :root[data-scheme="dark"] a { color: #8ab4f8; }
+      @media (prefers-color-scheme: dark) { :root[data-scheme="auto"] a { color: #8ab4f8; } }
+    </style>
+  </head>
+  <body>
+    <img src="%BASE_URL%brand/ucorz.svg" alt="" class="logo">
+    <h1>Page not found</h1>
+    <p>The page you are looking for does not exist.</p>
+    <a href="%BASE_URL%">Go back to Mudrak</a>
+  </body>
+</html>

@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../support/csp';
 import { ENGINE } from '../../src/core/constants';
 
 // Drives the real engine through window.__mudrak.engine (src/app/test-hook.ts, ?e2e=1).

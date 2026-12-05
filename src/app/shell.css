@@ -102,3 +102,9 @@
 /* Export is the only filled (accent) button in the app (spec §10), as gati-chitra's #btn-export. */
 #btn-export { background: var(--accent); color: var(--accent-text); }
 #btn-export:hover:not(:disabled) { background: var(--accent-darker); }
+
+/* Banners above the workspace (spec §12.2 item 6 and, later, storage and Safari notices). */
+.banner {
+  padding: 10px 14px; border: 1px solid var(--danger); border-radius: var(--radius-control);
+  background: var(--card-background); color: var(--text-main); font-size: var(--font-size-sm);
+}

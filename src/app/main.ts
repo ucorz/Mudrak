@@ -17,6 +17,7 @@ import { mountChrome } from './chrome';
 import { mountDiagnostics } from './diagnostics-view';
 import { mountExportDialog } from './dialogs/export';
 import { downloadBlob, slugify } from './download';
+import { isFramed, showFramedBanner } from './frame-guard';
 import { createEditor } from './editor/editor';
 import { type LayoutApi, mountLayout } from './layout';
 import { setMessageElement, showMessage } from './message';
@@ -24,6 +25,7 @@ import { type PreviewApi, mountPreview } from './preview/preview';
 import { createAutosave, engineFilesOf, openStartupProject, openUnsaved } from './project-loader';
 import { safeStore } from './settings';
 import { mountStatus } from './status';
+import { registerServiceWorker, swEnabled } from './sw-register';
 import { exposeTestHook } from './test-hook';
 
 document.documentElement.dataset.app = 'mudrak';
@@ -41,6 +43,21 @@ const engine = createEngineClient({
 });
 const preview = layout ? mountPreview(layout.preview, engine, { onMessage: text => showMessage(text) }) : null;
 exposeTestHook({ engine, preview });
+
+// Inside another site's frame the app says so and keeps export (and, later, Drive) off (spec §12.2).
+const framed = isFramed(window);
+if (framed && root) showFramedBanner(root, MSG.framed);
+
+void registerServiceWorker({
+  container: 'serviceWorker' in navigator ? navigator.serviceWorker : undefined,
+  prod: import.meta.env.PROD,
+  enabled: swEnabled(location.search),
+  base: import.meta.env.BASE_URL,
+  reload: () => location.reload(),
+  // M3-T02 replaces this with the update toast and adds the offline-ready indicator.
+  showUpdate: onReload => showMessage(MSG.updateReady, { label: 'Reload', run: onReload }),
+  showOfflineReady: () => undefined,
+});
 
 // The project used last, or "Academic Paper" on a first visit (spec §9.5). A browser that blocks
 // IndexedDB still gets the template, unsaved, with a warning.
@@ -102,6 +119,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   // PDF of the main file, downloaded as <project-slug>.pdf (spec §6.8). A document with errors gives
   // no PDF, and the message names the first error.
   const exportPdf = async () => {
+    if (framed) return;
     try {
       const bytes = await client.exportPdf(mainFile);
       downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }), `${slugify(project.name)}.pdf`);
@@ -109,7 +127,8 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
       showMessage(err instanceof Error ? err.message : MSG.engineFailed);
     }
   };
-  mountExportDialog(ui.dockActions, { onPdf: () => void exportPdf() });
+  const exportDialog = mountExportDialog(ui.dockActions, { onPdf: () => void exportPdf() });
+  if (framed) exportDialog.disable();
 
   status.setText(mainText);
   client.ready.then(v => status.setTypst(v.typstVersion), () => showMessage(MSG.engineFailed));

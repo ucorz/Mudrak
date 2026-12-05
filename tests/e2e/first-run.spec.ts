@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/csp';
 import { MSG } from '../../src/core/messages';
 
 // A fresh browser context has empty storage, so every test here is a first visit.

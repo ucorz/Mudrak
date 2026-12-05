@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/csp';
 
 const CARDS = ['card-explorer', 'card-editor', 'card-preview'];
 

@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-05 M1-T12 — Claude Code / Opus 5.5
+- Done: the production CSP (first element in `<head>`, exact), a shell service worker with content-hashed cache ids, the update prompt, the framed-page guard, `404.html`, the full `check:dist` (budgets, base path, CSP, inline scripts, shell list, WASM sizes), the SHA-pinned deploy workflow and Dependabot. Every e2e test now fails on any CSP violation. **Not committed:** commit message `build: CSP, dist checks, shell service worker and deploy workflow [M1-T12]`.
+- Files: tsconfig.sw.json, tsconfig.json, vite.config.ts, package.json, 404.html, scripts/{vite-plugins.ts,cache-lists.ts,cache-lists.test.ts,check-dist.mjs}, src/sw/{sw.ts,sw-logic.ts,sw-logic.test.ts}, src/app/{sw-register.ts,sw-register.test.ts,frame-guard.ts,frame-guard.test.ts,main.ts,shell.css,dialogs/export.ts}, tests/support/csp.ts, tests/e2e/{security,network}.spec.ts and every other spec (CSP fixture), .github/{workflows/deploy.yml,dependabot.yml}; plan checkboxes, DECISIONS.md, handoff.md
+- Checks: npm test (168 passed), lint ok, build ok, check:dist ok (also with BASE_PATH=/Mudrak/), e2e all five projects (118 passed)
+- Decisions: fourteen M1-T12 lines in DECISIONS.md.
+- Open / next: M1-T13 (M1 release): the full suite with BASE_PATH=/Mudrak/, the D3 line, and the local tag `v0.1.0`, which the owner creates. Cross-family reviews of M1-T07 and M1-T08 are still open.
+
 ## 2026-12-05 M1-T11 — Claude Code / Opus 5.5
 - Done: PDF export from the worker (transferred bytes), downloaded as `<project-slug>.pdf` through `<a download>` with a revoked object URL; the accent Export button in the dock opens the Export dialog; Mod+Shift+E exports at once. **Not committed:** commit message `feat(export): PDF export from the worker [M1-T11]`.
 - Files: src/app/{download.ts,download.test.ts,dialogs/export.ts,main.ts,project-loader.ts,shell.css}, src/engine/{compiler.ts,client.ts,client.test.ts,engine.worker.ts}, tests/e2e/export.spec.ts; plan checkboxes, DECISIONS.md, handoff.md

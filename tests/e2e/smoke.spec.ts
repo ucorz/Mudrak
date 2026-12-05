@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/csp';
 
 test('loads the app', async ({ page }) => {
   await page.goto('./');

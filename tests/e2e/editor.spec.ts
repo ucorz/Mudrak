@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, test } from '../support/csp';
 
 // The editor and the compile loop with the real engine. The first test in a worker downloads and
 // compiles the 30 MB compiler, so the timeout is generous.

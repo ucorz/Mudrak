@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/csp';
 
 test.describe('studio layout', () => {
   test.beforeEach(async ({ page }) => {
