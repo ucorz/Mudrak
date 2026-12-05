@@ -1,6 +1,6 @@
 /// <reference lib="webworker" />
 import { TIMING } from '../core/constants';
-import { cacheNamesFor, cachesToDelete, classifyRequest, type CacheIds, type CacheLists } from './sw-logic';
+import { cacheNamesFor, cachesToDelete, classifyRequest, PRECACHE_REQUEST, usableNavigation, type CacheIds, type CacheLists } from './sw-logic';
 
 // The service worker (spec §8.1). This task precaches the app shell and serves navigations and
 // shell files; engine, font and other requests go to the network untouched until M3-T01. It never
@@ -13,7 +13,7 @@ const lists = self.__LISTS__;
 const names = cacheNamesFor(self.__IDS__);
 
 self.addEventListener('install', event => {
-  event.waitUntil(caches.open(names.shell).then(cache => cache.addAll(lists.shell)));
+  event.waitUntil(caches.open(names.shell).then(cache => cache.addAll(lists.shell.map(url => new Request(url, PRECACHE_REQUEST)))));
 });
 
 self.addEventListener('activate', event => {
@@ -31,19 +31,20 @@ const fromShell = async (request: Request | string) => {
   return cache.match(request, { ignoreSearch: true, ignoreVary: true });
 };
 
-// Network first with a timeout; offline or slow, the cached copy of the page, then the app itself.
-// Responses aren't stored: the copy cached at install belongs with this worker's cached scripts.
+// Network first with a timeout; offline, slow or failing, the cached copy of the page, then the app
+// itself. Responses aren't stored: the copy cached at install belongs with this worker's scripts.
 async function navigation(request: Request): Promise<Response> {
   const network = fetch(request);
   network.catch(() => undefined);
   const timeout = new Promise<null>(resolve => setTimeout(() => resolve(null), TIMING.navigationTimeoutMs));
+  let answer: Response | null = null;
   try {
-    const first = await Promise.race([network, timeout]);
-    if (first) return first;
+    answer = await Promise.race([network, timeout]);
   } catch {
     // Offline: the cached page below.
   }
-  return (await fromShell(request)) ?? (await fromShell(self.registration.scope)) ?? network;
+  if (answer && usableNavigation(answer.status)) return answer;
+  return (await fromShell(request)) ?? (await fromShell(self.registration.scope)) ?? answer ?? network;
 }
 
 async function shellFile(request: Request): Promise<Response> {

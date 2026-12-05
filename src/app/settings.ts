@@ -19,8 +19,18 @@ export function safeStore(): KeyValueStore | null {
   }
 }
 
+// Reads skip the write probe: a store that refuses writes (full, perhaps filled by another app on the
+// same origin) still returns what it holds, such as the project opened last.
+function readableStore(): KeyValueStore | null {
+  try {
+    return typeof window === 'undefined' ? null : (window.localStorage ?? null);
+  } catch {
+    return null;
+  }
+}
+
 export function getSetting(key: string): string | null {
-  const store = safeStore();
+  const store = readableStore();
   if (!store) return null;
   try {
     return store.getItem(key);

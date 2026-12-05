@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cacheNamesFor, cachesToDelete, classifyRequest, type CacheLists } from './sw-logic';
+import { cacheNamesFor, cachesToDelete, classifyRequest, PRECACHE_REQUEST, usableNavigation, type CacheLists } from './sw-logic';
 
 const scope = 'https://ucorz.github.io/Mudrak/';
 const lists: CacheLists = {
@@ -44,5 +44,19 @@ describe('classifyRequest', () => {
 
   it('ignores the query string when matching a list', () => {
     expect(classifyRequest(get(`${scope}index.html?e2e=1`), scope, lists)).toBe('shell');
+  });
+});
+
+describe('freshness', () => {
+  // GitHub Pages lets the browser keep files for 10 minutes; a new worker must not precache an old page.
+  it('precaches past the HTTP cache', () => {
+    expect(PRECACHE_REQUEST).toEqual({ cache: 'reload' });
+  });
+
+  it('serves the cached app instead of a server error', () => {
+    expect(usableNavigation(200)).toBe(true);
+    expect(usableNavigation(404)).toBe(true);
+    expect(usableNavigation(500)).toBe(false);
+    expect(usableNavigation(503)).toBe(false);
   });
 });

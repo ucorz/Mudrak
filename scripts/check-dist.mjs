@@ -30,6 +30,9 @@ const POLICY = [
 const problems = [];
 const fail = message => problems.push(message);
 const gz = file => gzipSync(readFileSync(join(DIST, file)), { level: 9 }).length;
+// A tag with its attributes, where a quoted value may contain '>'.
+const TAG = /<[a-z](?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+const SRC = /(?:^|\s)src\s*=/i;
 const kb = bytes => `${(bytes / KB).toFixed(1)} KB`;
 
 if (!existsSync(join(DIST, 'index.html'))) {
@@ -52,16 +55,26 @@ for (const file of htmlFiles) {
   if (!/^<meta http-equiv="Content-Security-Policy"/i.test(first)) fail(`${file}: the CSP meta is not the first element in <head>`);
   const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]*)"/i.exec(html)?.[1];
   if (csp !== POLICY) fail(`${file}: the CSP differs from spec §12.2:\n  ${csp}`);
-  for (const [, attrs] of html.matchAll(/<script\b([^>]*)>/gi)) {
-    if (/\bsrc=/.test(attrs) || /type=["']application\/ld\+json["']/.test(attrs)) continue;
-    fail(`${file}: inline <script${attrs}>`);
+  for (const [tag] of html.matchAll(TAG)) {
+    if (!/^<script\b/i.test(tag)) continue;
+    const attrs = tag.slice('<script'.length, -1);
+    if (SRC.test(attrs) || /type=["']application\/ld\+json["']/.test(attrs)) continue;
+    fail(`${file}: inline ${tag.slice(0, 80)}`);
   }
-  for (const [tag] of html.matchAll(/<[a-z][^>]*>/gi)) {
+  for (const [tag] of html.matchAll(TAG)) {
     if (/\son[a-z]+\s*=/i.test(tag)) fail(`${file}: event handler attribute in ${tag.slice(0, 80)}`);
     for (const [, url] of tag.matchAll(/\b(?:src|href)="([^"]*)"/g)) {
       if (/^(?:[a-z]+:|#|$)/i.test(url)) continue;
       if (!url.startsWith(BASE)) fail(`${file}: ${url} is outside BASE_PATH ${BASE}`);
     }
+  }
+}
+
+// CSS: url() paths from the root must be under the base path.
+for (const file of files.filter(f => f.endsWith('.css'))) {
+  const css = readFileSync(join(DIST, file), 'utf8');
+  for (const [, url] of css.matchAll(/url\(\s*["']?(\/[^"')\s]+)/g)) {
+    if (!url.startsWith(BASE)) fail(`${file}: url(${url}) is outside BASE_PATH ${BASE}`);
   }
 }
 
@@ -132,6 +145,10 @@ if (!listsJson) {
   fail('sw.js has no cache lists');
 } else {
   const { shell } = JSON.parse(listsJson);
+  // The other way round too: every built script, style and asset is in the shell (WASM has its own cache).
+  for (const file of files.filter(f => f.startsWith('assets/') && !f.endsWith('.wasm') && !f.endsWith('.map'))) {
+    if (!shell.includes(BASE + file)) fail(`shell list: ${file} is missing`);
+  }
   for (const url of shell) {
     if (!url.startsWith(BASE)) fail(`shell list: ${url} is outside BASE_PATH`);
     const file = url === BASE ? 'index.html' : url.slice(BASE.length);

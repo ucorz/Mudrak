@@ -24,6 +24,7 @@ import { setMessageElement, showMessage } from './message';
 import { type PreviewApi, mountPreview } from './preview/preview';
 import { createAutosave, engineFilesOf, openStartupProject, openUnsaved } from './project-loader';
 import { safeStore } from './settings';
+import { shortcutFor, type Shortcut } from './shortcuts';
 import { mountStatus } from './status';
 import { registerServiceWorker, swEnabled } from './sw-register';
 import { exposeTestHook } from './test-hook';
@@ -59,14 +60,32 @@ void registerServiceWorker({
   showOfflineReady: () => undefined,
 });
 
+// Mod+Enter compiles now, Mod+S saves now and compiles, Mod+Shift+E exports a PDF (spec §9.6). The
+// listener runs from the start, in the capture phase: before CodeMirror (whose default keymap would
+// insert a blank line) and before the browser's own Save dialog, even while startup is still running.
+let actions: Record<Shortcut, () => void> | null = null;
+document.addEventListener('keydown', e => {
+  const shortcut = shortcutFor(e);
+  if (!shortcut) return;
+  e.preventDefault();
+  e.stopPropagation();
+  actions?.[shortcut]();
+}, true);
+
+const isQuotaError = (err: unknown) => err instanceof DOMException && err.name === 'QuotaExceededError';
+
 // The project used last, or "Academic Paper" on a first visit (spec §9.5). A browser that blocks
 // IndexedDB still gets the template, unsaved, with a warning.
 async function openProject(store: ProjectStore | null, base: string) {
+  let failure: unknown = null;
   if (store) {
-    const opened = await openStartupProject(store, base).catch(() => null);
+    const opened = await openStartupProject(store, base).catch((err: unknown) => {
+      failure = err;
+      return null;
+    });
     if (opened) return { projectId: opened.project.id, name: opened.project.name, mainFile: opened.project.mainFile, files: opened.files };
   }
-  showMessage(MSG.storageBlocked);
+  showMessage(isQuotaError(failure) ? MSG.storageFull : MSG.storageBlocked);
   return { projectId: null, ...(await openUnsaved(base)) };
 }
 
@@ -77,13 +96,16 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   const project = await openProject(store, absolute(import.meta.env.BASE_URL));
   const mainFile = project.mainFile;
   const mainText = project.files.find(f => f.path === mainFile)?.text ?? '';
+  // The engine gets the project before the editor takes keystrokes, so no edit can be overwritten
+  // by the files read from storage.
+  client.openProject({ mainFile, files: await engineFilesOf(project.files) });
 
   const autosave = createAutosave(text => {
     if (!store || !project.projectId) return Promise.resolve();
     return store.writeText(project.projectId, mainFile, text);
   }, {
     saved: () => status.setSave(store && project.projectId ? MSG.savedLocally : ''),
-    failed: err => showMessage(err instanceof DOMException && err.name === 'QuotaExceededError' ? MSG.storageFull : MSG.storageBlocked),
+    failed: err => showMessage(isQuotaError(err) ? MSG.storageFull : MSG.storageBlocked),
   });
   const summary = document.getElementById('diagnostics-summary');
   const list = document.getElementById('diagnostics');
@@ -132,30 +154,25 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
 
   status.setText(mainText);
   client.ready.then(v => status.setTypst(v.typstVersion), () => showMessage(MSG.engineFailed));
-  client.openProject({ mainFile, files: await engineFilesOf(project.files) });
   scheduler.schedule(true);
 
-  // Mod+Enter compiles now, Mod+S saves now and compiles, Mod+Shift+E exports a PDF (spec §9.6). The
-  // capture phase runs before CodeMirror, whose default keymap would insert a blank line, and before
-  // the browser's own shortcuts.
-  document.addEventListener('keydown', e => {
-    if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-    const key = e.key.toLowerCase();
-    if (e.shiftKey && key === 'e') {
-      e.preventDefault();
-      e.stopPropagation();
-      void exportPdf();
-      return;
-    }
-    if (e.shiftKey || (key !== 'enter' && key !== 's')) return;
-    e.preventDefault();
-    e.stopPropagation();
-    if (key === 's') void autosave.flush();
-    scheduler.schedule(true);
-  }, true);
-  // A pending save is written when the page is hidden, which is the last reliable moment.
+  actions = {
+    compile: () => scheduler.schedule(true),
+    save: () => {
+      void autosave.flush();
+      scheduler.schedule(true);
+    },
+    exportPdf: () => void exportPdf(),
+  };
+  // A pending save is started when the page is hidden. Saving is asynchronous (the hash comes first),
+  // so a reload or close while one is pending asks first instead of losing the last keystrokes.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') void autosave.flush();
+  });
+  window.addEventListener('beforeunload', e => {
+    if (!autosave.pending()) return;
+    void autosave.flush();
+    e.preventDefault();
   });
 }
 

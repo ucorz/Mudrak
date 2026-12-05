@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-05 M1-R — Claude Code / Opus 5.5
+- Done: fixed all twelve findings of a fresh-context review of M1 (same model family, so the cross-family milestone review is still owed). Key fixes: a stale index.html in the precache, a lost project when localStorage is full or blocked, the last keystrokes lost on reload, CI deploying a build it hadn't checked. **Not committed:** commit message `fix: address review of M1 [M1-R]`.
+- Files: src/sw/{sw.ts,sw-logic.ts,sw-logic.test.ts}, src/app/{settings.ts,settings.test.ts,sw-register.ts,sw-register.test.ts,project-loader.ts,project-loader.test.ts,shortcuts.ts,shortcuts.test.ts,main.ts}, scripts/check-dist.mjs, playwright.config.ts, .github/workflows/deploy.yml; DECISIONS.md, handoff.md
+- Checks: npm test (180 passed), lint ok, build ok, check:dist ok, e2e all five projects (118 passed)
+- Decisions: eight M1-R lines in DECISIONS.md.
+- Open / next: M1-T13 (release).
+
 ## 2026-12-05 M1-T12 — Claude Code / Opus 5.5
 - Done: the production CSP (first element in `<head>`, exact), a shell service worker with content-hashed cache ids, the update prompt, the framed-page guard, `404.html`, the full `check:dist` (budgets, base path, CSP, inline scripts, shell list, WASM sizes), the SHA-pinned deploy workflow and Dependabot. Every e2e test now fails on any CSP violation. **Not committed:** commit message `build: CSP, dist checks, shell service worker and deploy workflow [M1-T12]`.
 - Files: tsconfig.sw.json, tsconfig.json, vite.config.ts, package.json, 404.html, scripts/{vite-plugins.ts,cache-lists.ts,cache-lists.test.ts,check-dist.mjs}, src/sw/{sw.ts,sw-logic.ts,sw-logic.test.ts}, src/app/{sw-register.ts,sw-register.test.ts,frame-guard.ts,frame-guard.test.ts,main.ts,shell.css,dialogs/export.ts}, tests/support/csp.ts, tests/e2e/{security,network}.spec.ts and every other spec (CSP fixture), .github/{workflows/deploy.yml,dependabot.yml}; plan checkboxes, DECISIONS.md, handoff.md

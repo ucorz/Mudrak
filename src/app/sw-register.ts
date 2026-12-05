@@ -18,7 +18,7 @@ interface WorkerWithEvents {
 }
 
 interface RegistrationLike {
-  waiting?: { postMessage(message: unknown): void } | null;
+  waiting?: { state?: string; postMessage(message: unknown): void } | null;
   installing?: WorkerWithEvents | null;
   addEventListener?(type: string, listener: () => void): void;
 }
@@ -43,12 +43,18 @@ export async function registerServiceWorker(deps: SwDeps): Promise<void> {
     reload();
   });
 
-  const registration = (await container.register(`${base}sw.js`, { scope: base })) as RegistrationLike | undefined;
+  // A browser may refuse (a private window, blocked storage); the app then runs without offline use.
+  const registration = (await container.register(`${base}sw.js`, { scope: base }).catch(() => undefined)) as RegistrationLike | undefined;
   if (!registration) return;
 
   // A new version never takes over by itself (spec §8.2): the Reload button sends skipWaiting.
-  const promptUpdate = (worker: { postMessage(message: unknown): void }) => {
+  // If another tab already chose Reload, the new version is active and only this page is old.
+  const promptUpdate = (worker: { state?: string; postMessage(message: unknown): void }) => {
     showUpdate(() => {
+      if (worker.state === 'activated') {
+        reload();
+        return;
+      }
       requested = true;
       worker.postMessage({ type: 'skipWaiting' });
     });

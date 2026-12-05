@@ -26,6 +26,13 @@ describe('settings', () => {
     expect(safeStore()).toBeNull();
   });
 
+  it('getSetting still reads when the store refuses writes (full, or shared and filled by another app)', () => {
+    const store = memoryStore();
+    store.data.set('k', 'v');
+    useStore({ getItem: key => store.getItem(key), setItem: () => { throw new Error('QuotaExceededError'); } });
+    expect(getSetting('k')).toBe('v');
+  });
+
   it('getJsonSetting returns the fallback for a missing key', () => {
     useStore(memoryStore());
     expect(getJsonSetting('k', { a: 1 })).toEqual({ a: 1 });

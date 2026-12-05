@@ -1,0 +1,64 @@
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TIMING } from '../core/constants';
+import { openMudrakDb } from '../storage/db';
+import { createIdbStore } from '../storage/idb-store';
+import { createAutosave, openStartupProject } from './project-loader';
+
+describe('autosave', () => {
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('saves the last text once, after the pause', async () => {
+    const saved: string[] = [];
+    const autosave = createAutosave(async text => { saved.push(text); }, { saved: () => {}, failed: () => {} });
+    autosave.change('a');
+    autosave.change('ab');
+    await vi.advanceTimersByTimeAsync(TIMING.autosaveMs);
+    expect(saved).toEqual(['ab']);
+  });
+
+  it('knows when a change is not saved yet', async () => {
+    const autosave = createAutosave(async () => {}, { saved: () => {}, failed: () => {} });
+    expect(autosave.pending()).toBe(false);
+    autosave.change('a');
+    expect(autosave.pending()).toBe(true);
+    await vi.advanceTimersByTimeAsync(TIMING.autosaveMs);
+    expect(autosave.pending()).toBe(false);
+  });
+
+  it('keeps the text of a failed save, so the next save writes it', async () => {
+    const saved: string[] = [];
+    let fail = true;
+    const failures: unknown[] = [];
+    const autosave = createAutosave(async text => {
+      if (fail) throw new Error('QuotaExceededError');
+      saved.push(text);
+    }, { saved: () => {}, failed: err => failures.push(err) });
+    autosave.change('draft');
+    await vi.advanceTimersByTimeAsync(TIMING.autosaveMs);
+    expect(failures).toHaveLength(1);
+    expect(autosave.pending()).toBe(true);
+    fail = false;
+    await autosave.flush();
+    expect(saved).toEqual(['draft']);
+    expect(autosave.pending()).toBe(false);
+  });
+});
+
+describe('startup project', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('opens the latest project when the last one opened is unknown, instead of creating another', async () => {
+    // localStorage blocked: nothing can be read or written.
+    vi.stubGlobal('window', { get localStorage(): Storage { throw new Error('SecurityError'); } });
+    const fetched: string[] = [];
+    vi.stubGlobal('fetch', async (url: URL) => { fetched.push(String(url)); return new Response('', { status: 404 }); });
+    const store = createIdbStore(await openMudrakDb(`loader-${Math.random()}`));
+    const existing = await store.createProject({ name: 'Thesis', origin: 'new', mainFile: 'main.typ', files: [{ path: 'main.typ', text: '= Mine' }] });
+    const opened = await openStartupProject(store, 'https://example.test/Mudrak/');
+    expect(opened.project.id).toBe(existing.id);
+    expect(fetched).toEqual([]);
+    expect((await store.listProjects()).length).toBe(1);
+  });
+});

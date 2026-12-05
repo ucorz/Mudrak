@@ -35,14 +35,17 @@ export async function fetchTemplate(base: string, id = TEMPLATE_ID): Promise<{ n
 export async function openStartupProject(store: ProjectStore, base: string): Promise<OpenedProject> {
   const lastId = getSetting(SETTINGS_KEYS.currentProject);
   const last = lastId ? await store.getProject(lastId) : undefined;
-  if (last && last.trashedAt === undefined) return { project: last, files: await store.listFiles(last.id) };
+  // Without a readable setting (localStorage blocked), the project edited last is the best guess;
+  // only an empty store gets a new project.
+  const project = last && last.trashedAt === undefined ? last : (await store.listProjects())[0];
+  if (project) return { project, files: await store.listFiles(project.id) };
 
   const template = await fetchTemplate(base).catch(() => null);
-  const project = template
+  const created = template
     ? await store.createProject({ name: template.name, origin: 'template', mainFile: template.main, files: template.files })
     : await store.createProject({ name: 'Untitled', origin: 'new', mainFile: 'main.typ', files: FALLBACK });
-  setSetting(SETTINGS_KEYS.currentProject, project.id);
-  return { project, files: await store.listFiles(project.id) };
+  setSetting(SETTINGS_KEYS.currentProject, created.id);
+  return { project: created, files: await store.listFiles(created.id) };
 }
 
 // Without storage (a browser that blocks IndexedDB) the template is opened unsaved.
@@ -55,14 +58,16 @@ export async function engineFilesOf(files: { path: string; text?: string; blob?:
   return Promise.all(files.map(async f => (f.text !== undefined ? { path: f.path, text: f.text } : { path: f.path, bytes: await (f.blob ?? new Blob([])).arrayBuffer() })));
 }
 
-export interface Autosave { change(text: string): void; flush(): Promise<void> }
+export interface Autosave { change(text: string): void; flush(): Promise<void>; pending(): boolean }
 
 // Saves the latest text TIMING.autosaveMs after the last change (spec §7.1). Saves never overlap: a
-// change during a save is written right after it, so the last text always wins.
+// change during a save is written right after it, so the last text always wins. A failed save keeps
+// its text for the next save.
 export function createAutosave(save: (text: string) => Promise<unknown>, on: { saved(): void; failed(err: unknown): void }): Autosave {
   let latest: string | null = null;
   let timer: ReturnType<typeof setTimeout> | null = null;
   let saving: Promise<void> = Promise.resolve();
+  let inFlight = false;
 
   const run = (): Promise<void> => {
     if (timer !== null) clearTimeout(timer);
@@ -71,11 +76,15 @@ export function createAutosave(save: (text: string) => Promise<unknown>, on: { s
       const text = latest;
       if (text === null) return;
       latest = null;
+      inFlight = true;
       try {
         await save(text);
         if (latest === null) on.saved();
       } catch (err) {
+        latest ??= text;
         on.failed(err);
+      } finally {
+        inFlight = false;
       }
     });
     return saving;
@@ -88,5 +97,6 @@ export function createAutosave(save: (text: string) => Promise<unknown>, on: { s
       timer = setTimeout(() => { void run(); }, TIMING.autosaveMs);
     },
     flush: run,
+    pending: () => latest !== null || inFlight,
   };
 }

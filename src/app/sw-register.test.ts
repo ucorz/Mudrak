@@ -58,6 +58,22 @@ describe('service worker registration', () => {
     expect(calls.reload).toBe(1);
   });
 
+  it('reloads at once when the new version is already active (another tab chose Reload first)', async () => {
+    const posted: unknown[] = [];
+    const fake = fakeContainer({ waiting: { state: 'activated', postMessage: (m: unknown) => posted.push(m) } }, {});
+    const { d, calls } = deps(fake.container);
+    await registerServiceWorker(d);
+    calls.updates[0]();
+    expect(calls.reload).toBe(1);
+    expect(posted).toEqual([]);
+  });
+
+  it('a registration the browser refuses is not an unhandled error', async () => {
+    const fake = fakeContainer({}, null);
+    const container = { ...fake.container, register: async () => { throw new Error('SecurityError'); } } as unknown as SwDeps['container'];
+    await expect(registerServiceWorker(deps(container).d)).resolves.toBeUndefined();
+  });
+
   it('is off for e2e runs unless they ask for it', () => {
     expect(swEnabled('')).toBe(true);
     expect(swEnabled('?e2e=1')).toBe(false);

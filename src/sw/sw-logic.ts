@@ -35,3 +35,12 @@ export function classifyRequest(req: { url: string; method: string; mode: string
   if (lists.fonts.includes(url.pathname)) return 'fonts';
   return 'pass';
 }
+
+// The precache bypasses the HTTP cache: GitHub Pages lets browsers keep a file for 10 minutes, and a
+// new worker that cached the old index.html would point it at scripts the server no longer has.
+export const PRECACHE_REQUEST: RequestInit = { cache: 'reload' };
+
+// A server error answers a navigation worse than the cached app does.
+export function usableNavigation(status: number): boolean {
+  return status < 500;
+}
