@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-05 M1-T07 — Claude Code / Opus 5.5
+- Done: typst.ts engine in a module worker (compile with warnings kept, query, page sizes, lazy fonts), the page-side `EngineClient` (module compiled on the page with byte progress, replies routed by reqId), normalised diagnostics pinned by real engine samples, and the `?e2e=1` test hook. **Not committed:** commit message `feat(engine): typst.ts worker with compile, diagnostics and page sizes [M1-T07]`.
+- Files: tsconfig.worker.json, src/engine/{engine.worker.ts,compiler.ts,renderer.ts,fonts.ts,client.ts,client.test.ts}, src/core/{diagnostics.ts,diagnostics.test.ts}, src/app/{test-hook.ts,main.ts}, tests/e2e/engine.spec.ts, tests/fixtures/diagnostics.json, package.json (`build`); plan checkboxes, DECISIONS.md, handoff.md
+- Checks: npm test (75 passed), lint ok, build ok, check:dist ok, e2e chromium (17 passed); engine.spec.ts also passes in firefox and webkit (10 passed)
+- Decisions: thirteen M1-T07 lines in DECISIONS.md. Read them before M1-T08 and M1-T09: lazy fonts are `{ ...info, url }`, columns are code points, the download total can be 0.
+- Open / next: **tier 3 — needs a cross-review by a model from another family (index prompt 2.5.1) before or after the owner commits; its plan checkbox is still open.** Then M1-T08 (preview): the worker answers `renderPages`, `exportPdf` and `addPackage` with an error until M1-T08, M1-T11 and M3-T05 add them.
+
 ## 2026-12-05 M1-T06 — Claude Code / Opus 5.5
 - Done: vendored the 17 default fonts from typst-assets v0.15.1 (9.3 MiB) with a SHA-256 lock, a lazy font manifest built with `getFontInfo` in Node, and the three licences. **Not committed:** commit message `feat(fonts): vendor Typst default fonts with manifest and licences [M1-T06]`.
 - Files: scripts/{fetch-fonts.mjs,fonts.lock.json,font-manifest.mjs,fonts.test.ts}, public/fonts/ (17 fonts, manifest.json, LICENSES/{OFL-Libertinus.txt,GUST-NewCM.txt,DejaVu.txt}), package.json; plan checkboxes, DECISIONS.md, handoff.md

@@ -430,29 +430,29 @@ export function exposeTestHook(api: Record<string, unknown>): void; // sets wind
 ```
 
 **Steps:**
-- [ ] Brief, plus a scratch plan if you are a smaller model (AGENTS.md §2.2).
-- [ ] Worker type checks: create `tsconfig.worker.json` with `"extends": "./tsconfig.json"`, `"compilerOptions": { "lib": ["ES2022", "WebWorker"], "types": [] }`, `"include": ["src/**/*.worker.ts"]` and `"exclude": []`. Change the `build` script to `tsc --noEmit && tsc --noEmit -p tsconfig.worker.json && vite build`.
-- [ ] Write the failing `client.test.ts`, using a fake `Worker` (an object with `postMessage` and `onmessage`):
+- [x] Brief, plus a scratch plan if you are a smaller model (AGENTS.md §2.2).
+- [x] Worker type checks: create `tsconfig.worker.json` with `"extends": "./tsconfig.json"`, `"compilerOptions": { "lib": ["ES2022", "WebWorker"], "types": [] }`, `"include": ["src/**/*.worker.ts"]` and `"exclude": []`. Change the `build` script to `tsc --noEmit && tsc --noEmit -p tsconfig.worker.json && vite build`.
+- [x] Write the failing `client.test.ts`, using a fake `Worker` (an object with `postMessage` and `onmessage`):
   - `routes replies by reqId`: two compiles in flight, replies in reverse order, and each promise gets its own result.
   - `ready resolves with typstVersion`.
   - `progress events reach subscribers, and unsubscribe stops them`.
   - `openProject transfers ArrayBuffers`: the fake records the transfer list.
-- [ ] Implement `client.ts`:
+- [x] Implement `client.ts`:
   - Compile the module on the page with `WebAssembly.compileStreaming`. Count the bytes by wrapping the response body in a `TransformStream`, and keep the `content-type` header.
   - Post `{ t: 'init', module, rendererUrl, fontManifestUrl }`.
   - Route replies by `reqId`.
-- [ ] Implement the worker:
+- [x] Implement the worker:
   - `compiler.ts`: `init` with `getModule: () => module`, `disableDefaultFontAssets()` and `loadFonts` from the manifest (`fonts.ts`); then `openProject` (`resetShadow()`, then `addSource` for text and `mapShadow` for bytes, all at `/` + path), `updateFile`, `removeFile` (`unmapShadow`), `compile` (vector format, `diagnostics: 'full'`, `root: '/'`), and `query`.
   - `renderer.ts`: keep one render session per open project (engine notes, Renderer). After each successful compile, call `manipulateData({ action: 'reset', data })`, then `retrievePagesInfo()` gives `pages`.
   - `engine.worker.ts`: the message router, which converts thrown errors into `{ t: 'error', reqId, message }`.
-- [ ] Get real diagnostics. Write a temporary e2e test that compiles three broken documents (an unknown variable, a missing file, a syntax error), and save the raw `diagnostics` arrays to `tests/fixtures/diagnostics.json`. Then write `diagnostics.test.ts` from those samples: `parseRange` gives the right 1-based numbers, `normalizeDiagnostic` maps `severity` to `'error'` or `'warning'`, strips a leading `/` from `path` (project paths have none), and turns an empty `package` into `undefined`. Implement until they pass, then delete the temporary test.
-- [ ] Wire `main.ts`: create the engine client at startup with `?url` imports of both WASM files and `${import.meta.env.BASE_URL}fonts/manifest.json`, then call `exposeTestHook({ engine })`.
-- [ ] Write `engine.spec.ts` (open `./?e2e=1` and drive `window.__mudrak.engine`):
+- [x] Get real diagnostics. Write a temporary e2e test that compiles three broken documents (an unknown variable, a missing file, a syntax error), and save the raw `diagnostics` arrays to `tests/fixtures/diagnostics.json`. Then write `diagnostics.test.ts` from those samples: `parseRange` gives the right 1-based numbers, `normalizeDiagnostic` maps `severity` to `'error'` or `'warning'`, strips a leading `/` from `path` (project paths have none), and turns an empty `package` into `undefined`. Implement until they pass, then delete the temporary test.
+- [x] Wire `main.ts`: create the engine client at startup with `?url` imports of both WASM files and `${import.meta.env.BASE_URL}fonts/manifest.json`, then call `exposeTestHook({ engine })`.
+- [x] Write `engine.spec.ts` (open `./?e2e=1` and drive `window.__mudrak.engine`):
   - `compiles hello world`: `ok` is true; one page, about 595 × 842 pt.
   - `reports a diagnostic`: `#let x =` gives one error with `path: 'main.typ'` and `line: 1`.
   - `sys.version matches ENGINE`: compile `#metadata(str(sys.version)) <v>` and query `<v>` with field `value`; the result (its first element, if it's an array) equals `ENGINE.typstVersion`.
   - `multi-file VFS`: `main.typ` includes `chapters/a.typ` and shows `#image("img/x.svg")`; it compiles with no errors.
-- [ ] Checks: `npm run lint && npm test && npm run build && npm run check:dist && npm run test:e2e -- --project=chromium`. Then run `engine.spec.ts` in Firefox and WebKit too. If posting the module fails there, let the worker fetch the URL itself, and add a `DECISIONS.md` line.
+- [x] Checks: `npm run lint && npm test && npm run build && npm run check:dist && npm run test:e2e -- --project=chromium`. Then run `engine.spec.ts` in Firefox and WebKit too. If posting the module fails there, let the worker fetch the URL itself, and add a `DECISIONS.md` line.
 - [ ] Ask for a cross-review (index prompt 2.5.1). Record, then commit: `feat(engine): typst.ts worker with compile, diagnostics and page sizes [M1-T07]`
 
 **Done when:** the e2e tests pass in Chromium, Firefox and WebKit; no file under `src/app/` imports typst.ts at runtime (`grep -rn "@myriaddreamin" src/app` shows only `import type` lines and `?url` imports).

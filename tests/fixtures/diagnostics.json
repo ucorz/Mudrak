@@ -1,0 +1,139 @@
+{
+  "note": "Raw diagnostics: 'full' output of the typst.ts 0.8.0-rc4 compiler (Typst 0.15.1), captured in M1-T07. range is line:col-line:col, 0-based, columns in Unicode code points.",
+  "cases": {
+    "unknownVariable": {
+      "files": {
+        "/main.typ": "Hello\n\nWorld #nope here\n"
+      },
+      "ok": false,
+      "diagnostics": [
+        {
+          "package": "",
+          "path": "/main.typ",
+          "range": "2:7-2:11",
+          "severity": "error",
+          "message": "unknown variable: nope"
+        }
+      ]
+    },
+    "missingFile": {
+      "files": {
+        "/main.typ": "= Title\n#include \"chapters/missing.typ\"\n"
+      },
+      "ok": false,
+      "diagnostics": [
+        {
+          "package": "",
+          "path": "/main.typ",
+          "range": "1:9-1:31",
+          "severity": "error",
+          "message": "failed to load file (access denied)"
+        }
+      ]
+    },
+    "syntaxError": {
+      "files": {
+        "/main.typ": "#let x =\n"
+      },
+      "ok": false,
+      "diagnostics": [
+        {
+          "package": "",
+          "path": "/main.typ",
+          "range": "0:8-0:8",
+          "severity": "error",
+          "message": "expected expression"
+        }
+      ]
+    },
+    "errorInIncludedFile": {
+      "files": {
+        "/main.typ": "#include \"chapters/a.typ\"\n",
+        "/chapters/a.typ": "ok\n#calc.pow(\n"
+      },
+      "ok": false,
+      "diagnostics": [
+        {
+          "package": "",
+          "path": "/chapters/a.typ",
+          "range": "1:9-1:10",
+          "severity": "error",
+          "message": "unclosed delimiter"
+        },
+        {
+          "package": "",
+          "path": "/main.typ",
+          "range": "0:1-0:25",
+          "severity": "hint",
+          "message": "while including chapters/a.typ"
+        }
+      ]
+    },
+    "unknownFontWarning": {
+      "files": {
+        "/main.typ": "#set text(font: \"No Such Font\")\nHi\n"
+      },
+      "ok": true,
+      "diagnostics": []
+    },
+    "nonAsciiColumns": {
+      "files": {
+        "/main.typ": "é😀 #nope\n"
+      },
+      "ok": false,
+      "diagnostics": [
+        {
+          "package": "",
+          "path": "/main.typ",
+          "range": "0:4-0:8",
+          "severity": "error",
+          "message": "unknown variable: nope"
+        }
+      ]
+    },
+    "emptyStrongWarning": {
+      "files": {
+        "/main.typ": "Hi **\n"
+      },
+      "ok": true,
+      "diagnostics": []
+    },
+    "warningWithError": {
+      "files": {
+        "/main.typ": "Hi **\n#nope\n"
+      },
+      "ok": false,
+      "diagnostics": [
+        {
+          "package": "",
+          "path": "/main.typ",
+          "range": "1:1-1:5",
+          "severity": "error",
+          "message": "unknown variable: nope"
+        },
+        {
+          "package": "",
+          "path": "/main.typ",
+          "range": "0:3-0:5",
+          "severity": "warning",
+          "message": "no text within stars, hints: using multiple consecutive stars (e.g. **) has no additional effect"
+        }
+      ]
+    },
+    "multiLineSpan": {
+      "files": {
+        "/main.typ": "#let f(x) = x\n#f(1,\n  2)\n"
+      },
+      "ok": false,
+      "diagnostics": [
+        {
+          "package": "",
+          "path": "/main.typ",
+          "range": "2:2-2:3",
+          "severity": "error",
+          "message": "unexpected argument"
+        }
+      ]
+    }
+  }
+}

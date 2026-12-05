@@ -1,0 +1,153 @@
+import type { Diagnostic, PageSize } from '../core/types';
+import type { EngineFile, EngineProgress, FromEngine, PackageBlob, ToEngine } from './protocol';
+
+// The page's side of the engine. typst.ts itself runs only in engine.worker.ts (spec §6.1); this
+// module compiles the compiler WASM on the page (so a restart can reuse it), posts it to the worker,
+// and turns the worker's replies back into promises by reqId.
+
+export interface CompileResult { ok: boolean; ms: number; pages: PageSize[]; diagnostics: Diagnostic[]; missingPackages: string[] }
+export interface EngineClientOptions {
+  compilerWasmUrl: string; rendererWasmUrl: string; fontManifestUrl: string;
+  createWorker?: () => Worker;                       // tests inject a fake
+  compileModule?: (url: string, onBytes: (loaded: number, total: number) => void) => Promise<WebAssembly.Module>;
+}
+export interface EngineClient {
+  readonly ready: Promise<{ typstVersion: string }>;
+  onProgress(cb: (p: EngineProgress) => void): () => void;
+  openProject(p: { mainFile: string; files: EngineFile[]; packages?: PackageBlob[]; fonts?: ArrayBuffer[]; fontKey?: string }): void;   // defaults: [], [], ''
+  updateFile(file: EngineFile): void;
+  removeFile(path: string): void;
+  compile(mainFile: string): Promise<CompileResult>;
+  query(mainFile: string, selector: string, field?: string): Promise<unknown>;
+  dispose(): void;
+}
+
+// Downloads and compiles the module while counting bytes for the progress bar. With a
+// content-encoding the length header is the compressed size, which the decoded count would pass,
+// so the total is reported as 0 (unknown) then.
+async function compileWithProgress(url: string, onBytes: (loaded: number, total: number) => void): Promise<WebAssembly.Module> {
+  const res = await fetch(url);
+  if (!res.ok || !res.body) throw new Error(`Engine download failed (HTTP ${res.status}).`);
+  const total = res.headers.has('content-encoding') ? 0 : Number(res.headers.get('content-length') ?? 0);
+  let loaded = 0;
+  const counter = new TransformStream<Uint8Array, Uint8Array>({
+    transform(chunk, controller) {
+      loaded += chunk.byteLength;
+      onBytes(loaded, total);
+      controller.enqueue(chunk);
+    },
+  });
+  // compileStreaming needs the original content-type (application/wasm), so the headers are kept.
+  return WebAssembly.compileStreaming(new Response(res.body.pipeThrough(counter), { headers: res.headers }));
+}
+
+const toError = (err: unknown) => (err instanceof Error ? err : new Error(String(err)));
+
+export function createEngineClient(opts: EngineClientOptions): EngineClient {
+  const worker = opts.createWorker?.() ?? new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
+  const compileModule = opts.compileModule ?? compileWithProgress;
+  const listeners = new Set<(p: EngineProgress) => void>();
+  const pending = new Map<number, { resolve(value: unknown): void; reject(err: Error): void }>();
+  let nextId = 1;
+  let disposed = false;
+
+  let settleReady: { resolve(v: { typstVersion: string }): void; reject(err: Error): void } | null = null;
+  const ready = new Promise<{ typstVersion: string }>((resolve, reject) => { settleReady = { resolve, reject }; });
+  // Callers that never await `ready` shouldn't see an unhandled rejection; callers that do still get it.
+  ready.catch(() => undefined);
+  const failReady = (err: Error) => settleReady?.reject(err);
+  // The latest progress is replayed to new subscribers, so a progress bar mounted late still shows it.
+  let lastProgress: EngineProgress | null = null;
+  const emit = (p: EngineProgress) => {
+    lastProgress = p;
+    for (const cb of listeners) cb(p);
+  };
+
+  const settle = (reqId: number, value: unknown) => {
+    pending.get(reqId)?.resolve(value);
+    pending.delete(reqId);
+  };
+  const fail = (reqId: number, err: Error) => {
+    pending.get(reqId)?.reject(err);
+    pending.delete(reqId);
+  };
+  const failAll = (err: Error) => {
+    for (const id of pending.keys()) fail(id, err);
+    failReady(err);
+  };
+
+  worker.onmessage = (e: MessageEvent<FromEngine>) => {
+    const msg = e.data;
+    switch (msg.t) {
+      case 'ready': settleReady?.resolve({ typstVersion: msg.typstVersion }); break;
+      case 'progress': emit({ phase: msg.phase, loaded: msg.loaded, total: msg.total }); break;
+      case 'compiled': {
+        const { ok, ms, pages, diagnostics, missingPackages } = msg;
+        settle(msg.reqId, { ok, ms, pages, diagnostics, missingPackages } satisfies CompileResult);
+        break;
+      }
+      case 'pages': settle(msg.reqId, msg.pages); break;
+      case 'pdf': settle(msg.reqId, msg.bytes); break;
+      case 'queryResult': settle(msg.reqId, msg.value); break;
+      case 'error':
+        if (msg.reqId === undefined) failReady(new Error(msg.message));
+        else fail(msg.reqId, new Error(msg.message));
+        break;
+    }
+  };
+  worker.onerror = (e: ErrorEvent) => failAll(new Error(e.message || 'The engine worker stopped.'));
+
+  // Everything waits for init to be posted, so the worker always sees it first.
+  const started = (async () => {
+    const module = await compileModule(opts.compilerWasmUrl, (loaded, total) => emit({ phase: 'engine', loaded, total }));
+    if (disposed) return;
+    worker.postMessage({ t: 'init', module, rendererUrl: opts.rendererWasmUrl, fontManifestUrl: opts.fontManifestUrl } satisfies ToEngine);
+  })();
+  started.catch(err => failAll(toError(err)));
+  const send = (msg: ToEngine, transfer: Transferable[] = []) => {
+    started.then(() => { if (!disposed) worker.postMessage(msg, transfer); }, () => undefined);
+  };
+  const request = <T>(build: (reqId: number) => ToEngine): Promise<T> => {
+    if (disposed) return Promise.reject(new Error('The engine was closed.'));
+    const reqId = nextId++;
+    const result = new Promise<T>((resolve, reject) => {
+      pending.set(reqId, { resolve: v => resolve(v as T), reject });
+    });
+    started.catch(err => fail(reqId, toError(err)));
+    send(build(reqId));
+    return result;
+  };
+  // A buffer listed twice makes postMessage throw, so the list is de-duplicated.
+  const transferOf = (buffers: (ArrayBuffer | undefined)[]) => [...new Set(buffers.filter((b): b is ArrayBuffer => b !== undefined))];
+
+  return {
+    ready,
+    onProgress(cb) {
+      listeners.add(cb);
+      if (lastProgress) cb(lastProgress);
+      return () => { listeners.delete(cb); };
+    },
+    openProject({ mainFile, files, packages = [], fonts = [], fontKey = '' }) {
+      const transfer = transferOf([...files.map(f => f.bytes), ...packages.map(p => p.tarGz), ...fonts]);
+      send({ t: 'openProject', mainFile, files, packages, fonts, fontKey }, transfer);
+    },
+    updateFile(file) {
+      send({ t: 'updateFile', file }, transferOf([file.bytes]));
+    },
+    removeFile(path) {
+      send({ t: 'removeFile', path });
+    },
+    compile(mainFile) {
+      return request<CompileResult>(reqId => ({ t: 'compile', reqId, mainFile }));
+    },
+    query(mainFile, selector, field) {
+      return request<unknown>(reqId => ({ t: 'query', reqId, mainFile, selector, field }));
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      worker.terminate();
+      failAll(new Error('The engine was closed.'));
+    },
+  };
+}
