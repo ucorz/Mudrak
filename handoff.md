@@ -2,6 +2,20 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-05 M1-T13 — Claude Code / Opus 5.5
+- Done: M1 release checks: the perf test (editor ready and first preview), the whole suite under `BASE_PATH=/Mudrak/` in all five projects, the D3 confirmation, the perf medians, version 0.1.0. **Not committed:** commit message `release: v0.1.0 foundation and engine [M1-T13]`, then the owner tags it: `git tag v0.1.0`.
+- Files: tests/e2e/perf.spec.ts, src/app/main.ts (the two marks), package.json, package-lock.json (version); plan checkboxes, DECISIONS.md, handoff.md
+- Checks: npm test (180 passed), lint ok, build ok, check:dist ok (also with BASE_PATH=/Mudrak/), e2e all five projects under BASE_PATH=/Mudrak/ (119 passed, 2 skipped: the perf test outside Chromium)
+- Review focus, each with its passing test:
+  1. Subpath: the whole suite under `BASE_PATH=/Mudrak/` (above), and `BASE_PATH=/Mudrak/ node scripts/check-dist.mjs`.
+  2. CSP: every spec runs through `tests/support/csp.ts`, which fails on any violation; none occurred.
+  3. Typing while the engine downloads: `editor.spec.ts` › `types while engine loads`.
+  4. Hostile link: `preview.spec.ts` › `blocks javascript links`, and `security.spec.ts` › `an SVG image with a script runs nothing`.
+  5. Long document: `preview.spec.ts` › `keeps at most 12 pages rendered`.
+- M1 gates (spec §17): templates compile in Chromium, Firefox and WebKit (`first-run.spec.ts` › `first visit shows the compiled template`); PDF downloads (`export.spec.ts`); `sys.version` (`engine.spec.ts`); no CSP violations (the fixture); subpath e2e passes; budgets pass (`check:dist`, `perf.spec.ts`); D3 and the render method are recorded in DECISIONS.md.
+- Decisions: five M1-T13 lines in DECISIONS.md.
+- Open / next: the owner's manual checks (merge into `main` and push with tags; Pages source GitHub Actions; open the site in Chrome, Safari and Firefox). Still owed: cross-family reviews of M1-T07, M1-T08 and the milestone. Then M2 on branch `m2-projects-import`.
+
 ## 2026-12-05 M1-R — Claude Code / Opus 5.5
 - Done: fixed all twelve findings of a fresh-context review of M1 (same model family, so the cross-family milestone review is still owed). Key fixes: a stale index.html in the precache, a lost project when localStorage is full or blocked, the last keystrokes lost on reload, CI deploying a build it hadn't checked. **Not committed:** commit message `fix: address review of M1 [M1-R]`.
 - Files: src/sw/{sw.ts,sw-logic.ts,sw-logic.test.ts}, src/app/{settings.ts,settings.test.ts,sw-register.ts,sw-register.test.ts,project-loader.ts,project-loader.test.ts,shortcuts.ts,shortcuts.test.ts,main.ts}, scripts/check-dist.mjs, playwright.config.ts, .github/workflows/deploy.yml; DECISIONS.md, handoff.md

@@ -779,18 +779,18 @@ export function isFramed(win: { top: unknown; self: unknown }): boolean;
 - Modify: `package.json` (version `0.1.0`), `DECISIONS.md`, `handoff.md`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write `perf.spec.ts` in Chromium, with a warm cache (load once, then measure on a reload):
+- [x] Brief.
+- [x] Write `perf.spec.ts` in Chromium, with a warm cache (load once, then measure on a reload):
   - `editor ready under 1000 ms`;
   - `first preview under 4000 ms`.
   Measure with `performance.now()` marks set by `main.ts`: `mudrak:editor-ready` and `mudrak:first-preview`.
-- [ ] Run the whole suite under the deployed base path: `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix any failures with `systematic-debugging`.
-- [ ] Check every item in this file's Review focus. Each has a passing test; name it in `handoff.md`.
-- [ ] Update the D3 line in `DECISIONS.md`. Either `M1-T13: D3 confirmed, 0.8.0-rc4 passes all M1 gates`, or switch to 0.7.0: change `ENGINE`, the three packages, `FONT_FILES` (assets tag `v0.14.2`), re-run M1-T06's `fonts:fetch --update` and `fonts:manifest`, and say why.
-- [ ] Record the perf medians in `DECISIONS.md`. If a budget is flaky, set it to 1.5× the median (spec §13).
+- [x] Run the whole suite under the deployed base path: `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix any failures with `systematic-debugging`.
+- [x] Check every item in this file's Review focus. Each has a passing test; name it in `handoff.md`.
+- [x] Update the D3 line in `DECISIONS.md`. Either `M1-T13: D3 confirmed, 0.8.0-rc4 passes all M1 gates`, or switch to 0.7.0: change `ENGINE`, the three packages, `FONT_FILES` (assets tag `v0.14.2`), re-run M1-T06's `fonts:fetch --update` and `fonts:manifest`, and say why.
+- [x] Record the perf medians in `DECISIONS.md`. If a budget is flaky, set it to 1.5× the median (spec §13).
 - [ ] Ask a model from a different family for a cross-review of the whole milestone (index prompt 2.5.1). Fix the findings (prompt 2.5.2).
-- [ ] Set the version to `0.1.0`. Commit: `release: v0.1.0 foundation and engine [M1-T13]`. Tag it locally: `git tag v0.1.0`.
-- [ ] Stop. In your reply, list the owner's manual checks:
+- [x] Set the version to `0.1.0`. Commit: `release: v0.1.0 foundation and engine [M1-T13]`. Tag it locally: `git tag v0.1.0`.
+- [x] Stop. In your reply, list the owner's manual checks:
   - (a) merge `m1-foundation` into `main` and push with tags;
   - (b) Settings → Pages → Source is GitHub Actions;
   - (c) after the deploy, open `https://ucorz.github.io/Mudrak/` in Chrome, Safari and Firefox, and confirm the template compiles and the PDF exports.

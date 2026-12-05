@@ -122,6 +122,9 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     },
     onCursor: (line, col) => status.setCursor(line, col),
   });
+  // Spec §13's timing budgets are measured from navigation to these marks (perf.spec.ts).
+  performance.mark('mudrak:editor-ready');
+  let firstPreview = true;
   const diagnostics = summary && list ? mountDiagnostics(summary, list, d => editor.goTo(d.line, d.col)) : null;
   const scheduler = createCompileScheduler({
     debounceMs: TIMING.compileDebounceMs,
@@ -131,7 +134,11 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     }),
     onResult(result) {
       // Warnings never hide the preview; after errors the last good pages stay (spec §6.6, §6.7).
-      view.show(result).catch(() => showMessage(MSG.engineFailed));
+      view.show(result).then(() => {
+        if (!firstPreview || result.pages.length === 0) return;
+        firstPreview = false;
+        performance.mark('mudrak:first-preview');
+      }, () => showMessage(MSG.engineFailed));
       diagnostics?.show(result.diagnostics);
       editor.setDiagnostics(result.diagnostics.filter(d => !d.package && d.path === mainFile));
       status.setCompileMs(result.ms);
