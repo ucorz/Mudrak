@@ -32,7 +32,7 @@ async function handle(msg: ToEngine): Promise<void> {
       // The new session opens first, so a project that fails to load halfway never shows the
       // previous project's pages.
       await e.renderer.openSession();
-      e.compiler.openProject(msg.files);
+      e.compiler.openProject(msg.files, msg.packages);
       return;
     }
     case 'updateFile':
@@ -49,7 +49,7 @@ async function handle(msg: ToEngine): Promise<void> {
       // A failed compile keeps the last good document in the session, so its pages stay valid.
       const pages = out.result ? e.renderer.load(out.result) : e.renderer.pages();
       const ok = out.result !== undefined && !diagnostics.some(d => d.severity === 'error');
-      send({ t: 'compiled', reqId: msg.reqId, ok, ms: Math.round(performance.now() - started), pages, diagnostics, missingPackages: [] });
+      send({ t: 'compiled', reqId: msg.reqId, ok, ms: Math.round(performance.now() - started), pages, diagnostics, missingPackages: out.missingPackages });
       return;
     }
     case 'renderPages': {
@@ -70,8 +70,8 @@ async function handle(msg: ToEngine): Promise<void> {
       return;
     }
     case 'addPackage':
-      // Added by M3-T05.
-      throw new Error(`The engine can't handle "${msg.t}" yet.`);
+      engine().compiler.addPackage(msg.pkg);
+      return;
   }
 }
 

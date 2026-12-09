@@ -277,8 +277,8 @@ export function createPackagesLoop(deps: {
 ```
 
 **Steps:**
-- [ ] Brief and scratch plan (a tier-3 task).
-- [ ] Write the failing tests:
+- [x] Brief and scratch plan (a tier-3 task).
+- [x] Write the failing tests:
   - `registry.test.ts` (a fake access model records `insertFile` calls; a fake context's `untar` calls back with fixed entries):
     - an added package resolves to `/@memory/packages/preview/hello/0.1.0` and inserts `…/lib.typ` and `…/typst.toml`;
     - a second `resolve` of the same spec doesn't untar again;
@@ -294,8 +294,8 @@ export function createPackagesLoop(deps: {
     - `fetches a package on first use`: a document with `#import "@preview/hello:0.1.0": hello` and `#hello("Typst")` compiles with no errors, and the request count to that URL is 1;
     - `reuses the cached package after reload`: reload; the document compiles with no new request to packages.typst.org;
     - `missing package offline shows a clear error`: `context.setOffline(true)`, a document imports `@preview/nope:1.0.0`, and `diagnostics-list` contains `MSG.packageMissing('@preview/nope:1.0.0')`.
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - `compiler.ts`: create one `MemoryAccessModel` and one registry per worker, and add `withAccessModel(accessModel)` and `withPackageRegistry(registry)` to `beforeBuild`. Check the import path of `MemoryAccessModel` in `node_modules` (engine notes, Packages). After each compile, put `registry.takeMisses()` into `missingPackages`.
   - `openProject` adds every `packages` entry to the registry. `addPackage` adds one.
   - The worker's `untar` callback runs each path through `normalizeTarPath` and skips nulls.

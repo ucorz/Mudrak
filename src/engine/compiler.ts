@@ -1,14 +1,18 @@
 import { createTypstCompiler } from '@myriaddreamin/typst.ts/compiler';
-import { disableDefaultFontAssets, type BeforeBuildFn } from '@myriaddreamin/typst.ts/options.init';
-import type { TypstWorld } from '@myriaddreamin/typst.ts/compiler';
+import { MemoryAccessModel } from '@myriaddreamin/typst.ts/fs/memory';
+import { disableDefaultFontAssets, type BeforeBuildFn, withAccessModel, withPackageRegistry } from '@myriaddreamin/typst.ts/options.init';
+import type { TypstCompiler, TypstWorld } from '@myriaddreamin/typst.ts/compiler';
 import type { RawDiagnostic } from '../core/diagnostics';
-import type { EngineFile } from './protocol';
+import { specFromKey, specString } from '../core/packages-scan';
+import type { EngineFile, PackageBlob } from './protocol';
+import { createCachedRegistry } from './registry';
 
 export interface EngineCompiler {
-  openProject(files: EngineFile[]): void;
+  openProject(files: EngineFile[], packages?: PackageBlob[]): void;
   updateFile(file: EngineFile): void;
   removeFile(path: string): void;
-  compile(mainFile: string, inputs?: Record<string, string>): Promise<{ result?: Uint8Array; diagnostics: RawDiagnostic[] }>;
+  addPackage(pkg: PackageBlob): void;
+  compile(mainFile: string, inputs?: Record<string, string>): Promise<{ result?: Uint8Array; diagnostics: RawDiagnostic[]; missingPackages: string[] }>;
   query(mainFile: string, selector: string, field?: string): Promise<unknown>;
   exportPdf(mainFile: string): Promise<Uint8Array>;
 }
@@ -17,25 +21,70 @@ export interface EngineCompiler {
 // with `root: '/'`, so both relative and absolute paths inside a project resolve.
 const vfsPath = (path: string) => `/${path.replace(/^\/+/, '')}`;
 
-export async function createEngineCompiler(module: WebAssembly.Module | string, fonts: BeforeBuildFn): Promise<EngineCompiler> {
-  const compiler = createTypstCompiler();
-  await compiler.init({ getModule: () => module, beforeBuild: [disableDefaultFontAssets(), fonts] });
+// A project file as kept for a rebuild: binary content as a Blob, which the browser may keep out of
+// the worker's heap, since the compiler holds its own copy.
+type Kept = { path: string; text: string } | { path: string; blob: Blob };
 
-  const put = (file: EngineFile) => {
-    if (file.text !== undefined) compiler.addSource(vfsPath(file.path), file.text);
-    else compiler.mapShadow(vfsPath(file.path), new Uint8Array(file.bytes ?? new ArrayBuffer(0)));
+export async function createEngineCompiler(module: WebAssembly.Module | string, fonts: BeforeBuildFn): Promise<EngineCompiler> {
+  // One access model and one registry for the worker (spec §6.1 item 5): packages are extracted into
+  // the access model once, and every compiler built here reads them from it.
+  const accessModel = new MemoryAccessModel();
+  const registry = createCachedRegistry(accessModel);
+  const build = async () => {
+    const built = createTypstCompiler();
+    await built.init({ getModule: () => module, beforeBuild: [disableDefaultFontAssets(), fonts, withAccessModel(accessModel), withPackageRegistry(registry)] });
+    return built;
   };
+  let compiler: TypstCompiler = await build();
+
+  // The compiler remembers a package miss (seen with 0.8.0-rc4): it doesn't ask the registry again
+  // after a recompile, reset() or evictCache(0) alone. Only a real source change followed by
+  // evictCache(0) clears it, an undocumented interplay (engine notes). So the misses are kept here, and
+  // a package that arrives for one of them makes the next request start a new compiler, which has no
+  // memory (same WASM instance, about 15 ms), with the project files put back.
+  const missed = new Set<string>();
+  let stale = false;
+  const kept = new Map<string, Kept>();
+  const put = (file: EngineFile) => {
+    if (file.text !== undefined) {
+      compiler.addSource(vfsPath(file.path), file.text);
+      kept.set(file.path, { path: file.path, text: file.text });
+      return;
+    }
+    const bytes = file.bytes ?? new ArrayBuffer(0);
+    compiler.mapShadow(vfsPath(file.path), new Uint8Array(bytes));
+    kept.set(file.path, { path: file.path, blob: new Blob([bytes]) });
+  };
+  const current = async (): Promise<TypstCompiler> => {
+    if (!stale) return compiler;
+    stale = false;
+    missed.clear();
+    compiler = await build();
+    for (const file of kept.values()) {
+      if ('text' in file) compiler.addSource(vfsPath(file.path), file.text);
+      else compiler.mapShadow(vfsPath(file.path), new Uint8Array(await file.blob.arrayBuffer()));
+    }
+    return compiler;
+  };
+  const addPackage = (pkg: PackageBlob) => {
+    registry.add(pkg);
+    const spec = specFromKey(pkg.spec);
+    if (spec && missed.has(specString(spec))) stale = true;
+  };
+
   // `inputs: undefined` would keep the previous sys.inputs (engine notes), so `{}` is always passed.
   const snapshot = (mainFile: string, inputs: Record<string, string> = {}) => ({ mainFilePath: vfsPath(mainFile), root: '/', inputs });
   // runWithWorld frees the world only when its callback returns (no try/finally in 0.8.0-rc4), so a
   // throwing callback would leak the world's WASM memory. The callback never throws: the error is
-  // carried out and thrown once the world is freed.
+  // carried out and thrown once the world is freed. Every world use can miss a package.
   const withWorld = async <T>(mainFile: string, inputs: Record<string, string> | undefined, fn: (world: TypstWorld) => Promise<T>): Promise<T> => {
-    const out = await compiler.runWithWorld(snapshot(mainFile, inputs), async world => {
+    const out = await (await current()).runWithWorld(snapshot(mainFile, inputs), async world => {
       try {
         return { value: await fn(world) };
       } catch (error) {
         return { error };
+      } finally {
+        for (const spec of registry.takeMisses()) missed.add(spec);
       }
     });
     if ('error' in out) throw out.error;
@@ -43,24 +92,32 @@ export async function createEngineCompiler(module: WebAssembly.Module | string, 
   };
 
   return {
-    openProject(files) {
+    openProject(files, packages = []) {
       compiler.resetShadow();
+      kept.clear();
       files.forEach(put);
+      packages.forEach(addPackage);
     },
     updateFile: put,
     removeFile(path) {
       compiler.unmapShadow(vfsPath(path));
+      kept.delete(path);
     },
+    addPackage,
     // world.compile() reports warnings even when the document builds, which compile() with an
     // artifact format drops (seen with 0.8.0-rc4), so the check and the export are two steps.
-    compile(mainFile, inputs) {
-      return withWorld(mainFile, inputs, async world => {
+    async compile(mainFile, inputs) {
+      const before = new Set(missed);
+      const out = await withWorld(mainFile, inputs, async world => {
         const checked = await world.compile({ diagnostics: 'full' });
         const diagnostics: RawDiagnostic[] = [...(checked.diagnostics ?? [])];
         if (checked.hasError) return { diagnostics };
-        const out = await world.vector({ diagnostics: 'full' });
-        return { result: out.result, diagnostics: [...diagnostics, ...(out.diagnostics ?? [])] };
+        const vector = await world.vector({ diagnostics: 'full' });
+        return { result: vector.result, diagnostics: [...diagnostics, ...(vector.diagnostics ?? [])] };
       });
+      // A miss from an earlier compile is never asked again, so it counts while an error still names it.
+      const named = (spec: string) => out.diagnostics.some(d => d.message.includes(spec));
+      return { ...out, missingPackages: [...missed].filter(spec => !before.has(spec) || named(spec)) };
     },
     // compiler.query() queries a world that hasn't compiled yet ("document is not compiled" in
     // 0.8.0-rc4), so the world is compiled first and queried directly; world.query parses the JSON.

@@ -144,6 +144,16 @@ describe('engine client', () => {
     expect(open?.transfer).toEqual([image, tar, font]);
   });
 
+  it('addPackage posts the package and transfers its tarball', async () => {
+    const { worker, client } = setup();
+    const tarGz = new ArrayBuffer(4);
+    client.addPackage({ spec: 'preview/hello/0.1.0', tarGz });
+    await flush();
+    const added = worker.posted.find(p => p.msg.t === 'addPackage');
+    expect(added?.msg).toEqual({ t: 'addPackage', pkg: { spec: 'preview/hello/0.1.0', tarGz } });
+    expect(added?.transfer).toEqual([tarGz]);
+  });
+
   it('openProject defaults packages, fonts and fontKey', async () => {
     const { worker, client } = setup();
     client.openProject({ mainFile: 'main.typ', files: [] });

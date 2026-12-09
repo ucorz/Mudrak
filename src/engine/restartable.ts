@@ -18,6 +18,7 @@ export function createRestartableEngine(make: () => EngineClient): RestartableEn
     openProject: p => current.openProject(p),
     updateFile: f => current.updateFile(f),
     removeFile: path => current.removeFile(path),
+    addPackage: pkg => current.addPackage(pkg),
     compile: main => current.compile(main),
     renderPages: pages => current.renderPages(pages),
     exportPdf: main => current.exportPdf(main),

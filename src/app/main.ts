@@ -29,7 +29,8 @@ import { mountTabs, type TabsApi } from './editor/tabs';
 import { type LayoutApi, mountLayout } from './layout';
 import { setMessageElement, showMessage } from './message';
 import { type PreviewApi, mountPreview } from './preview/preview';
-import { createAutosave, engineFilesOf, openForBoot } from './project-loader';
+import { createAutosave, openForBoot } from './project-loader';
+import { connectProjectEngine } from './project-engine';
 import { safeStore, setSetting } from './settings';
 import { listenForShortcuts } from './shortcut-listener';
 import type { Shortcut } from './shortcuts';
@@ -128,7 +129,8 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: RestartableEngine):
   });
   // The engine gets the project before the editor takes keystrokes, so no edit can be overwritten
   // by the files read from storage.
-  client.openProject({ mainFile: session.mainFile(), files: await engineFilesOf(project.files) });
+  const projectEngine = connectProjectEngine({ db: opened?.db ?? null, engine: client, session, notify: showMessage });
+  await projectEngine.open(project.files);
 
   const autosave = createAutosave(text => {
     if (!store || !project.projectId || !session.openPath()) return Promise.resolve();
@@ -225,7 +227,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: RestartableEngine):
     debounceMs: TIMING.compileDebounceMs,
     run: () => {
       const end = busy.begin('compile');
-      return client.compile(session.mainFile()).catch((err: unknown) => {
+      return projectEngine.compile().catch((err: unknown) => {
         showMessage(engineErrorText(navigator.onLine));
         throw err;
       }).finally(end);
@@ -260,7 +262,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: RestartableEngine):
     async reopen() {
       await autosave.flush();
       const files = store && project.projectId ? await store.listFiles(project.projectId) : project.files;
-      client.openProject({ mainFile: session.mainFile(), files: await engineFilesOf(files) });
+      await projectEngine.open(files);
       scheduler.schedule(true);
     },
   });

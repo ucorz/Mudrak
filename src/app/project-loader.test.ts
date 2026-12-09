@@ -1,10 +1,12 @@
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TIMING } from '../core/constants';
+import { LIMITS, TIMING } from '../core/constants';
 import { openMudrakDb } from '../storage/db';
 import { createIdbStore } from '../storage/idb-store';
 import { MSG } from '../core/messages';
-import { createAutosave, createUntitled, openForBoot, openStartupProject, untitledName } from './project-loader';
+import type { Diagnostic } from '../core/types';
+import type { CompileResult, EngineClient } from '../engine/client';
+import { compileWithPackages, createAutosave, createUntitled, openForBoot, openInEngine, openStartupProject, untitledName } from './project-loader';
 
 describe('autosave', () => {
   beforeEach(() => { vi.useFakeTimers(); });
@@ -95,5 +97,55 @@ describe('openForBoot', () => {
     const opened = await openForBoot(null, 'http://127.0.0.1:9/');
     expect(opened).toMatchObject({ projectId: null, folders: [], warning: MSG.storageBlocked });
     expect(opened.files.length).toBeGreaterThan(0);
+  });
+});
+
+describe('packages in the engine', () => {
+  const result = (missingPackages: string[], diagnostics: Diagnostic[] = []): CompileResult => ({ ok: missingPackages.length === 0, ms: 1, pages: [], diagnostics, missingPackages });
+  const raw: Diagnostic = { path: 'main.typ', severity: 'error', message: 'package not found (searched for @preview/nope:1.0.0)', line: 1, col: 9, endLine: 1, endCol: 30 };
+  const sources = () => ({ mainFile: 'main.typ', files: [{ path: 'main.typ', text: '#import "@preview/nope:1.0.0": *' }] });
+
+  it('opens the project with the cached packages its texts need', async () => {
+    const opened: Parameters<EngineClient['openProject']>[0][] = [];
+    const blobsFor = vi.fn(async () => [{ spec: 'preview/a/1.0.0', tarGz: new ArrayBuffer(2) }]);
+    await openInEngine({ openProject: p => { opened.push(p); } }, { blobsFor }, 'main.typ', [
+      { path: 'main.typ', text: '#import "@preview/a:1.0.0"' }, { path: 'img.png', blob: new Blob([new Uint8Array([1])]) },
+    ]);
+    expect(blobsFor).toHaveBeenCalledWith(['#import "@preview/a:1.0.0"']);
+    expect(opened).toHaveLength(1);
+    expect(opened[0].packages?.map(p => p.spec)).toEqual(['preview/a/1.0.0']);
+    expect(opened[0].files.map(f => f.path)).toEqual(['main.typ', 'img.png']);
+    await openInEngine({ openProject: p => { opened.push(p); } }, null, 'main.typ', []);
+    expect(opened[1]).toEqual({ mainFile: 'main.typ', files: [], packages: [] });
+  });
+
+  it('opens the project without packages when the package cache fails', async () => {
+    const opened: Parameters<EngineClient['openProject']>[0][] = [];
+    const blobsFor = vi.fn(async () => { throw new Error('Connection to Indexed Database server lost'); });
+    await openInEngine({ openProject: p => { opened.push(p); } }, { blobsFor }, 'main.typ', [{ path: 'main.typ', text: '#import "@preview/a:1.0.0"' }]);
+    expect(opened).toEqual([{ mainFile: 'main.typ', files: [{ path: 'main.typ', text: '#import "@preview/a:1.0.0"' }], packages: [] }]);
+  });
+
+  it('compiles again while the loop fetched something, and stops at the round limit', async () => {
+    const compile = vi.fn(async () => result(['@preview/a:1.0.0']));
+    const onCompiled = vi.fn(async () => 'recompile' as const);
+    await compileWithPackages(compile, { onCompiled }, sources);
+    expect(compile).toHaveBeenCalledTimes(LIMITS.packagesPerProject + 1);
+    expect(onCompiled).toHaveBeenCalledTimes(LIMITS.packagesPerProject);
+
+    const answers = ['recompile', 'done'] as const;
+    const twice = vi.fn(async () => result([]));
+    let n = 0;
+    await compileWithPackages(twice, { onCompiled: async () => answers[n++] }, sources);
+    expect(twice).toHaveBeenCalledTimes(2);
+  });
+
+  it('shows a clear error for a package still missing, in place of the engine message', async () => {
+    const out = await compileWithPackages(async () => result(['@preview/nope:1.0.0'], [raw]), { onCompiled: async () => 'done' }, sources);
+    expect(out.diagnostics.map(d => [d.message, d.line])).toEqual([[MSG.packageMissing('@preview/nope:1.0.0'), 1]]);
+    const failing = await compileWithPackages(async () => result(['@preview/nope:1.0.0'], [raw]), { onCompiled: async () => { throw new Error('idb'); } }, sources);
+    expect(failing.diagnostics.map(d => d.message)).toEqual([MSG.packageMissing('@preview/nope:1.0.0')]);
+    const plain = await compileWithPackages(async () => result([], [raw]), null, sources);
+    expect(plain.diagnostics).toEqual([raw]);
   });
 });

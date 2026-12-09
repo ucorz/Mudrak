@@ -17,6 +17,7 @@ export interface EngineClient {
   openProject(p: { mainFile: string; files: EngineFile[]; packages?: PackageBlob[]; fonts?: ArrayBuffer[]; fontKey?: string }): void;   // defaults: [], [], ''
   updateFile(file: EngineFile): void;
   removeFile(path: string): void;
+  addPackage(pkg: PackageBlob): void;   // transfers pkg.tarGz
   compile(mainFile: string): Promise<CompileResult>;
   renderPages(pages: number[]): Promise<RenderedPage[]>;
   exportPdf(mainFile: string): Promise<Uint8Array>;
@@ -169,6 +170,9 @@ export function createEngineClient(opts: EngineClientOptions): EngineClient {
     },
     removeFile(path) {
       send({ t: 'removeFile', path });
+    },
+    addPackage(pkg) {
+      send({ t: 'addPackage', pkg }, transferOf([pkg.tarGz]));
     },
     compile(mainFile) {
       return request<CompileResult>(reqId => ({ t: 'compile', reqId, mainFile }));

@@ -7,7 +7,7 @@ function fake(name: string) {
   const client = {
     ready: Promise.resolve({ typstVersion: name }),
     onProgress: vi.fn((cb: (typeof progress)[number]) => { progress.push(cb); return () => { progress.splice(progress.indexOf(cb), 1); }; }),
-    openProject: vi.fn(), updateFile: vi.fn(), removeFile: vi.fn(), dispose: vi.fn(),
+    openProject: vi.fn(), updateFile: vi.fn(), removeFile: vi.fn(), addPackage: vi.fn(), dispose: vi.fn(),
     compile: vi.fn(async () => ({ ok: true, ms: 1, pages: [], diagnostics: [], missingPackages: [] })),
   } as unknown as EngineClient;
   return { client, progress };
@@ -32,5 +32,8 @@ describe('restartable engine', () => {
     expect(heard).toEqual([1, 2]);
     await engine.compile('main.typ');
     expect(made[1]!.client.compile).toHaveBeenCalledWith('main.typ');
+    const pkg = { spec: 'preview/hello/0.1.0', tarGz: new ArrayBuffer(1) };
+    engine.addPackage(pkg);
+    expect(made[1]!.client.addPackage).toHaveBeenCalledWith(pkg);
   });
 });

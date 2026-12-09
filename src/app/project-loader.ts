@@ -1,12 +1,15 @@
-import { SETTINGS_KEYS, TEXT_EXT, TIMING } from '../core/constants';
+import { LIMITS, SETTINGS_KEYS, TEXT_EXT, TIMING } from '../core/constants';
 import { MSG } from '../core/messages';
+import { withPackageDiagnostics } from '../core/package-diagnostics';
 import type { FileEntry, FileId, HistoryEntry, NewFile, Project, ProjectId } from '../core/types';
+import type { CompileResult, EngineClient } from '../engine/client';
 import type { EngineFile } from '../engine/protocol';
 import { isStorageFull } from '../storage/errors';
 import type { IDBPDatabase } from 'idb';
 import type { MudrakSchema } from '../storage/db';
 import { listVersions, saveVersion, shouldSaveInterval } from '../storage/history';
 import type { ProjectStore } from '../storage/project-store';
+import type { PackagesLoop } from './packages-loop';
 import { getSetting, setSetting } from './settings';
 
 // First run and later visits (spec §9.5, §7.1): open the project used last, or create "Academic
@@ -94,6 +97,38 @@ export async function openUnsaved(base: string): Promise<{ name: string; mainFil
 
 export async function engineFilesOf(files: { path: string; text?: string; blob?: Blob }[]): Promise<EngineFile[]> {
   return Promise.all(files.map(async f => (f.text !== undefined ? { path: f.path, text: f.text } : { path: f.path, bytes: await (f.blob ?? new Blob([])).arrayBuffer() })));
+}
+
+// The project goes to the engine with the cached packages its texts import (spec §6.4). The package
+// cache is only a cache: if it can't be read, the project opens without packages, and the first
+// compile's misses fetch or send them again.
+export async function openInEngine(
+  engine: Pick<EngineClient, 'openProject'>, packages: Pick<PackagesLoop, 'blobsFor'> | null, mainFile: string,
+  files: { path: string; text?: string; blob?: Blob }[],
+): Promise<void> {
+  const engineFiles = await engineFilesOf(files);
+  const texts = files.flatMap(f => (f.text === undefined ? [] : [f.text]));
+  const blobs = packages ? await packages.blobsFor(texts).catch(() => []) : [];
+  engine.openProject({ mainFile, files: engineFiles, packages: blobs });
+}
+
+// One compile as the user sees it: while the packages loop fetched or sent something the engine was
+// missing, the engine compiles again, at most LIMITS.packagesPerProject more times. A package still
+// missing then gets the clear message in place of the engine's own.
+export async function compileWithPackages(
+  compile: () => Promise<CompileResult>, packages: Pick<PackagesLoop, 'onCompiled'> | null,
+  sources: () => { mainFile: string; files: { path: string; text: string }[] },
+): Promise<CompileResult> {
+  let result = await compile();
+  for (let round = 0; packages && round < LIMITS.packagesPerProject; round += 1) {
+    // A failure inside the loop (storage, say) ends it; the compile itself still counts.
+    const next = await packages.onCompiled(result).catch(() => 'done' as const);
+    if (next !== 'recompile') break;
+    result = await compile();
+  }
+  if (result.missingPackages.length === 0) return result;
+  const { mainFile, files } = sources();
+  return { ...result, diagnostics: withPackageDiagnostics(result.diagnostics, result.missingPackages, files, mainFile) };
 }
 
 export interface Autosave { change(text: string): void; flush(): Promise<void>; pending(): boolean }
