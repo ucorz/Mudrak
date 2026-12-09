@@ -53,6 +53,7 @@ mountChrome(document, safeStore());
 setupInstallPrompt(document.querySelector<HTMLButtonElement>('#btn-install'));
 // Compiles, imports and sync count as busy: an update never reloads in the middle of one (spec §8.2).
 const busy = createBusyTracker();
+const showUpdate = (onReload: () => void) => showUpdateToast(document, busy, onReload);
 const root = document.getElementById('app');
 const layout = root ? mountLayout(root) : null;
 if (layout) setMessageElement(layout.dockMessage);
@@ -67,7 +68,7 @@ const engine = createEngineClient({
   fontManifestUrl: absolute(`${import.meta.env.BASE_URL}fonts/manifest.json`),
 });
 const preview = layout ? mountPreview(layout.preview, engine, { onMessage: text => showMessage(text) }) : null;
-exposeTestHook({ engine, preview });
+exposeTestHook({ engine, preview, showUpdate });
 
 // Inside another site's frame the app says so and keeps export (and, later, Drive) off (spec §12.2).
 const framed = isFramed(window);
@@ -79,7 +80,7 @@ void registerServiceWorker({
   enabled: swEnabled(location.search),
   base: import.meta.env.BASE_URL,
   reload: () => location.reload(),
-  showUpdate: onReload => showUpdateToast(document, busy, onReload),
+  showUpdate,
   showOfflineReady: () => undefined,
 });
 

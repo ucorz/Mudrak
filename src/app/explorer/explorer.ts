@@ -58,7 +58,7 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; proj
   // Without storage there is one unsaved project, so the switcher is just its name.
   let switcher: ExplorerApi['switcher'] = null;
   if (opts.store) {
-    switcher = mountProjectSwitcher(host, opts.store, { currentId: opts.projectId ?? null, onSwitch: opts.onSwitch, actions: opts.actions, ...(opts.badge ? { badge: opts.badge } : {}) });
+    switcher = mountProjectSwitcher(host, opts.store, { currentId: opts.projectId ?? null, name: opts.projectName, onSwitch: opts.onSwitch, actions: opts.actions, ...(opts.badge ? { badge: opts.badge } : {}) });
     void switcher.refresh();
   } else {
     const label = document.createElement('p');

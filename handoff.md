@@ -2,6 +2,19 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-09 M3-T10 — Claude Code / Opus 5.5 (implemented by an Opus subagent, reviewed)
+- Done: the M3 release task. Added `offline reload compiles a project with a cached package`; an e2e that clicks the update toast's Reload in all three desktop browsers; fixed WebKit hit-testing the preview's text layer over the dock (`.dock { position: relative; z-index: 1 }`, the old M1 "can't click the dock's Reload" bug, which also blocked Undo, Compile and Export); fixed the project switcher button having no name during boot (the `layout.spec.ts` axe flake); added a storage-full e2e for Review focus 6. Version `0.3.0`. **Not committed.** Patch `28-M3-T10.patch`, message `release: v0.3.0 offline and packages [M3-T10]`. The whole-branch review of M3 follows; tag `v0.3.0` after its fix commit (M3-R), as with v0.2.0.
+- Review focus → passing tests:
+  1. Offline reload with a cached package: `offline.spec.ts` › `offline reload compiles a project with a cached package` (chromium).
+  2. App-only deploy keeps the engine and font caches: unit `cache-lists.test.ts` › `only the shell id changes when only app code changes`; `sw-logic.test.ts` › `keeps the engine and font caches when only the app changes`; e2e `engine-cache.spec.ts` (3 browsers).
+  3. Offline before the engine is cached: `pwa.spec.ts` › `offline before the engine is cached` (chromium).
+  4. Runaway Typst code: `watchdog.spec.ts` › `runaway document trips the watchdog` and `pages rendered before a stop survive scrolling away and back` (3 browsers).
+  5. Hostile package: unit `packages.test.ts` › `rejects a package with an unsafe path`.
+  - Spec §16 focus 6 (storage pressure): `storage.spec.ts` › `a full disk while saving shows the storage-full message` (3 browsers), `notices.spec.ts` › `safari notice shows once a week` (webkit), plus unit tests. Focus 7 (deploy while editing): `pwa.spec.ts` › `the update toast takes the Reload click` (3 browsers), `update-toast.test.ts`, `sw-register.test.ts`.
+- Checks: `BASE_PATH=/Mudrak/ npm run test:e2e`: 415 passed, 12 skipped (by design), 0 failed, no retries (chromium 140, firefox 135, webkit 136, mobile-chrome 2, mobile-safari 2); npm test 533, lint, build, check:dist ok (initial JS 145.1 of 150 KB).
+- **Owner's manual checks:** (1) on the deployed site, load once, wait for "Offline ready", turn Wi-Fi off, reload, and compile a document that uses a package you imported before; (2) deploy a small text change and confirm no `.wasm` is downloaded again (DevTools → Network); (3) merge, push and check the deploy; (4) in Safari with a long document, click a dock button (for example Undo after deleting a file) to confirm the dock fix.
+- Owed: a cross-family review of M3 (index prompt 2.5.1); the card's box stays unticked.
+
 ## 2026-12-09 M3-T09 — Claude Code / Opus 5.5 (implemented by a Sonnet subagent, reviewed)
 - Done: Safari users whose storage isn't persisted see a storage-eviction notice at most once a week ("Got it" records `safariNoticeAt`); a project changed this week with no safe copy in the last week shows a backup reminder in the dock with an Export button; the project zip export and the all-projects export record the safe copy (`kv` key `safeCopy:<id>`; M5's backups and syncs will call `markSafeCopy` too). **Not committed.** Patch `27-M3-T09.patch`, message `feat(app): Safari storage notice and backup reminder [M3-T09]`.
 - Review: one fix round (the "stays hidden" e2e checks now wait for the notices decision, proved by two mutation runs).

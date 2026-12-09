@@ -517,13 +517,13 @@ New message: `backupReminder: 'This project changed this week but has no recent 
 - Modify: `tests/e2e/offline.spec.ts`, `package.json` (version `0.3.0`), `DECISIONS.md`, `handoff.md`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Add to `offline.spec.ts` the test `offline reload compiles a project with a cached package`: route the fixture tarball, open a document that imports `@preview/hello:0.1.0`, wait for warm-up to finish (`status-offline` reads `MSG.offlineReady`), go offline, reload, and expect zero diagnostics and a page SVG.
-- [ ] Run `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix failures with `systematic-debugging`.
-- [ ] Confirm each Review focus item has a passing test, and name the tests in `handoff.md`.
+- [x] Brief.
+- [x] Add to `offline.spec.ts` the test `offline reload compiles a project with a cached package`: route the fixture tarball, open a document that imports `@preview/hello:0.1.0`, wait for warm-up to finish (`status-offline` reads `MSG.offlineReady`), go offline, reload, and expect zero diagnostics and a page SVG.
+- [x] Run `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix failures with `systematic-debugging`.
+- [x] Confirm each Review focus item has a passing test, and name the tests in `handoff.md`.
 - [ ] Get a cross-review of the milestone (index prompt 2.5.1) and fix the findings (2.5.2).
 - [ ] Set the version to `0.3.0`. Commit: `release: v0.3.0 offline and packages [M3-T10]`. Tag it: `git tag v0.3.0`.
-- [ ] Stop and list the owner's manual checks:
+- [x] Stop and list the owner's manual checks:
   - on the deployed site, load once, wait for "Offline ready", turn Wi-Fi off, reload, and compile a document that uses a package you imported before;
   - deploy a small text change and confirm the browser downloads no `.wasm` again (DevTools → Network);
   - merge, push and check the deploy.

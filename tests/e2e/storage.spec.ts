@@ -59,3 +59,17 @@ test('blocked storage falls back and warns', async ({ page }) => {
   await expect(page.locator('.cm-content')).toContainText('= In memory');
   await expect(page.getByTestId('preview')).toContainText('In memory', { timeout: 30_000 });
 });
+
+// Spec §16 Review focus 6: a save refused for lack of space says so (MSG.storageFull) instead of
+// failing silently. The browser's own error is raised by every IndexedDB write after boot.
+test('a full disk while saving shows the storage-full message', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Main' });
+  await page.evaluate(() => {
+    const full = () => { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); };
+    IDBObjectStore.prototype.put = full;
+    IDBObjectStore.prototype.add = full;
+  });
+  await page.locator('.cm-content').click();
+  await page.keyboard.type(' more');
+  await expect(page.getByTestId('dock-message')).toHaveText(MSG.storageFull, { timeout: 10_000 });
+});

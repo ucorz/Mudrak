@@ -62,4 +62,22 @@ test.describe('studio layout', () => {
     const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
     expect(results.violations).toEqual([]);
   });
+
+  // The axe test above once found the switcher button with no name: it was empty until the project
+  // list had been read. Every state of the button after each DOM change is recorded here.
+  test('the project switcher has a name from the start', async ({ page }) => {
+    await page.addInitScript(() => {
+      const seen: string[] = [];
+      (window as unknown as { __switcherNames: string[] }).__switcherNames = seen;
+      new MutationObserver(() => {
+        const button = document.querySelector('[data-testid="project-switcher"]');
+        const text = button?.textContent ?? null;
+        if (text !== null && text !== seen[seen.length - 1]) seen.push(text);
+      }).observe(document, { childList: true, subtree: true, characterData: true });
+    });
+    await page.goto('./');
+    await expect(page.getByTestId('project-switcher')).toHaveText('Academic Paper');
+    const seen = await page.evaluate(() => (window as unknown as { __switcherNames: string[] }).__switcherNames);
+    expect(seen).toEqual(['Academic Paper']);
+  });
 });
