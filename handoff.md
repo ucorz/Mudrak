@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-09 M4-C1 — Claude Code / Opus 5.5
+- Done (owner's go-ahead on `M4-T05: blocked`): a fourth service-worker cache, `mudrak-tools-<toolsId>`, for WASM that isn't the engine's (the formatter's, from M4-T05). Served cache-first once held, filled by the warm-up after the engine and fonts. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/13-M4-C1.patch` (after 12), message `feat(sw): a cache of its own for lazily loaded tools' WASM [M4-C1]`.
+- Files: src/sw/{sw.ts,sw-logic.ts,sw-logic.test.ts}, scripts/{cache-lists.ts,cache-lists.test.ts,check-dist.mjs,vite-plugins.ts}, tests/support/sw-caches.ts, docs/superpowers/specs/2026-12-05-mudrak-design.md (§7.3, §8.1); DECISIONS.md, handoff.md.
+- Checks: npm test (657 passed), lint ok, build ok, check:dist ok (sw.js 2.7 KB); `BASE_PATH=/Mudrak/` e2e chromium, pwa + engine-cache + offline specs: 10 passed. The full five-browser run follows with M4-T05.
+- Decisions: one `M4-C1` line.
+- Open / next: M4-T05.
+
 ## 2026-12-09 M4-D1 — Claude Code / Opus 5.5
 - Done (owner: "Do what you feel is necessary" on the open questions): reworded `MSG.diagnosticCopied` and `MSG.openFailed`, kept `MSG.copyFailed`, and kept both M4-T01 departures from its card. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/12-M4-D1.patch`, message `chore: settle M4 message wording and the M4-T01 card questions [M4-D1]`.
 - Files: src/core/messages.ts; DECISIONS.md, handoff.md.

@@ -94,7 +94,10 @@ export function swPlugin(): Plugin {
         if (content === undefined) throw new Error(`sw: no content for ${url}`);
         return { url, hash: createHash('sha256').update(content).digest('hex') };
       });
-      const ids = { buildId: listId(entries(lists.shell)), engineId: listId(entries(lists.engine)), fontsId: listId(entries(lists.fonts)) };
+      const ids = {
+        buildId: listId(entries(lists.shell)), engineId: listId(entries(lists.engine)),
+        fontsId: listId(entries(lists.fonts)), toolsId: listId(entries(lists.tools)),
+      };
 
       const result = await viteBuild({
         configFile: false,

@@ -1,12 +1,12 @@
 import { expect, type Page } from '@playwright/test';
 import { FONT_FILES } from '../../src/core/constants';
 
-// What the service worker's engine and font caches hold, by URL path (spec §8.1).
-export async function cachedPaths(page: Page): Promise<{ engine: string[]; fonts: string[] }> {
+// What the service worker's engine, font and tool caches hold, by URL path (spec §8.1).
+export async function cachedPaths(page: Page): Promise<{ engine: string[]; fonts: string[]; tools: string[] }> {
   return page.evaluate(async () => {
-    const out: { engine: string[]; fonts: string[] } = { engine: [], fonts: [] };
+    const out: { engine: string[]; fonts: string[]; tools: string[] } = { engine: [], fonts: [], tools: [] };
     for (const name of await caches.keys()) {
-      const kind = name.startsWith('mudrak-engine-') ? 'engine' : name.startsWith('mudrak-fonts-') ? 'fonts' : null;
+      const kind = (['engine', 'fonts', 'tools'] as const).find(k => name.startsWith(`mudrak-${k}-`));
       if (!kind) continue;
       const keys = await (await caches.open(name)).keys();
       out[kind].push(...keys.map(request => new URL(request.url).pathname));

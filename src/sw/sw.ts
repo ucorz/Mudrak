@@ -6,8 +6,8 @@ import {
 } from './sw-logic';
 
 // The service worker (spec §8.1). It precaches the app shell and serves navigations network-first and
-// shell files cache-first. Engine and font files come from their caches once there; until then they
-// go to the network untouched, and the page's warm-up request fills both caches. It never adds headers
+// shell files cache-first. Engine, font and tool files come from their caches once there; until then
+// they go to the network untouched, and the page's warm-up request fills those caches. It never adds headers
 // (no COOP or COEP), so Google sign-in popups keep working.
 
 declare const self: ServiceWorkerGlobalScope & { __LISTS__: CacheLists; __IDS__: CacheIds };
@@ -69,13 +69,13 @@ async function cacheFirst(event: FetchEvent, name: string): Promise<Response> {
   return response;
 }
 
-// The paths the engine and font caches hold, read when the worker starts and updated by the warm-up,
+// The paths the engine, font and tool caches hold, read when the worker starts and updated by the warm-up,
 // so a fetch is answered from the cache or left to the network without waiting (answerFor). If the
 // caches can't be read, everything goes to the network, as before there were caches.
 const pathsIn = async (name: string) => new Set((await (await caches.open(name)).keys()).map(r => new URL(r.url).pathname));
 const held = new Map<string, Set<string>>();
 async function readHeld(): Promise<void> {
-  await Promise.all([names.engine, names.fonts].map(async name => {
+  await Promise.all([names.engine, names.fonts, names.tools].map(async name => {
     held.set(name, await pathsIn(name).catch(() => new Set<string>()));
   }));
 }
@@ -108,15 +108,15 @@ self.registration.addEventListener('updatefound', () => watchInstall(self.regist
 // A worker that restarted while a newer one was installing missed its updatefound.
 watchInstall(self.registration.installing);
 
-// Fetches what the engine and font caches lack, one file at a time, engine first, while the page
+// Fetches what the engine, font and tool caches lack, one file at a time, engine first, while the page
 // already has its engine: the browser's HTTP cache usually still holds the files the page just
 // fetched. A browser may stop the worker during a long download; what was stored stays, and the
 // next warm-up fetches the rest.
 async function warmUp(report: (reply: SwReply) => void): Promise<void> {
   await heldReady;
-  const total = lists.engine.length + lists.fonts.length;
+  const total = lists.engine.length + lists.fonts.length + lists.tools.length;
   const todo: { name: string; url: string }[] = [];
-  for (const [name, list] of [[names.engine, lists.engine], [names.fonts, lists.fonts]] as const) {
+  for (const [name, list] of [[names.engine, lists.engine], [names.fonts, lists.fonts], [names.tools, lists.tools]] as const) {
     const cached = await pathsIn(name);
     held.set(name, cached);
     todo.push(...missingUrls(list, cached).map(url => ({ name, url })));

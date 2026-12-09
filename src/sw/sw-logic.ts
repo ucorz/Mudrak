@@ -2,9 +2,11 @@ import { CACHE_PREFIX } from '../core/constants';
 
 // The service worker's decisions, kept pure so they can be tested (spec §8.1). Bundled into sw.js.
 
-export interface CacheLists { shell: string[]; engine: string[]; fonts: string[] }   // URL paths under BASE_PATH
-export interface CacheIds { buildId: string; engineId: string; fontsId: string }
-export type RequestKind = 'navigation' | 'shell' | 'engine' | 'fonts' | 'pass';
+// `tools` holds the WASM of lazily loaded tools such as the formatter, apart from the engine, so a
+// tool update doesn't download the engine again (DECISIONS.md, M4-C1).
+export interface CacheLists { shell: string[]; engine: string[]; fonts: string[]; tools: string[] }   // URL paths under BASE_PATH
+export interface CacheIds { buildId: string; engineId: string; fontsId: string; toolsId: string }
+export type RequestKind = 'navigation' | 'shell' | 'engine' | 'fonts' | 'tools' | 'pass';
 export type SwMessage = { type: 'skipWaiting' } | { type: 'warmOffline' };
 export type SwReply = { type: 'warmProgress'; done: number; total: number };
 
@@ -21,14 +23,17 @@ export function missingUrls(list: string[], cached: Set<string>): string[] {
   return list.filter(url => !cached.has(url));
 }
 
-export function cacheNamesFor(ids: CacheIds): { shell: string; engine: string; fonts: string } {
-  return { shell: `${CACHE_PREFIX}shell-${ids.buildId}`, engine: `${CACHE_PREFIX}engine-${ids.engineId}`, fonts: `${CACHE_PREFIX}fonts-${ids.fontsId}` };
+export function cacheNamesFor(ids: CacheIds): { shell: string; engine: string; fonts: string; tools: string } {
+  return {
+    shell: `${CACHE_PREFIX}shell-${ids.buildId}`, engine: `${CACHE_PREFIX}engine-${ids.engineId}`,
+    fonts: `${CACHE_PREFIX}fonts-${ids.fontsId}`, tools: `${CACHE_PREFIX}tools-${ids.toolsId}`,
+  };
 }
 
 // The cache a cache-first file is served from. Navigations are network-first and have no cache of their
 // own; anything else isn't the worker's to answer.
 export function cacheNameFor(kind: RequestKind, names: ReturnType<typeof cacheNamesFor>): string | null {
-  return kind === 'shell' || kind === 'engine' || kind === 'fonts' ? names[kind] : null;
+  return kind === 'navigation' || kind === 'pass' ? null : names[kind];
 }
 
 // Only Mudrak's own caches are ever deleted: other apps on the same origin keep theirs.
@@ -53,6 +58,7 @@ export function classifyRequest(req: { url: string; method: string; mode: string
   if (lists.shell.includes(url.pathname)) return 'shell';
   if (lists.engine.includes(url.pathname)) return 'engine';
   if (lists.fonts.includes(url.pathname)) return 'fonts';
+  if (lists.tools.includes(url.pathname)) return 'tools';
   return 'pass';
 }
 
