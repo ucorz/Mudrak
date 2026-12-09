@@ -2,9 +2,10 @@ import { LIMITS } from '../../core/constants';
 import { MSG } from '../../core/messages';
 import type { SkipReason } from '../../import/plan';
 import type { ImportReport } from '../../import/run';
+import type { PackageStatus } from '../project-offline';
 
 // The import report (spec §7.2 step 10): what was imported, the main file, fonts, and every skipped
-// file with its reason. Packages and the offline verdict join it in M3. Paths come from the imported
+// file with its reason, then (M3-T06) the packages with whether each is stored and the offline verdict. Paths come from the imported
 // files, so they go in as textContent.
 
 const MiB = 1024 * 1024;
@@ -19,7 +20,7 @@ const REASON: Record<SkipReason, string> = {
 
 // `mainChoices` are the project's .typ files: with two or more, the report offers to change the main
 // file (spec §7.2 step 10), and `onChangeMain` stores the choice.
-export function showImportReport(report: ImportReport, opts: { onOpen?(): void; mainChoices?: string[]; onChangeMain?(path: string): void }): void {
+export function showImportReport(report: ImportReport, opts: { onOpen?(): void; mainChoices?: string[]; onChangeMain?(path: string): void; packages?: PackageStatus }): void {
   const dialog = document.createElement('dialog');
   dialog.dataset.testid = 'dialog-import-report';
   dialog.setAttribute('aria-labelledby', 'import-report-title');
@@ -27,7 +28,8 @@ export function showImportReport(report: ImportReport, opts: { onOpen?(): void; 
     '<div class="dialog-header"><h2 id="import-report-title">Import report</h2></div>' +
     '<div class="dialog-body"><p class="import-summary"></p><p>Main file: <strong data-testid="import-main"></strong></p>' +
     '<p class="import-change-main" hidden><label>Change <select aria-label="Change the main file"></select></label></p>' +
-    '<p class="import-fonts" hidden></p><div class="import-skipped" hidden><p class="import-skipped-title"></p><ul></ul></div></div>' +
+    '<p class="import-fonts" hidden></p><div class="import-skipped" hidden><p class="import-skipped-title"></p><ul></ul></div>' +
+    '<div class="import-packages" hidden><p>Packages:</p><ul></ul><p data-testid="import-offline"></p></div></div>' +
     '<div class="dialog-footer"></div>';
   const set = (selector: string, text: string) => {
     const el = dialog.querySelector<HTMLElement>(selector);
@@ -64,6 +66,17 @@ export function showImportReport(report: ImportReport, opts: { onOpen?(): void; 
       row.textContent = `${s.path}: ${REASON[s.reason]}${numbers}`;
       return row;
     }));
+  }
+  if (opts.packages && opts.packages.specs.length > 0) {
+    const box = dialog.querySelector<HTMLElement>('.import-packages');
+    if (box) box.hidden = false;
+    box?.querySelector('ul')?.append(...opts.packages.specs.map(spec => {
+      const row = document.createElement('li');
+      row.textContent = `${spec}: ${opts.packages?.missing.includes(spec) ? 'not downloaded' : 'cached'}`;
+      return row;
+    }));
+    const missing = opts.packages.missing.length;
+    set('[data-testid="import-offline"]', missing > 0 ? MSG.offlineNeedsPackages(missing) : MSG.offlineReady);
   }
   const close = () => {
     dialog.close();

@@ -9,6 +9,8 @@ import { createProjectExporter, type ProjectExporter } from './export-project';
 import { createFileActions } from './explorer/actions';
 import { type ExplorerApi, mountExplorer } from './explorer/explorer';
 import { mountImport } from './import-ui';
+import type { ProjectOffline } from './project-offline';
+import { openSettingsDialog } from './settings-ui';
 import { createUntitled } from './project-loader';
 import type { Session } from './session';
 
@@ -24,6 +26,7 @@ export interface ProjectUiDeps {
   openStorage?(): void;   // the Storage dialog (M2-T14), from the switcher's "Storage…"
   openTrash?(): void;     // the Trash dialog (M2-T13), from the switcher's "Trash…"
   busy?: BusyTracker;     // imports count as busy work (M3-T02)
+  offline?: ProjectOffline | null;   // packages: download after an import, "Make available offline", the badge (M3-T06)
 }
 
 export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; exporter: ProjectExporter | null; importDrop: ((dt: DataTransfer) => void) | null } {
@@ -36,7 +39,7 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
     ...stored, session, switchTo, flush: deps.flush, open: deps.openFile, notify, download: downloadBlob,
   }) : null;
   const importer = stored && deps.editing ? mountImport({
-    ...stored, notify, flush: deps.flush, ...(deps.busy ? { busy: deps.busy } : {}),
+    ...stored, notify, flush: deps.flush, ...(deps.busy ? { busy: deps.busy } : {}), ...(deps.offline ? { offline: deps.offline } : {}),
     folder: () => explorer?.folder() ?? '',
     imported: async () => { await session.resync(); },
     openProject: id => void switchTo(id),
@@ -50,7 +53,11 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
     store,
     fileActions,
     importMenu: importer?.menu ?? [],
-    projectMenu: exporter ? [{ label: 'Download project', run: () => void exporter.zip() }] : [],
+    projectMenu: [
+      ...(exporter ? [{ label: 'Download project', run: () => void exporter.zip() }] : []),
+      ...(deps.offline && deps.editing ? [{ label: 'Make available offline', run: () => void deps.offline?.make().catch((err: unknown) => notify(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked)) }] : []),
+    ],
+    ...(deps.offline ? { badge: p => deps.offline?.badge(p) ?? Promise.resolve(null) } : {}),
     ...(store ? { onTemplates: () => (templates ??= mountTemplatesDialog({ base: deps.base, store, switchTo: id => void switchTo(id), notify })).open() } : {}),
     onOpen: deps.openFile,
     onSwitch: id => void switchTo(id),
@@ -59,7 +66,8 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
       label: 'New project',
       run: () => void createUntitled(store).then(p => switchTo(p.id), (err: unknown) => notify(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked)),
     }, ...(deps.openTrash ? [{ id: 'trash', label: 'Trash…', run: deps.openTrash }] : []),
-    ...(deps.openStorage ? [{ id: 'storage', label: 'Storage…', run: deps.openStorage }] : [])] : [],
+    ...(deps.openStorage ? [{ id: 'storage', label: 'Storage…', run: deps.openStorage }] : []),
+    { id: 'settings', label: 'Settings…', run: () => openSettingsDialog(deps.openStorage, notify) }] : [],
   });
   return { explorer, exporter, importDrop: importer?.drop ?? null };
 }

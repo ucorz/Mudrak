@@ -12,6 +12,7 @@ import { askNameConflict } from './dialogs/name-conflict';
 import { showImportReport } from './dialogs/import-report';
 import { imageExtension, pastedImageName } from './editor/paste-image';
 import type { MenuItem } from './explorer/context-menu';
+import type { ProjectOffline } from './project-offline';
 
 // Importing (spec §7.2): the Import menu's three pickers, a drop anywhere on the window, and images
 // pasted into the editor. A folder or a zip becomes a new project; plain files go into the open
@@ -25,6 +26,7 @@ export interface ImportDeps {
   imported(report: ImportReport): Promise<void>;     // after an import into the open project
   openProject(id: ProjectId): void;
   notify(text: string): void;
+  offline?: Pick<ProjectOffline, 'afterImport'>;     // downloads the packages an import brings, for the report (M3-T06)
   busy?: BusyTracker;                                // a reload waits while an import runs (spec §8.2)
 }
 
@@ -63,12 +65,14 @@ export function mountImport(deps: ImportDeps): { menu: MenuItem[]; drop(dt: Data
     });
     const report = await runImport(plan, { kind: 'existing', projectId: deps.projectId, folder, onConflict: askNameConflict }, { store: deps.store });
     await deps.imported(report);
-    showImportReport(report, await mainChoices(report, () => deps.imported(report)));
+    const packages = report.imported > 0 ? await deps.offline?.afterImport(report.projectId) : undefined;
+    showImportReport(report, { ...(await mainChoices(report, () => deps.imported(report))), ...(packages ? { packages } : {}) });
   }
   async function asProject(entries: ImportEntry[], fallbackName: string): Promise<void> {
     const plan = planImport(entries);
     const report = await runImport(plan, { kind: 'new', name: plan.projectName ?? fallbackName }, { store: deps.store });
-    showImportReport(report, { onOpen: () => deps.openProject(report.projectId), ...(await mainChoices(report, async () => undefined)) });
+    const packages = report.imported > 0 ? await deps.offline?.afterImport(report.projectId) : undefined;
+    showImportReport(report, { onOpen: () => deps.openProject(report.projectId), ...(await mainChoices(report, async () => undefined)), ...(packages ? { packages } : {}) });
   }
   // The report's "Change" for the main file: any .typ file of the project.
   async function mainChoices(report: ImportReport, changed: () => Promise<void>) {

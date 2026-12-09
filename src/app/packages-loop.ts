@@ -17,6 +17,9 @@ import { fetchPackage, PackageFetchError, type PackageCache } from '../storage/p
 export interface PackagesLoop {
   blobsFor(texts: string[]): Promise<PackageBlob[]>;            // cached closure for openProject
   onCompiled(r: CompileResult): Promise<'recompile' | 'done'>;
+  // Fetches and stores every package the texts need (with theirs) without sending any to the engine:
+  // "Make available offline" and the import's download (spec §6.4). `force` skips the automatic-download setting.
+  prefetch(texts: string[], opts?: { force?: boolean }): Promise<{ fetched: number; missing: string[] }>;
 }
 
 const failureText = (spec: string, err: unknown) => {
@@ -68,6 +71,30 @@ export function createPackagesLoop(deps: {
     return (parsed && (await deps.cache.get(specKey(parsed)))) || null;
   };
 
+  // The stored package, or (online, automatic downloads on or forced, not failed before) a fetched one.
+  const obtain = async (spec: string, o: { say(text: string, note?: boolean): void; fetched: Set<string>; force?: boolean }): Promise<PackageEntry | null> => {
+    const { say, fetched } = o;
+    const parsed = parseSpec(spec);
+    const entry = await cached(spec);
+    if (entry || !parsed || (failed.has(spec) && !o.force) || !deps.online() || !(o.force || deps.autoDownload())) return entry;
+    say(MSG.packageDownloading(spec), true);
+    let got: Awaited<ReturnType<typeof fetchPackage>>;
+    try {
+      got = await fetchPackage(parsed, { fetch: deps.fetch, scan: tarGz => deps.zip.scanPackage(tarGz) });
+    } catch (err) {
+      failed.add(spec);
+      say(failureText(spec, err));
+      return null;
+    }
+    fetched.add(spec);
+    const fresh = { spec: specKey(parsed), tarGz: got.tarGz, size: got.tarGz.size, imports: got.scan.imports };
+    // A package that can't be stored still serves this page.
+    return deps.cache.put(fresh, deps.now()).catch((err: unknown) => {
+      say(failureText(spec, err));
+      return { ...fresh, fetchedAt: deps.now(), lastUsedAt: deps.now() };
+    });
+  };
+
   return {
     async blobsFor(texts) {
       sent = new Map();
@@ -76,6 +103,31 @@ export function createPackagesLoop(deps: {
       const walk = await closure(roots, found, cached);
       if (walk.stoppedAt) deps.onMessage(MSG.packageLimit);
       return send(found, walk.specs, () => true);
+    },
+
+    async prefetch(texts, opts = {}) {
+      const roots = [...new Set(texts.flatMap(scanPackageSpecs))];
+      const fetched = new Set<string>();
+      const missing: string[] = [];
+      let noteShown = false;
+      const say = (text: string, note = false) => {
+        noteShown = note;
+        deps.onMessage(text);
+      };
+      await resolveClosure(roots, {
+        async load(spec) {
+          const entry = await obtain(spec, { say, fetched, ...(opts.force ? { force: true } : {}) });
+          if (!entry) {
+            missing.push(spec);
+            return { imports: [], bytes: 0 };
+          }
+          return { imports: entry.imports, bytes: entry.size };
+        },
+        maxPackages: LIMITS.packagesPerProject,
+        maxBytes: LIMITS.packageBytesPerProject,
+      });
+      if (noteShown) deps.onMessage('');
+      return { fetched: fetched.size, missing };
     },
 
     async onCompiled(r) {
@@ -88,29 +140,8 @@ export function createPackagesLoop(deps: {
         noteShown = note;
         deps.onMessage(text);
       };
-      const obtain = async (spec: string): Promise<PackageEntry | null> => {
-        const parsed = parseSpec(spec);
-        const entry = await cached(spec);
-        if (entry || !parsed || failed.has(spec) || !deps.online() || !deps.autoDownload()) return entry;
-        say(MSG.packageDownloading(spec), true);
-        let got: Awaited<ReturnType<typeof fetchPackage>>;
-        try {
-          got = await fetchPackage(parsed, { fetch: deps.fetch, scan: tarGz => deps.zip.scanPackage(tarGz) });
-        } catch (err) {
-          failed.add(spec);
-          say(failureText(spec, err));
-          return null;
-        }
-        fetched.add(spec);
-        const fresh = { spec: specKey(parsed), tarGz: got.tarGz, size: got.tarGz.size, imports: got.scan.imports };
-        // A package that can't be stored still serves this page.
-        return deps.cache.put(fresh, deps.now()).catch((err: unknown) => {
-          say(failureText(spec, err));
-          return { ...fresh, fetchedAt: deps.now(), lastUsedAt: deps.now() };
-        });
-      };
       const found = new Map<string, PackageEntry>();
-      const walk = await closure(missing, found, obtain);
+      const walk = await closure(missing, found, spec => obtain(spec, { say, fetched }));
       if (walk.stoppedAt) say(MSG.packageLimit);
       const blobs = await send(found, walk.specs, spec => !fetched.has(spec));
       for (const pkg of blobs) deps.engine.addPackage(pkg);

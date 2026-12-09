@@ -78,3 +78,10 @@ test('the history dialog passes axe with no versions yet', async ({ page }) => {
   await expect(page.getByTestId('dialog-history')).toContainText('No versions yet');
   await expectClean(page, 'dialog-history');
 });
+
+test('the settings dialog passes axe', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Main' });
+  await switcherAction(page, 'Settings…');
+  await expect(page.getByTestId('dialog-settings')).toContainText('Download packages automatically');
+  await expectClean(page, 'dialog-settings');
+});

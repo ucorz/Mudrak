@@ -69,6 +69,24 @@ describe('packages loop', () => {
     expect(messages.at(-1)).toBe('');
   });
 
+  it('prefetch stores a package and its imports without sending anything to the engine', async () => {
+    const { loop, cache, sent, fetched } = setup({ imports: { a: ['@preview/b:1.0.0'] } });
+    expect(await loop.prefetch(['#import "@preview/a:1.0.0"'])).toEqual({ fetched: 2, missing: [] });
+    expect(fetched).toEqual([URL_OF('a'), URL_OF('b')]);
+    expect([...cache.entries.keys()].sort()).toEqual(['preview/a/1.0.0', 'preview/b/1.0.0']);
+    expect(sent).toEqual([]);
+  });
+
+  it('prefetch honours the automatic-download setting unless forced, and never offline', async () => {
+    const off = setup({ auto: false });
+    expect(await off.loop.prefetch(['@preview/a:1.0.0'])).toEqual({ fetched: 0, missing: ['@preview/a:1.0.0'] });
+    expect(off.fetched).toEqual([]);
+    expect(await off.loop.prefetch(['@preview/a:1.0.0'], { force: true })).toEqual({ fetched: 1, missing: [] });
+    const offline = setup({ online: false });
+    expect(await offline.loop.prefetch(['@preview/a:1.0.0'], { force: true })).toEqual({ fetched: 0, missing: ['@preview/a:1.0.0'] });
+    expect(offline.fetched).toEqual([]);
+  });
+
   it('fetches nothing offline or with automatic downloads off', async () => {
     for (const opts of [{ online: false }, { auto: false }]) {
       const { loop, sent, fetched } = setup(opts);

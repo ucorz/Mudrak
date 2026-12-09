@@ -61,6 +61,10 @@ dialog::backdrop { background: #00000066; }
 .dialog-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 .dialog-header h2 { margin: 0; font-size: var(--font-size-md); }
 .dialog-body { display: flex; flex-direction: column; gap: 8px; font-size: var(--font-size-sm); }
+.settings-body section { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
+.settings-body h3 { margin: 0; font-size: var(--font-size-sm); font-weight: 700; }
+.settings-switch { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.settings-hint { margin: 0; color: var(--text-body); }
 .dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 /* A hidden button stays hidden, whatever its .btn-* display (review M2-R). */
 .dialog-footer [hidden] { display: none; }

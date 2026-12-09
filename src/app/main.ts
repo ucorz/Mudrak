@@ -129,7 +129,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: RestartableEngine):
   });
   // The engine gets the project before the editor takes keystrokes, so no edit can be overwritten
   // by the files read from storage.
-  const projectEngine = connectProjectEngine({ db: opened?.db ?? null, engine: client, session, notify: showMessage });
+  const projectEngine = connectProjectEngine({ db: opened?.db ?? null, store, projectId: project.projectId, offline, warm: () => scheduler.schedule(true), engine: client, session, notify: showMessage });
   await projectEngine.open(project.files);
 
   const autosave = createAutosave(text => {
@@ -203,7 +203,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: RestartableEngine):
   // The Explorer with the file and project actions, import, templates and project export.
   const projectUi = mountProjectUi({
     el: ui.explorer, store, projectId: project.projectId, projectName: project.name, editing, session,
-    base: absolute(import.meta.env.BASE_URL), switchTo, flush: () => autosave.flush(), openFile: path => void openFile(path), notify: showMessage, openStorage,
+    base: absolute(import.meta.env.BASE_URL), switchTo, flush: () => autosave.flush(), openFile: path => void openFile(path), notify: showMessage, openStorage, offline: projectEngine.offline,
     shownPath: () => tabs?.active() ?? session.openPath(),
     ...(safety ? { openTrash: safety.openTrash } : {}), busy,
   });

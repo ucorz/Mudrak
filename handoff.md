@@ -2,6 +2,12 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-09 M3-T06 — Claude Code / Opus 5.5 (implemented by a Sonnet subagent, reviewed)
+- Done: after an import (online, auto-download on) the project's packages are prefetched; the import report gets a Packages section and an offline verdict (`MSG.offlineReady` / `MSG.offlineNeedsPackages(n)`); the project switcher shows a per-project badge; the project menu gets "Make available offline"; a Settings dialog (`dialog-settings`, loaded lazily) has Packages (the auto-download switch) and Storage sections. **Not committed.** Patch `24-M3-T06.patch`, message `feat(packages): prefetch on import and offline-ready badge [M3-T06]`.
+- Review: approved; one fix round for a Firefox page crash under axe, caused by `aria-labelledby` on the settings `<section>`s (removed; sections keep their `<h3>`). Don't re-add it.
+- Checks: npm test (450 passed), lint ok, build ok, check:dist ok (initial JS 142.4 of 150 KB); implementer: e2e all five 371 passed, 8 skipped; controller: Firefox dialogs-axe repeated 20 times, 140 passed.
+- Open / next: M3-T07 (fonts and font packs).
+
 ## 2026-12-09 M3-T05 — Claude Code / Opus 5.5 (implemented and reviewed by Opus subagents)
 - Done: the engine worker's cached package registry and the page's fetch-and-recompile loop: `#import "@preview/…"` fetches the package once through `fetchPackage`, stores it in IndexedDB, sends it to the worker, recompiles, and reuses it after a reload (offline too); a missing package offline gives a clear diagnostic. The worker extracts packages itself with `readTar` (the parser that validated them) and never calls `ctx.untar`, whose paths can differ. **Not committed.** Patch `23-M3-T05.patch`, message `feat(engine): cached package registry with fetch-and-recompile loop [M3-T05]`.
 - **For the owner (AGENTS.md §6.2):** the typst.ts compiler remembers a package miss for its whole life, so a recompile after the package arrives never sees it. The worker now starts a fresh compiler (about 15 ms; the WASM module is reused) when a missed package arrives and re-adds the project files. A real source change followed by `evictCache(0)` would also clear the miss, but that relies on undocumented engine internals; a new compiler has no memory by construction. The reviewers confirmed the behaviour with the real WASM and judged the workaround safe as built; the engine notes (docs/notes/typst-ts-api.md) record the facts. You may still prefer another approach.

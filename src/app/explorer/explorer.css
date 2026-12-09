@@ -35,6 +35,8 @@
 .switcher-item[aria-checked="true"] { position: relative; font-weight: 700; }
 .switcher-item[aria-checked="true"]::before { content: "✓"; position: absolute; left: 10px; color: var(--accent); }
 [data-scheme="dark"] .switcher-item[aria-checked="true"]::before { color: var(--text-main); }
+.switcher-badge { margin-left: auto; padding: 0 6px; border-radius: 999px; background: var(--card-background-muted); color: var(--text-body); font-size: 11px; font-weight: 400; white-space: nowrap; }
+.switcher-badge[hidden] { display: none; }
 .switcher-separator { height: 1px; margin: 4px 2px; background: var(--line); }
 
 /* ---- Files | Outline | Sync: gati-chitra's segmented pill (the active option shows its label) ---- */

@@ -329,23 +329,23 @@ export function openSettings(): void;                                 // opens d
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `project-offline.test.ts`: with `@preview/a:1.0.0` cached (imports `@preview/b:1.0.0`) and `b` not cached, `missingPackagesFor(['#import "@preview/a:1.0.0"'], cache)` is `['@preview/b:1.0.0']`.
   - `prefetch.spec.ts` (fixture tarball routed as in M3-T05):
     - `import prefetches packages`: import a folder whose `main.typ` imports `@preview/hello:0.1.0`; the import report lists `@preview/hello:0.1.0` as cached and says the project is offline-ready.
     - `badge lists missing packages`: offline, import the same folder after clearing the package store; the report and the switcher badge read `MSG.offlineNeedsPackages(1)`.
     - `make available offline fetches everything`: go online, choose "Make available offline" in the project menu; the badge reads `MSG.offlineReady`.
     - `settings toggle stops automatic downloads`: open `dialog-settings`, turn off "Download packages automatically"; a new import makes no request to packages.typst.org.
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - After a successful import, if online and auto-download is on, run `makeAvailableOffline` for the new project.
   - The import report gets a Packages section (each spec with "cached" or "not downloaded") and a verdict line: `MSG.offlineReady`, or `MSG.offlineNeedsPackages(n)`.
   - The switcher shows a small badge per project. Compute it when the menu opens and cache it per project `updatedAt`.
   - `status-offline` now passes the current project's `missingPackages` to `offlineState`.
   - The project menu gets "Make available offline".
   - The Settings dialog (`dialog-settings`, a native `<dialog>` like the others) starts with two sections: Packages (a switch "Download packages automatically", stored under `SETTINGS_KEYS.autoPackages`, on unless the value is `'false'`) and Storage (a button that opens `dialog-storage`). The switcher menu gets "Settings…".
-- [ ] Checks (all five). Record, then commit: `feat(packages): prefetch on import and offline-ready badge [M3-T06]`
+- [x] Checks (all five). Record, then commit: `feat(packages): prefetch on import and offline-ready badge [M3-T06]`
 
 **Done when:** the tests pass; axe is clean with `dialog-settings` open.
 
