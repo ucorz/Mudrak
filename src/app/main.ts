@@ -11,31 +11,31 @@ import { MSG } from '../core/messages';
 import type { Diagnostic, ProjectId } from '../core/types';
 import { createEngineClient, type EngineClient } from '../engine/client';
 import { createCompileScheduler } from '../engine/scheduler';
-import { openMudrakDb } from '../storage/db';
+import { openMudrakDbOrFallback } from '../storage/db';
 import { isStorageFull } from '../storage/errors';
 import { createIdbStore } from '../storage/idb-store';
 import { createChannel } from '../storage/locks';
 import { mountChrome } from './chrome';
 import { mountDiagnostics } from './diagnostics-view';
 import { mountExportDialog } from './dialogs/export';
-import { mountTemplatesDialog } from './dialogs/templates';
-import { createProjectExporter } from './export-project';
 import { downloadBlob, slugify } from './download';
-import { createFileActions } from './explorer/actions';
-import { type ExplorerApi, mountExplorer } from './explorer/explorer';
+import type { ExplorerApi } from './explorer/explorer';
 import { isFramed, showFramedBanner } from './frame-guard';
 import { createEditor } from './editor/editor';
 import { mountTabs, type TabsApi } from './editor/tabs';
 import { type LayoutApi, mountLayout } from './layout';
 import { setMessageElement, showMessage } from './message';
 import { type PreviewApi, mountPreview } from './preview/preview';
-import { createAutosave, createUntitled, engineFilesOf, openForBoot } from './project-loader';
+import { createAutosave, engineFilesOf, openForBoot } from './project-loader';
 import { safeStore, setSetting } from './settings';
 import { shortcutFor, type Shortcut } from './shortcuts';
-import { failureText, mountImport, saveEditorImage } from './import-ui';
+import { failureText, saveEditorImage } from './import-ui';
 import { warmUpOnce } from './offline-warm';
+import { mountProjectUi } from './project-ui';
 import { showOtherTabBanner, stealIfAsked, takeProjectLock, withProjectEvents } from './read-only';
 import { createSession } from './session';
+import { persistenceAsker, showStorageBanner } from './storage-banners';
+import { mountStorageDialog } from './dialogs/storage';
 import { mountStatus } from './status';
 import { registerServiceWorker, swEnabled } from './sw-register';
 import { exposeTestHook } from './test-hook';
@@ -95,7 +95,17 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     savedElsewhere();
     void explorer?.switcher?.refresh();
   });
-  const store = await openMudrakDb().then(db => withProjectEvents(createIdbStore(db), () => channel.post({ type: 'projects-changed' })), () => null);
+  // IndexedDB, or the same schema in memory when the browser blocks it (spec §8.4).
+  const opened = await openMudrakDbOrFallback().catch(() => null);
+  let booted = false;
+  const askPersistence = persistenceAsker(opened?.persistent === true);
+  const store = opened ? withProjectEvents(createIdbStore(opened.db), () => {
+    channel.post({ type: 'projects-changed' });
+    if (booted) askPersistence();
+  }) : null;
+  let storageDialog: { open(): void } | null = null;
+  const openStorage = opened && store ? () => (storageDialog ??= mountStorageDialog({ db: opened.db, store, inMemory: !opened.persistent, notify: showMessage })).open() : undefined;
+  if (opened && !opened.persistent && root && openStorage) showStorageBanner(root, openStorage);
   exposeTestHook({ store });
   const early = await stealIfAsked(saved);
   // The project used last, or "Academic Paper" on a first visit (spec §9.5). A browser that blocks
@@ -131,7 +141,10 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     if (!store || !project.projectId) return Promise.resolve();
     return store.writeText(project.projectId, session.openPath(), text);
   }, {
-    saved: () => status.setSave(store && project.projectId ? MSG.savedLocally : ''),
+    saved: () => {
+      status.setSave(store && project.projectId ? MSG.savedLocally : '');
+      askPersistence();
+    },
     failed: err => showMessage(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked),
   });
   lock?.onLost(() => void autosave.flush().finally(() => {
@@ -186,35 +199,14 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     setSetting(SETTINGS_KEYS.currentProject, id);
     location.reload();
   };
-  const fileActions = store && project.projectId && editing ? createFileActions({
-    store, projectId: project.projectId, session, switchTo,
-    flush: () => autosave.flush(), open: path => void openFile(path), notify: showMessage, download: downloadBlob,
-  }) : null;
-  const importer = store && project.projectId && editing ? mountImport({
-    store, projectId: project.projectId, notify: showMessage,
-    folder: () => explorer?.folder() ?? '',
-    imported: async () => { await session.resync(); },
-    openProject: id => void switchTo(id),
-  }) : null;
-  let templates: { open(): void } | null = null;
-  const exporter = store && project.projectId ? createProjectExporter({
-    store, projectId: project.projectId, flush: () => autosave.flush(), openPath: () => session.openPath(), download: downloadBlob, notify: showMessage,
-  }) : null;
-  explorer = mountExplorer(ui.explorer, {
-    projectName: project.name,
-    store,
-    fileActions,
-    importMenu: importer?.menu ?? [],
-    projectMenu: exporter ? [{ label: 'Download project', run: () => void exporter.zip() }] : [],
-    ...(store ? { onTemplates: () => (templates ??= mountTemplatesDialog({ base: absolute(import.meta.env.BASE_URL), store, switchTo: id => void switchTo(id), notify: showMessage })).open() } : {}),
-    onOpen: path => void openFile(path),
-    onSwitch: id => void switchTo(id),
-    actions: store ? [{
-      id: 'new-project',
-      label: 'New project',
-      run: () => void createUntitled(store).then(p => switchTo(p.id), (err: unknown) => showMessage(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked)),
-    }] : [],
+  // The Explorer with the file and project actions, import, templates and project export.
+  const projectUi = mountProjectUi({
+    el: ui.explorer, store, projectId: project.projectId, projectName: project.name, editing, session,
+    base: absolute(import.meta.env.BASE_URL), switchTo, flush: () => autosave.flush(), openFile: path => void openFile(path), notify: showMessage, openStorage,
   });
+  booted = true;
+  explorer = projectUi.explorer;
+  const exporter = projectUi.exporter;
   explorer.show(project.files.map(f => f.path), project.folders, session.mainFile());
   explorer.select(session.openPath());
   async function openFile(path: string): Promise<void> {

@@ -1,5 +1,6 @@
 import type { ProjectId } from '../../core/types';
 import type { ProjectStore } from '../../storage/project-store';
+import { failureText } from '../import-ui';
 import { fetchTemplate, type TemplateEntry } from '../project-loader';
 
 // The Templates dialog (spec §9.5): one card per built-in template with its name and description.
@@ -19,7 +20,8 @@ export function mountTemplatesDialog(opts: {
   document.body.append(dialog);
   const list = dialog.querySelector('ul');
   dialog.querySelector('[data-close]')?.addEventListener('click', () => dialog.close());
-  const failed = (err: unknown) => opts.notify(err instanceof Error ? err.message : String(err));
+  // A full disk says so (MSG.storageFull); anything else gives its own reason.
+  const failed = (err: unknown) => opts.notify(failureText(err));
 
   async function create(entry: TemplateEntry, buttons: HTMLButtonElement[]): Promise<void> {
     for (const b of buttons) b.disabled = true;

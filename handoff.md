@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-08 M2-T14 — Claude Code / Opus 5.5
+- Done: the persistence request (once per page, after the user's own work exists: a new or imported project, or the first saved edit), the Storage dialog (origin usage, Mudrak's share, persistent or not, Empty trash, Export all projects) from the switcher's "Storage…", and the in-memory fallback with `banner-storage` when IndexedDB is blocked. `fake-indexeddb` moved to `dependencies` (same version, lazy chunk). Before that, the Explorer wiring moved out of `main.ts` into `project-ui.ts`. **Not committed.** Patch `15-M2-T14.patch`, message `feat(storage): persistent storage request and storage dialog [M2-T14]`.
+- Files: src/storage/{usage.ts,usage.test.ts,db.ts}, src/app/{dialogs/storage.ts,storage-banners.ts,project-ui.ts,main.ts,dialogs/templates.ts,editor/viewers.ts}, tests/e2e/storage.spec.ts, package.json, package-lock.json; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (324 passed), lint ok, build ok, check:dist ok (largest lazy chunk 40.1 KB); storage spec in chromium, firefox and webkit: 9 passed; e2e all five: 280 passed, 6 skipped, 6 failed (only the known WebKit Blob tests).
+- Decisions: six M2-T14 lines in DECISIONS.md. This settles M2-T08's persistence note.
+- Open / next: M2-T13 (history and trash; adds `@codemirror/merge@6.13.0`), then M2-T15 (release), which needs the WebKit Blob decision first.
+
 ## 2026-12-08 M2-T12 — Claude Code / Opus 5.5
 - Done: one editing tab per project with Web Locks: a second tab opens read-only with `banner-other-tab` and "Edit here instead" (steals the lock at boot; the old tab saves, tells the new one, and reloads read-only), and a `BroadcastChannel('mudrak')` that refreshes other tabs' project switchers. **Not committed.** Patch `14-M2-T12.patch`, message `feat(storage): one editing tab per project with web locks [M2-T12]`.
 - Files: src/storage/{locks.ts,locks.test.ts}, src/app/{read-only.ts,main.ts,shell.css,editor/editor.ts}, tests/e2e/tabs-lock.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.
@@ -38,7 +45,7 @@ The newest entry goes at the top. See AGENTS.md §10 for the format.
   1. (Recommended) In `idb-store.ts`, write binary content as a Blob and, only when the browser refuses it, write the same record with the bytes as an `ArrayBuffer`; reading turns an `ArrayBuffer` back into a Blob, so `FileEntry.blob` stays a Blob for every caller and the database version doesn't change. Normal browsers keep Blobs on disk (lazily read); private Safari keeps bytes inline. Spec §15 would note the stored form.
   2. Always store bytes as `ArrayBuffer`. Simplest, but every `listFiles` (the session calls it after each action) then loads every image of the project into memory.
   3. Treat a refused Blob as blocked storage: M2-T14's in-memory fallback with `banner-storage`. Private-window work is then lost on reload, and the WebKit e2e projects would need a persistent context, because most specs reload.
-- Persistence: M2-T14 should call `requestPersistence()` after a first successful import (the card asks M2-T08 to call it if it exists; it doesn't yet).
+- Persistence: done in M2-T14 (an import as a new project asks for it).
 - Open / next: decide the WebKit option, then tick M2-T08's last box. M2-T09 to M2-T14 don't depend on M2-T08 and can go ahead. The tier-3 cross-review of M2-T05 is folded into the M2 release review.
 
 ## 2026-12-06 M2-T01 to M2-T07 — Claude Code / Opus 5.5 (entry written 2026-12-08)

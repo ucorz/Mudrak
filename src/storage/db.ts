@@ -41,3 +41,21 @@ export function openMudrakDb(name: string = DB.name): Promise<IDBPDatabase<Mudra
     },
   });
 }
+
+// When the browser's IndexedDB can't be opened (blocked by a setting or a private mode), the same
+// schema opens in memory from fake-indexeddb, loaded only then, and the page warns that nothing is
+// kept (spec §8.4). `persistent` says which one this is.
+export async function openMudrakDbOrFallback(): Promise<{ db: IDBPDatabase<MudrakSchema>; persistent: boolean }> {
+  try {
+    return { db: await openMudrakDb(), persistent: true };
+  } catch {
+    // Every IndexedDB global is replaced, as `fake-indexeddb/auto` does: idb checks results with
+    // `instanceof IDBRequest` and the like, which the in-memory objects only pass against their own
+    // classes. In a page `indexedDB` is a getter on the global object, so each is redefined.
+    const memory: Record<string, unknown> = { ...(await import('fake-indexeddb')) };
+    for (const [name, value] of Object.entries(memory)) {
+      if (name === 'indexedDB' || name.startsWith('IDB')) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    }
+    return { db: await openMudrakDb(), persistent: false };
+  }
+}

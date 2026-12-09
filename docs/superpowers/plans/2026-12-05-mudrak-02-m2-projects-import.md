@@ -554,18 +554,18 @@ export function pruneHistory(db: IDBPDatabase<MudrakSchema>, now: number): Promi
 - `openMudrakDbOrFallback(): Promise<{ db: IDBPDatabase<MudrakSchema>; persistent: boolean }>`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `usage.test.ts`: `mudrakShare` sums the sizes; `requestPersistence` returns false when `persist` is missing.
   - `storage.spec.ts`:
     - `storage dialog shows usage and Mudrak's share`;
     - `blocked storage falls back and warns`: use an init script that makes `indexedDB.open` throw; `banner-storage` shows `MSG.storageBlocked`, and editing still works in memory.
-- [ ] Implement:
+- [x] Implement:
   - Call `requestPersistence()` after the first project is created or imported.
   - The Storage dialog (`dialog-storage`) shows the origin total (shared by all ucorz apps), Mudrak's share, whether storage is persistent, and the buttons Empty trash and Export all projects (one zip with a folder per project slug). Open it from the switcher action "Storage…" and from the link in `banner-storage`.
   - The fallback: when the real `indexedDB` fails, set `globalThis.indexedDB` from a lazy `import('fake-indexeddb')` and open the same schema. The page then shows `MSG.storageBlocked`.
   - A `StorageFullError` anywhere shows `MSG.storageFull`.
-- [ ] Checks (all five). Record, then commit: `feat(storage): persistent storage request and storage dialog [M2-T14]`
+- [x] Checks (all five). Record, then commit: `feat(storage): persistent storage request and storage dialog [M2-T14]`
 
 **Done when:** the tests pass; the fallback chunk is lazy (the budget passes).
 
