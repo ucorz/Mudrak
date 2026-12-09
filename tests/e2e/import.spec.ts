@@ -155,6 +155,8 @@ test('name conflict dialog offers replace, keep both, skip', async ({ page }) =>
   await page.getByTestId('menu-import-files').click();
   await (await chooser).setFiles(['a', 'b', 'c'].map(n => ({ name: `${n}.typ`, mimeType: 'text/plain', buffer: Buffer.from(`new ${n}`) })));
   const conflict = page.getByTestId('dialog-name-conflict');
+  // The safe answer has the focus, so Enter never replaces a file by accident (review M2-R).
+  await expect(conflict.getByRole('button', { name: 'Keep both' })).toBeFocused();
   for (const choice of ['Replace', 'Keep both', 'Skip']) {
     await expect(conflict).toBeVisible();
     await conflict.getByRole('button', { name: choice }).click();
@@ -211,4 +213,45 @@ test('imports 500 small files within 3 s', async ({ page }) => {
   });
   expect(marks.__clickedAt ?? Infinity).toBeLessThan(marks.__reportAt ?? 0);
   expect(marks.__longestGap ?? Infinity).toBeLessThan(500);
+});
+
+// Review M2-R: "Replace" over the open file left the editor on the old text, and the next keystroke
+// saved that over the import.
+test('replacing the open file shows the imported text and keeps it', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Main' });
+  await choose(page, 'menu-import-files', [{ name: 'main.typ', mimeType: 'text/plain', buffer: Buffer.from('= Imported') }]);
+  await page.getByTestId('dialog-name-conflict').getByRole('button', { name: 'Replace' }).click();
+  await report(page).getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByTestId('editor')).toHaveText('= Imported');
+  await page.getByTestId('editor').click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type('!');
+  await expect.poll(async () => (await storedFiles(page))['main.typ']).toBe('= Imported!');
+});
+
+// Review M2-R: an import read the project before the last keystrokes were saved.
+test('typing just before an import keeps the keystrokes', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Main' });
+  await page.getByTestId('editor').click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type(' typed');
+  await choose(page, 'menu-import-files', [{ name: 'notes.typ', mimeType: 'text/plain', buffer: Buffer.from('= Notes') }]);
+  await report(page).getByRole('button', { name: 'Close' }).click();
+  await expect(page.getByTestId('editor')).toHaveText('= Main typed');
+  expect((await storedFiles(page))['main.typ']).toBe('= Main typed');
+});
+
+// Review M2-R: a file dropped on the editor was pasted in as text; the drop target says "import".
+test('a file dropped on the editor is imported, not pasted as text', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Main' });
+  const dt = await page.evaluateHandle(() => {
+    const transfer = new DataTransfer();
+    transfer.items.add(new File(['= Dropped'], 'dropped.typ', { type: 'text/plain' }));
+    return transfer;
+  });
+  await page.locator('.cm-content').dispatchEvent('drop', { dataTransfer: dt });
+  await expect(report(page)).toContainText('Imported 1 file');
+  await report(page).getByRole('button', { name: 'Close' }).click();
+  await expect(item(page, 'dropped.typ')).toBeVisible();
+  await expect(page.getByTestId('editor')).toHaveText('= Main');
 });

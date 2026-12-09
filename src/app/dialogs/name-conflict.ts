@@ -33,6 +33,7 @@ export function askNameConflict(path: string): Promise<{ choice: NameConflictCho
       finish('skip');
     });
     dialog.showModal();
-    dialog.querySelector<HTMLButtonElement>('[data-choice="replace"]')?.focus();
+    // The safe answer has the focus, so Enter never replaces a file by accident (review M2-R).
+    dialog.querySelector<HTMLButtonElement>('[data-choice="keep-both"]')?.focus();
   });
 }

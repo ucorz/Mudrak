@@ -43,7 +43,8 @@ test('trash dialog restores a deleted file', async ({ page }) => {
   await page.getByRole('menuitem', { name: 'Trash…' }).click();
   const dialog = page.getByTestId('dialog-trash');
   const row = dialog.getByRole('listitem').filter({ hasText: 'other.typ' });
-  await row.getByRole('button', { name: 'Restore' }).click();
+  // Each button names its item (review M2-R).
+  await row.getByRole('button', { name: 'Restore other.typ' }).click();
   await expect(item(page, 'other.typ')).toBeVisible();
   await expect(row).toHaveCount(0);
   expect((await storedFiles(page))['other.typ']).toBe('= Other');

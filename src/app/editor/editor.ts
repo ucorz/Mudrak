@@ -73,7 +73,7 @@ function wrapToggle(el: HTMLElement, onToggle: (on: boolean) => void, onHistory?
 
 // `onImage` saves an image pasted or dropped into the editor and returns the text to insert (spec
 // §7.2), or null when the file isn't an image it takes.
-export function createEditor(el: HTMLElement, opts: { doc: string; path?: string; onChange(text: string): void; onCursor(line: number, col: number): void; onImage?(file: File): Promise<string | null>; onHistory?(): void }): EditorApi {
+export function createEditor(el: HTMLElement, opts: { doc: string; path?: string; onChange(text: string): void; onCursor(line: number, col: number): void; onImage?(file: File): Promise<string | null>; onHistory?(): void; onDropFiles?(dt: DataTransfer): void }): EditorApi {
   const wrap = new Compartment();
   const language = new Compartment();
   const readOnly = new Compartment();
@@ -86,6 +86,7 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
   let typstLanguage: Extension = [];
   const states = new Map<string, EditorState>();
   let current = opts.path ?? '';
+  let currentClosed = false;   // the shown file's tab was closed: its state isn't kept
   el.replaceChildren();
   const extensions: Extension[] = [
     lineNumbers(),
@@ -103,7 +104,7 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
     EditorView.contentAttributes.of({ 'aria-label': 'Typst source', 'data-testid': 'editor', tabindex: '0' }),
     EditorView.domEventHandlers({
       paste: (e, v) => insertImage(e.clipboardData?.files, () => v.state.selection.main.head, e),
-      drop: (e, v) => insertImage(e.dataTransfer?.files, () => v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? v.state.selection.main.head, e),
+      drop: (e, v) => insertImage(e.dataTransfer?.files, () => v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? v.state.selection.main.head, e) || otherFiles(e),
     }),
     EditorView.updateListener.of(update => {
       if (update.docChanged && !programmatic) opts.onChange(update.state.doc.toString());
@@ -114,6 +115,16 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
     }),
   ];
   const view = new EditorView({ parent: el, state: EditorState.create({ doc: opts.doc, extensions }) });
+
+  // Other dropped files are an import, as the drop target says (review M2-R), never text. CodeMirror
+  // cancels an event a handler takes, so the files are handed over here; a read-only tab has no
+  // `onDropFiles`, and the drop does nothing.
+  function otherFiles(e: DragEvent): boolean {
+    const dt = e.dataTransfer;
+    if (!dt || dt.files.length === 0) return false;
+    opts.onDropFiles?.(dt);
+    return true;
+  }
 
   // The first image file is saved and its #image(…) goes where it was pasted or dropped; other
   // pastes and drops are CodeMirror's.
@@ -170,7 +181,8 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
     },
     show(path, text) {
       if (path !== current) {
-        states.set(current, view.state);
+        if (!currentClosed) states.set(current, view.state);
+        currentClosed = false;
         const kept = states.get(path);
         states.delete(path);
         view.setState(kept ?? EditorState.create({ doc: text, extensions }));
@@ -184,7 +196,10 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
       // The file changed while its tab was in the background (an import replaced it, say).
       if (view.state.doc.toString() !== text) api.setDoc(text);
     },
-    forget: path => { states.delete(path); },
+    forget(path) {
+      states.delete(path);
+      if (path === current) currentClosed = true;
+    },
     setReadOnly(on) {
       readOnlyOn = on;
       view.dispatch({ effects: readOnly.reconfigure(EditorState.readOnly.of(on)) });

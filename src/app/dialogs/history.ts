@@ -27,12 +27,14 @@ export function mountHistoryDialog(deps: {
   dialog.innerHTML =
     '<div class="dialog-header"><h2 id="history-title">History</h2>' +
     '<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>' +
-    '<div class="dialog-body history-body"><ul class="history-list" role="listbox" aria-label="Versions"></ul>' +
+    '<div class="dialog-body history-body"><div><p class="history-empty" hidden>No versions yet. Press Ctrl/Cmd+S to save one.</p>' +
+    '<ul class="history-list" role="listbox" aria-label="Versions"></ul></div>' +
     '<div class="history-diff"></div></div>' +
     '<div class="dialog-footer"><button type="button" class="btn-primary" data-restore disabled>Restore this version</button></div>';
   document.body.append(dialog);
   const title = dialog.querySelector('h2');
   const list = dialog.querySelector('ul');
+  const empty = dialog.querySelector<HTMLElement>('.history-empty');
   const diff = dialog.querySelector<HTMLElement>('.history-diff');
   const restoreButton = dialog.querySelector<HTMLButtonElement>('[data-restore]');
   let shown: { destroy(): void } | null = null;
@@ -78,11 +80,15 @@ export function mountHistoryDialog(deps: {
         if (step === 0) return;
         e.preventDefault();
         const next = row.parentElement?.children[i + step];
-        if (next instanceof HTMLElement) next.focus();
+        if (!(next instanceof HTMLElement)) return;
+        row.tabIndex = -1;
+        next.tabIndex = 0;
+        next.focus();
       });
       return row;
     }));
-    if (versions.length === 0) list?.append(Object.assign(document.createElement('li'), { textContent: 'No versions yet. Press Ctrl/Cmd+S to save one.' }));
+    // The empty state sits outside the listbox, which may hold only options (review M2-R).
+    if (empty) empty.hidden = versions.length > 0;
   }
 
   dialog.querySelector('[data-close]')?.addEventListener('click', () => dialog.close());

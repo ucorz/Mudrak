@@ -17,7 +17,10 @@ export function planImport(entries: ImportEntry[], opts: { existingPaths?: strin
   const normalized = entries.map(e => normalizePath(e.path));
   // An imported folder arrives as `Folder/…`; its name becomes the project's. Hidden entries are
   // skipped below, so they don't count: a Mac's zip has __MACOSX/ beside the folder.
-  const { root } = stripCommonRoot(normalized.filter(p => !isIgnoredPath(p)));
+  // A shared first segment counts as the folder only if it is a valid name: an empty one (absolute
+  // paths), `..` or a drive letter would otherwise be stripped and let those paths in (review M2-R).
+  const shared = stripCommonRoot(normalized.filter(p => !isIgnoredPath(p))).root;
+  const root = shared !== null && checkPath(shared) === null ? shared : null;
   const strip = (p: string) => (root !== null && p.startsWith(`${root}/`) ? p.slice(root.length + 1) : p);
   const items = entries.map((e, i) => ({ path: strip(normalized[i]), size: e.size, read: () => e.read() })).sort(byPath);
 

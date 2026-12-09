@@ -15,6 +15,7 @@ export async function acquireProjectLock(projectId: ProjectId, opts: { steal?: b
   if (!locks) return { held: true, release: () => undefined, onLost: () => undefined };
 
   let held = false;
+  let gone = false;   // stolen; a callback registered later still hears of it
   let release: () => void = () => undefined;
   const lost: (() => void)[] = [];
   const kept = new Promise<void>(resolve => { release = resolve; });
@@ -29,7 +30,9 @@ export async function acquireProjectLock(projectId: ProjectId, opts: { steal?: b
       const wasHeld = held;
       held = false;
       if (!wasHeld) return resolve(false);
-      if (err instanceof DOMException && err.name === 'AbortError') for (const cb of lost) cb();
+      if (!(err instanceof DOMException && err.name === 'AbortError')) return;
+      gone = true;
+      for (const cb of lost) cb();
     });
   });
   return {
@@ -38,7 +41,10 @@ export async function acquireProjectLock(projectId: ProjectId, opts: { steal?: b
       held = false;
       release();
     },
-    onLost: cb => { lost.push(cb); },
+    onLost(cb) {
+      if (gone) cb();
+      else lost.push(cb);
+    },
   };
 }
 

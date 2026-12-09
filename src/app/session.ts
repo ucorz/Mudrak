@@ -29,7 +29,8 @@ const toEngine = async (f: StoredFile): Promise<EngineFile> =>
 
 export function createSession(
   init: { projectId: ProjectId | null; mainFile: string; files: StoredFile[]; folders: string[] },
-  deps: { store: ProjectStore | null; engine: { updateFile(f: EngineFile): void; removeFile(path: string): void }; view: SessionView },
+  // `flush` saves the last keystrokes; a resync calls it first, so it never reads text older than the editor's.
+  deps: { store: ProjectStore | null; engine: { updateFile(f: EngineFile): void; removeFile(path: string): void }; view: SessionView; flush?(): Promise<void> },
 ): Session {
   const { store, engine, view } = deps;
   let mainFile = init.mainFile;
@@ -60,6 +61,7 @@ export function createSession(
     },
     async resync(moved) {
       if (!store || init.projectId === null) return { mainMissing: false };
+      await deps.flush?.();
       const id = init.projectId;
       const [files, folders, project] = await Promise.all([store.listFiles(id), store.listFolders(id), store.getProject(id)]);
       const next = new Map(files.map(f => [f.path, f.sha256]));

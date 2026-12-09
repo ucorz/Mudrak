@@ -19,11 +19,12 @@ export interface ProjectUiDeps {
   el: HTMLElement; store: ProjectStore | null; projectId: ProjectId | null; projectName: string; editing: boolean;
   session: Session; base: string;
   switchTo(id: ProjectId): Promise<void>; flush(): Promise<void>; openFile(path: string): void; notify(text: string): void;
+  shownPath(): string;    // the file in the active tab, text or not
   openStorage?(): void;   // the Storage dialog (M2-T14), from the switcher's "Storage…"
   openTrash?(): void;     // the Trash dialog (M2-T13), from the switcher's "Trash…"
 }
 
-export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; exporter: ProjectExporter | null } {
+export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; exporter: ProjectExporter | null; importDrop: ((dt: DataTransfer) => void) | null } {
   const { store, projectId, session, switchTo, notify } = deps;
   const stored = store && projectId ? { store, projectId } : null;
   let explorer: ExplorerApi | null = null;
@@ -33,16 +34,17 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
     ...stored, session, switchTo, flush: deps.flush, open: deps.openFile, notify, download: downloadBlob,
   }) : null;
   const importer = stored && deps.editing ? mountImport({
-    ...stored, notify,
+    ...stored, notify, flush: deps.flush,
     folder: () => explorer?.folder() ?? '',
     imported: async () => { await session.resync(); },
     openProject: id => void switchTo(id),
   }) : null;
   const exporter = stored ? createProjectExporter({
-    ...stored, flush: deps.flush, openPath: () => session.openPath(), download: downloadBlob, notify,
+    ...stored, flush: deps.flush, openPath: deps.shownPath, download: downloadBlob, notify,
   }) : null;
   explorer = mountExplorer(deps.el, {
     projectName: deps.projectName,
+    projectId,
     store,
     fileActions,
     importMenu: importer?.menu ?? [],
@@ -57,5 +59,5 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
     }, ...(deps.openTrash ? [{ id: 'trash', label: 'Trash…', run: deps.openTrash }] : []),
     ...(deps.openStorage ? [{ id: 'storage', label: 'Storage…', run: deps.openStorage }] : [])] : [],
   });
-  return { explorer, exporter };
+  return { explorer, exporter, importDrop: importer?.drop ?? null };
 }

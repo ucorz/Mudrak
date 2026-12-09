@@ -50,6 +50,8 @@ export function mountTrashDialog(deps: TrashDeps): { open(): void } {
       b.type = 'button';
       b.className = 'btn-secondary';
       b.textContent = text;
+      // Every row has the same two buttons, so each names its item (review M2-R).
+      b.setAttribute('aria-label', `${text} ${name}`);
       b.addEventListener('click', () => void run().then(render).catch(failed));
       return b;
     };

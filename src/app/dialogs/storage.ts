@@ -13,6 +13,7 @@ import { formatSize } from '../editor/viewers';
 
 export function mountStorageDialog(opts: {
   db: IDBPDatabase<MudrakSchema>; store: ProjectStore; inMemory: boolean; notify(text: string): void;
+  canEmptyTrash?(): boolean;   // false in a read-only tab: emptying Trash there would break the editing tab's Undo
 }): { open(): void } {
   const dialog = document.createElement('dialog');
   dialog.dataset.testid = 'dialog-storage';
@@ -77,6 +78,8 @@ export function mountStorageDialog(opts: {
     .catch(failed));
   return {
     open() {
+      const empty = dialog.querySelector<HTMLElement>('[data-empty]');
+      if (empty) empty.hidden = !(opts.canEmptyTrash?.() ?? true);
       void refresh().catch(failed);
       if (!dialog.open) dialog.showModal();
     },

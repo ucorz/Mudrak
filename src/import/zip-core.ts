@@ -7,6 +7,11 @@ import { checkZipEntries, type ZipLimits, type ZipVerdict } from './zip-guard';
 // API starts `blob:` workers, which the CSP forbids. Pure, so Node tests run the same code.
 
 class TooLarge extends Error {}
+class TooMany extends Error {}
+
+// fflate's streaming reader recurses about twice per entry within one push, so a whole archive of a
+// few thousand entries overflowed the stack (review M2-R); it is fed in slices instead.
+const PUSH_BYTES = 16 * 1024;
 
 function concat(chunks: Uint8Array[], size: number): Uint8Array {
   const out = new Uint8Array(size);
@@ -20,7 +25,8 @@ function concat(chunks: Uint8Array[], size: number): Uint8Array {
 
 // Two passes. The first reads only the central directory (the filter says no to every entry) and
 // judges the declared sizes. The second inflates, counting the bytes that really come out, because a
-// crafted archive can declare small sizes. Directories are skipped.
+// crafted archive can declare small sizes, and the entries, because it can hide entries from its
+// directory. Directories are skipped.
 export function extractZip(bytes: Uint8Array, limits: ZipLimits = LIMITS): { verdict: ZipVerdict; files: { path: string; bytes: Uint8Array }[] } {
   const entries: { name: string; originalSize: number; compressedSize: number }[] = [];
   unzipSync(bytes, {
@@ -34,7 +40,10 @@ export function extractZip(bytes: Uint8Array, limits: ZipLimits = LIMITS): { ver
 
   const files: { path: string; bytes: Uint8Array }[] = [];
   let total = 0;
+  let streamed = 0;
   const stream = new ZipStream(file => {
+    streamed += 1;
+    if (streamed > entries.length) throw new TooMany(`The archive holds more entries than its directory lists (${entries.length}).`);
     if (file.name.endsWith('/')) return;
     const chunks: Uint8Array[] = [];
     let size = 0;
@@ -51,9 +60,10 @@ export function extractZip(bytes: Uint8Array, limits: ZipLimits = LIMITS): { ver
   });
   stream.register(UnzipInflate);
   try {
-    stream.push(bytes, true);
+    for (let at = 0; at < bytes.byteLength; at += PUSH_BYTES) stream.push(bytes.subarray(at, at + PUSH_BYTES), at + PUSH_BYTES >= bytes.byteLength);
   } catch (err) {
     if (err instanceof TooLarge) return { verdict: { ok: false, reason: 'too-large', detail: err.message }, files: [] };
+    if (err instanceof TooMany) return { verdict: { ok: false, reason: 'too-many-entries', detail: err.message }, files: [] };
     throw err;
   }
   return { verdict, files };

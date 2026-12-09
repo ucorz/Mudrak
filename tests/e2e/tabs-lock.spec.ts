@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { MSG } from '../../src/core/messages';
 import { expect, test } from '../support/csp';
-import { openWith } from '../support/projects';
+import { addProject, openWith } from '../support/projects';
 
 // One editing tab per project (spec §8.5): a second tab on the same project is read-only until it
 // takes over with "Edit here instead"; project changes reach the other tabs.
@@ -58,4 +58,29 @@ test('project list syncs across tabs', async ({ page }) => {
   await name.press('Enter');
   await expect(page.getByTestId('project-switcher')).toHaveText('Renamed');
   await expect(second.getByTestId('project-switcher')).toHaveText('Renamed');
+});
+
+// Review M2-R: the switcher read the shared "current project" setting, so a tab showed (and checked)
+// whichever project another tab had opened last.
+test('each tab shows its own project in the switcher', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Main' });
+  const second = await page.context().newPage();
+  await second.goto('./?e2e=1');
+  await addProject(second, 'Other', { 'main.typ': '= Other' });
+  await expect(second.getByTestId('project-switcher')).toHaveText('Other');
+  await page.getByTestId('project-switcher').click();
+  await expect(page.getByRole('menuitemradio', { name: 'Other' })).toBeVisible();
+  await expect(page.getByRole('menuitemradio', { name: 'Test' })).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('project-switcher')).toHaveText('Test');
+});
+
+// Review M2-R: the read-only tab could empty the Trash, breaking the editing tab's Undo.
+test('the read-only tab has no Empty trash', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Main' });
+  const second = await secondTab(page);
+  await second.getByTestId('project-switcher').click();
+  await second.getByRole('menuitem', { name: 'Storage…' }).click();
+  await expect(second.getByTestId('dialog-storage')).toContainText('Mudrak:');
+  await expect(second.getByTestId('dialog-storage').getByRole('button', { name: 'Empty trash' })).toHaveCount(0);
 });

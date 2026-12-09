@@ -1,7 +1,9 @@
+import { SETTINGS_KEYS } from '../core/constants';
 import { MSG } from '../core/messages';
 import type { ProjectId } from '../core/types';
 import { acquireProjectLock, type ProjectLock } from '../storage/locks';
 import type { ProjectStore } from '../storage/project-store';
+import { setSetting } from './settings';
 
 // One editing tab per project (spec §8.5). A tab that can't get the project's lock opens it
 // read-only, with a banner and "Edit here instead". That button reloads this tab with a note in its
@@ -52,6 +54,8 @@ export function showOtherTabBanner(root: HTMLElement, projectId: ProjectId): voi
   button.className = 'btn-secondary';
   button.textContent = 'Edit here instead';
   button.addEventListener('click', () => {
+    // The reloaded page opens the project named in the shared setting, so it must name this one.
+    setSetting(SETTINGS_KEYS.currentProject, projectId);
     tabStorage()?.setItem(STEAL_KEY, projectId);
     location.reload();
   });

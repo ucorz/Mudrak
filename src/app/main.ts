@@ -11,9 +11,7 @@ import { MSG } from '../core/messages';
 import type { Diagnostic, ProjectId } from '../core/types';
 import { createEngineClient, type EngineClient } from '../engine/client';
 import { createCompileScheduler } from '../engine/scheduler';
-import { openMudrakDbOrFallback } from '../storage/db';
 import { isStorageFull } from '../storage/errors';
-import { createIdbStore } from '../storage/idb-store';
 import { createChannel } from '../storage/locks';
 import { mountChrome } from './chrome';
 import { mountDiagnostics } from './diagnostics-view';
@@ -32,11 +30,10 @@ import { shortcutFor, type Shortcut } from './shortcuts';
 import { failureText, saveEditorImage } from './import-ui';
 import { warmUpOnce } from './offline-warm';
 import { mountProjectUi } from './project-ui';
-import { showOtherTabBanner, stealIfAsked, takeProjectLock, withProjectEvents } from './read-only';
+import { showOtherTabBanner, stealIfAsked, takeProjectLock } from './read-only';
 import { mountHistoryUi } from './history-ui';
 import { createSession } from './session';
-import { persistenceAsker, showStorageBanner } from './storage-banners';
-import { mountStorageDialog } from './dialogs/storage';
+import { openProjectStorage } from './storage-banners';
 import { mountStatus } from './status';
 import { registerServiceWorker, swEnabled } from './sw-register';
 import { exposeTestHook } from './test-hook';
@@ -97,16 +94,8 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     void explorer?.switcher?.refresh();
   });
   // IndexedDB, or the same schema in memory when the browser blocks it (spec §8.4).
-  const opened = await openMudrakDbOrFallback().catch(() => null);
-  let booted = false;
-  const askPersistence = persistenceAsker(opened?.persistent === true);
-  const store = opened ? withProjectEvents(createIdbStore(opened.db), () => {
-    channel.post({ type: 'projects-changed' });
-    if (booted) askPersistence();
-  }) : null;
-  let storageDialog: { open(): void } | null = null;
-  const openStorage = opened && store ? () => (storageDialog ??= mountStorageDialog({ db: opened.db, store, inMemory: !opened.persistent, notify: showMessage })).open() : undefined;
-  if (opened && !opened.persistent && root && openStorage) showStorageBanner(root, openStorage);
+  const storage = await openProjectStorage({ root, notify: showMessage, projectsChanged: () => channel.post({ type: 'projects-changed' }) });
+  const { opened, store, askPersistence, openStorage } = storage;
   exposeTestHook({ store });
   const early = await stealIfAsked(saved);
   // The project used last, or "Academic Paper" on a first visit (spec §9.5). A browser that blocks
@@ -116,6 +105,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   // Another tab editing this project makes this one read-only, with "Edit here instead".
   const lock = await takeProjectLock(project.projectId, early);
   const editing = !lock || lock.held;
+  storage.setCanWrite(editing);
   if (!editing && root && project.projectId) showOtherTabBanner(root, project.projectId);
   let lastDiagnostics: Diagnostic[] = [];
   const diagnosticsFor = (path: string) => lastDiagnostics.filter(d => !d.package && d.path === path);
@@ -124,6 +114,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   const session = createSession(project, {
     store,
     engine: client,
+    flush: () => autosave.flush(),
     view: {
       showDoc: path => tabs?.showText(path),
       showTree(files, folders, main, open, moved) {
@@ -139,7 +130,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   client.openProject({ mainFile: session.mainFile(), files: await engineFilesOf(project.files) });
 
   const autosave = createAutosave(text => {
-    if (!store || !project.projectId) return Promise.resolve();
+    if (!store || !project.projectId || !session.openPath()) return Promise.resolve();
     return store.writeText(project.projectId, session.openPath(), text);
   }, {
     saved: () => {
@@ -169,7 +160,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
       autosave.change(text);
     },
     onCursor: (line, col) => status.setCursor(line, col),
-    ...(opened && project.projectId && editing ? { onHistory: () => safety?.openHistory() } : {}),
+    ...(opened && project.projectId && editing ? { onHistory: () => safety?.openHistory(), onDropFiles: dt => projectUi.importDrop?.(dt) } : {}),
     onImage: async file => {
       if (!store || !project.projectId) return null;
       const inserted = await saveEditorImage(store, project.projectId, session.openPath(), file).catch((err: unknown) => {
@@ -210,9 +201,10 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   const projectUi = mountProjectUi({
     el: ui.explorer, store, projectId: project.projectId, projectName: project.name, editing, session,
     base: absolute(import.meta.env.BASE_URL), switchTo, flush: () => autosave.flush(), openFile: path => void openFile(path), notify: showMessage, openStorage,
+    shownPath: () => tabs?.active() ?? session.openPath(),
     ...(safety ? { openTrash: safety.openTrash } : {}),
   });
-  booted = true;
+  storage.booted();
   explorer = projectUi.explorer;
   const exporter = projectUi.exporter;
   explorer.show(project.files.map(f => f.path), project.folders, session.mainFile());

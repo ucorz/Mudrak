@@ -62,3 +62,12 @@ test('exports the current file', async ({ page }) => {
   expect(readFileSync(await download.path(), 'utf8')).toBe('= Chapter A typed');
   expect(await types()).toEqual(['application/octet-stream']);
 });
+
+// Review M2-R: "Current file" exported the last text file while an image tab was shown.
+test('exports the file shown, even an image', async ({ page }) => {
+  await openWith(page, { ...FILES, 'figure.svg': '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="4"/>' }, 'My Thesis');
+  await item(page, 'figure.svg').click();
+  await expect(page.getByTestId('image-viewer')).toBeVisible();
+  const download = await exportAs(page, 'export-file');
+  expect(download.suggestedFilename()).toBe('figure.svg');
+});

@@ -53,6 +53,18 @@ describe('acquireProjectLock', () => {
     expect(lost).toBe(1);
   });
 
+  // Review M2-R: a tab still booting registers onLost after the steal may already have happened.
+  it('tells a holder that registers late that the lock is already gone', async () => {
+    const locks = fakeLocks();
+    const first = await acquireProjectLock('p1', { locks });
+    await acquireProjectLock('p1', { locks, steal: true });
+    await new Promise(resolve => setTimeout(resolve));
+    let lost = 0;
+    first.onLost(() => { lost++; });
+    expect(lost).toBe(1);
+    expect(first.held).toBe(false);
+  });
+
   it('release lets the next tab take the lock, without calling onLost', async () => {
     const locks = fakeLocks();
     const first = await acquireProjectLock('p1', { locks });

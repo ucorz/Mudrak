@@ -19,6 +19,25 @@ function lyingZip(size: number): Uint8Array {
   return zip;
 }
 
+// A zip whose central directory lists only its first entry, though `count` entries sit in the file.
+function hiddenEntries(count: number): Uint8Array {
+  const whole = zipSync(Object.fromEntries(Array.from({ length: count }, (_, i) => [`f${i}.typ`, text('x')])), { level: 0 });
+  const view = new DataView(whole.buffer, whole.byteOffset, whole.byteLength);
+  let eocd = whole.byteLength - 22;
+  while (view.getUint32(eocd, true) !== 0x06054b50) eocd--;
+  const cd = view.getUint32(eocd + 16, true);
+  const first = 46 + view.getUint16(cd + 28, true) + view.getUint16(cd + 30, true) + view.getUint16(cd + 32, true);
+  const out = new Uint8Array(cd + first + 22);
+  out.set(whole.subarray(0, cd + first), 0);
+  out.set(whole.subarray(eocd, eocd + 22), cd + first);
+  const end = new DataView(out.buffer);
+  end.setUint16(cd + first + 8, 1, true);
+  end.setUint16(cd + first + 10, 1, true);
+  end.setUint32(cd + first + 12, first, true);
+  end.setUint32(cd + first + 16, cd, true);
+  return out;
+}
+
 describe('createZip and extractZip', () => {
   it('round-trips three files', () => {
     const files = [
@@ -47,5 +66,20 @@ describe('createZip and extractZip', () => {
     const result = extractZip(lyingZip(2 * MiB), { ...testLimits, zipRatioMinBytes: 4 * MiB });
     expect(result.verdict).toMatchObject({ ok: false, reason: 'too-large', detail: 'big.txt is larger than it says' });
     expect(result.files).toEqual([]);
+  });
+
+  // Review M2-R: fflate's streaming reader recursed about twice per entry, so an archive of 2,500 or
+  // more entries overflowed the stack, well under the 5,000-entry limit.
+  it('extracts an archive at the entry limit', () => {
+    const many = Object.fromEntries(Array.from({ length: 5000 }, (_, i) => [`chapters/f${i}.typ`, text(`= ${i}`)]));
+    const { verdict, files } = extractZip(zipSync(many));
+    expect(verdict).toEqual({ ok: true });
+    expect(files).toHaveLength(5000);
+  });
+
+  it('refuses an archive that holds more entries than its directory lists', () => {
+    const { verdict, files } = extractZip(hiddenEntries(30), testLimits);
+    expect(verdict).toMatchObject({ ok: false, reason: 'too-many-entries' });
+    expect(files).toEqual([]);
   });
 });

@@ -1,4 +1,6 @@
 import { readFileSync } from 'node:fs';
+import { SETTINGS_KEYS } from '../../src/core/constants';
+import { MSG } from '../../src/core/messages';
 import { expect, test } from '../support/csp';
 import { svgWithScript } from '../support/hostile';
 import { type Hook, item, openWith } from '../support/projects';
@@ -91,4 +93,44 @@ test('the close button and Delete close a tab, and renaming keeps it open', asyn
   await name.press('Enter');
   await expect(tab(page, 'renamed.typ')).toHaveAttribute('aria-selected', 'true');
   await expect(editor(page)).toHaveText('alpha');
+});
+
+// Review M2-R: a closed tab's state came back when the file was opened again, with its undo history.
+test('a reopened tab starts with a fresh undo history', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Main', 'a.typ': 'alpha' });
+  await item(page, 'a.typ').click();
+  await editor(page).click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.type(' x');
+  await page.locator('.editor-tab-close[title="Close a.typ"]').click();
+  await item(page, 'a.typ').click();
+  await expect(editor(page)).toHaveText('alpha x');
+  await editor(page).click();
+  await page.keyboard.press('ControlOrMeta+Z');
+  await expect(editor(page)).toHaveText('alpha x');
+});
+
+// Review M2-R: closing a tab with Delete lost the keyboard focus.
+test('Delete on a tab moves the focus to the tab shown next', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Main', 'a.typ': 'alpha' });
+  await item(page, 'a.typ').click();
+  await tab(page, 'a.typ').focus();
+  await page.keyboard.press('Delete');
+  await expect(tab(page, 'main.typ')).toBeFocused();
+});
+
+// Review M2-R: with no .typ file open, typing tried to save to an empty path and said storage was blocked.
+test('a project without a .typ file does not try to save', async ({ page }) => {
+  await page.goto('./?e2e=1');
+  await page.evaluate(async key => {
+    await (window as unknown as { __mudrak: Hook }).__mudrak.booted;
+    const hook = (window as unknown as { __mudrak: Hook }).__mudrak;
+    const project = await hook.store.createProject({ name: 'Data', origin: 'import', mainFile: '', files: [{ path: 'data.bin', blob: new Blob([new Uint8Array([1])]) }] });
+    localStorage.setItem(key, project.id);
+  }, SETTINGS_KEYS.currentProject);
+  await page.reload();
+  await expect(page.getByTestId('project-switcher')).toHaveText('Data');
+  await expect(page.getByTestId('card-editor')).toContainText('No file is open');
+  await expect(editor(page)).toBeHidden();
+  await expect(page.getByTestId('dock-message')).not.toContainText(MSG.storageBlocked);
 });

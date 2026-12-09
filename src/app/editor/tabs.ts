@@ -67,7 +67,8 @@ export function mountTabs(strip: HTMLElement, editorHost: HTMLElement, deps: Tab
         const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
         if (step === 0 && e.key !== 'Delete') return;
         e.preventDefault();
-        if (e.key === 'Delete') return void api.close(path);
+        // After Delete the keyboard focus goes to the tab shown next (review M2-R).
+        if (e.key === 'Delete') return void api.close(path).then(() => strip.querySelector<HTMLElement>('[aria-selected="true"]')?.focus());
         const next = state.open[(state.open.indexOf(path) + step + state.open.length) % state.open.length];
         void api.open(next).then(() => strip.querySelector<HTMLElement>(`[data-path="${CSS.escape(next)}"]`)?.focus());
       });
@@ -159,9 +160,15 @@ export function mountTabs(strip: HTMLElement, editorHost: HTMLElement, deps: Tab
       }
       render();
       // The shown file went away (deleted, or a binary that was replaced): show what is active now.
+      // Otherwise the editor follows a change to the shown file in the store, such as an import that
+      // replaced it (review M2-R); the session has saved the last keystrokes before reading it.
       if (state.active !== before && !(moved && before && under(before, moved.from))) void display();
+      else if (state.active && isEditable(state.active)) editor.show(state.active, session.text(state.active) ?? '');
     },
   };
   render();
+  // A project with no text file to show (no .typ file at all) starts with the empty state, not an
+  // editable blank editor whose text would have nowhere to go.
+  if (!first) void display();
   return api;
 }

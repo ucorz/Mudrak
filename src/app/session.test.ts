@@ -82,4 +82,18 @@ describe('createSession', () => {
     expect(session.mainFile()).toBe('paper.typ');
     expect(trees.at(-1)?.main).toBe('paper.typ');
   });
+
+  // Review M2-R: a resync read the store before the last keystrokes were saved, so the open file's
+  // text went stale and a later tab switch put the old text back in the editor.
+  it('saves the last keystrokes before it reads the store', async () => {
+    const store = createIdbStore(await openMudrakDb(`mudrak-session-${Math.random()}`));
+    const project = await store.createProject({ name: 'P', origin: 'new', mainFile: 'main.typ', files: [{ path: 'main.typ', text: 'm' }] });
+    const engine = { updateFile: () => undefined, removeFile: () => undefined };
+    const session = createSession(
+      { projectId: project.id, mainFile: 'main.typ', files: await store.listFiles(project.id), folders: [] },
+      { store, engine, view: { showDoc: () => undefined, showTree: () => undefined }, flush: () => store.writeText(project.id, 'main.typ', 'typed').then(() => undefined) },
+    );
+    await session.resync();
+    expect(session.text('main.typ')).toBe('typed');
+  });
 });

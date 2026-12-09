@@ -72,6 +72,16 @@ describe('planImport', () => {
     expect(reads).toBe(0);
   });
 
+  // Review M2-R: an empty, parent or drive "root" was stripped, so absolute and `..` paths got in.
+  it('does not strip an absolute, parent or drive root', () => {
+    for (const root of ['', '..', 'C:']) {
+      const plan = planImport([entry(`${root}/p/a.typ`), entry(`${root}/p/b.typ`)]);
+      expect(plan.projectName).toBeNull();
+      expect(plan.accepted).toEqual([]);
+      expect(plan.skipped.map(s => s.reason)).toEqual(['unsafe-path', 'unsafe-path']);
+    }
+  });
+
   it('stops at maxProjectBytes with project-limit', () => {
     const big = (path: string) => ({ ...entry(path), size: 40 * 1024 * 1024 });
     const plan = planImport([big('a.bin'), big('b.bin')], { existingBytes: LIMITS.maxProjectBytes - 50 * 1024 * 1024 });

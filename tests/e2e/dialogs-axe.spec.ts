@@ -70,3 +70,11 @@ test('the trash and storage dialogs pass axe', async ({ page }) => {
   await expect(page.getByTestId('dialog-storage')).toContainText('Mudrak:');
   await expectClean(page, 'dialog-storage');
 });
+
+// Review M2-R: the empty state sat inside the listbox as an item axe rejects.
+test('the history dialog passes axe with no versions yet', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Main' });
+  await page.getByRole('button', { name: 'History' }).click();
+  await expect(page.getByTestId('dialog-history')).toContainText('No versions yet');
+  await expectClean(page, 'dialog-history');
+});

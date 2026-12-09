@@ -2,8 +2,15 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-08 M2-R (review of M2) — Claude Code / Opus 5.5
+- Done: a fresh-context Claude review of M2 (same family; the cross-family review is still owed). Six important findings and ten minor ones were confirmed against the code and fixed, each with a test that failed first: Replace over the open file, zip stack overflow at 2,500 entries and hidden zip entries, a lock stolen during boot, the switcher showing another tab's project, huge zips read whole, resyncs and imports before the last save, plus path roots, pasted image names, editor drops, empty projects, reopened tabs, read-only Empty trash, conflict-dialog focus, current-file export, and dialog accessibility. Six minor ones are deferred with reasons (DECISIONS.md). **Not committed:** patch `19-M2-R.patch`, message `fix: address review of M2 [M2-R]`.
+- Files: src/import/{zip-core.ts,collect.ts,plan.ts} and tests, src/storage/{locks.ts,locks.test.ts}, src/app/{session.ts,session.test.ts,import-ui.ts,import-ui.test.ts,project-ui.ts,read-only.ts,storage-banners.ts,main.ts,style.css,editor/editor.ts,editor/tabs.ts,explorer/explorer.ts,explorer/project-switcher.ts,dialogs/history.ts,dialogs/trash.ts,dialogs/storage.ts,dialogs/name-conflict.ts}, tests/e2e/{import,tabs,tabs-lock,export-project,history,dialogs-axe}.spec.ts; DECISIONS.md, handoff.md.
+- Checks: npm test (340 passed), lint ok, build ok, check:dist ok; the changed specs in chromium, firefox and webkit: 126 passed; e2e all five under BASE_PATH=/Mudrak/: 340 passed, 6 skipped, 0 failed.
+- Decisions: four M2-R lines in DECISIONS.md.
+- Open / next: commit patches 18 and 19, then tag `v0.2.0` on the M2-R commit. A cross-family review of M2 (index §2.5.1) is still owed.
+
 ## 2026-12-08 M2-T15 (release v0.2.0) — Claude Code / Opus 5.5
-- Done: M2 release checks: the whole suite under `BASE_PATH=/Mudrak/`, axe on every M2 dialog (`dialogs-axe.spec.ts`; the History diff's two views now have names), a 10,000-file planning test, version 0.2.0. A fresh-context Claude review of M2 is running; its confirmed findings will come as patch 19, `fix: address review of M2 [M2-R]`, so tag after that commit. **Not committed:** patch `18-M2-T15.patch`, message `release: v0.2.0 projects, files and local import [M2-T15]`; then the owner tags it: `git tag v0.2.0`.
+- Done: M2 release checks: the whole suite under `BASE_PATH=/Mudrak/`, axe on every M2 dialog (`dialogs-axe.spec.ts`; the History diff's two views now have names), a 10,000-file planning test, version 0.2.0. The fresh-context Claude review's fixes are patch 19 (M2-R entry above); tag after that commit. **Not committed:** patch `18-M2-T15.patch`, message `release: v0.2.0 projects, files and local import [M2-T15]`; then the owner tags it: `git tag v0.2.0`.
 - Files: tests/e2e/dialogs-axe.spec.ts, src/import/plan.test.ts, src/app/dialogs/history.ts, package.json, package-lock.json (version); plan checkboxes, DECISIONS.md, handoff.md.
 - Checks: npm test (333 passed), lint ok; e2e all five under BASE_PATH=/Mudrak/: 295 passed, 6 skipped; dialogs-axe and history specs in chromium, firefox and webkit: 24 passed. After the last change: build ok, check:dist ok, e2e all five: 310 passed, 6 skipped, 0 failed.
 - Review focus, each with its passing test:

@@ -1,3 +1,4 @@
+import { LIMITS } from '../core/constants';
 import type { ZipClient } from './zip-client';
 import type { ZipVerdict } from './zip-guard';
 
@@ -62,4 +63,14 @@ export async function collectFromDataTransfer(dt: DataTransfer): Promise<ImportE
 export async function collectFromZip(zip: ArrayBuffer, client: ZipClient): Promise<{ entries: ImportEntry[]; verdict: ZipVerdict }> {
   const { verdict, files } = await client.extract(zip);
   return { verdict, entries: files.map(f => ({ path: f.path, size: f.bytes.byteLength, read: async () => f.bytes })) };
+}
+
+// A zip file larger than everything an import may hold is turned down before it is read, so a huge
+// file is never loaded into memory and copied to the worker (review M2-R).
+export async function collectFromZipFile(file: Pick<Blob, 'size' | 'arrayBuffer'>, client: ZipClient): Promise<{ entries: ImportEntry[]; verdict: ZipVerdict }> {
+  if (file.size > LIMITS.zipMaxTotalBytes) {
+    const mb = (bytes: number) => `${Math.ceil(bytes / (1024 * 1024))} MB`;
+    return { entries: [], verdict: { ok: false, reason: 'too-large', detail: `The zip is ${mb(file.size)}; at most ${mb(LIMITS.zipMaxTotalBytes)}` } };
+  }
+  return collectFromZip(await file.arrayBuffer(), client);
 }

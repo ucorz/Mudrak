@@ -11,7 +11,7 @@ export interface SwitcherAction { id: string; label: string; run(): void }
 
 const CHEVRON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 
-export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts: { onSwitch(id: ProjectId): void; actions: SwitcherAction[] }): { refresh(): Promise<void>; addAction(a: SwitcherAction): void } {
+export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts: { currentId?: ProjectId | null; onSwitch(id: ProjectId): void; actions: SwitcherAction[] }): { refresh(): Promise<void>; addAction(a: SwitcherAction): void } {
   const actions = [...opts.actions];
   let projects: Project[] = [];
   el.innerHTML =
@@ -25,7 +25,8 @@ export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts:
   const menu = el.querySelector<HTMLElement>('.switcher-menu');
   if (!toggle || !name || !menu) throw new Error('The project switcher could not be built.');
 
-  const current = () => getSetting(SETTINGS_KEYS.currentProject) ?? projects[0]?.id ?? null;
+  // This page's project: the shared setting names whichever project a tab opened last (review M2-R).
+  const current = () => opts.currentId ?? getSetting(SETTINGS_KEYS.currentProject) ?? projects[0]?.id ?? null;
   const items = () => [...menu.querySelectorAll<HTMLButtonElement>('[role^="menuitem"]')];
   const item = (role: string, label: string, data: Record<string, string>) => {
     const button = document.createElement('button');

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { collectFromDataTransfer, collectFromFiles, collectFromZip } from './collect';
+import { LIMITS } from '../core/constants';
+import { collectFromDataTransfer, collectFromFiles, collectFromZip, collectFromZipFile } from './collect';
 import type { ZipClient } from './zip-client';
 import { answerZipRequest, createZip } from './zip-core';
 
@@ -84,5 +85,17 @@ describe('collectFromDataTransfer', () => {
   it('falls back to the plain file when an item has no entry', async () => {
     const entries = await collectFromDataTransfer(dataTransfer([{ entry: null, file: file('pasted.png', 'png') }]));
     expect(entries.map(e => [e.path, e.size])).toEqual([['pasted.png', 3]]);
+  });
+});
+
+// Review M2-R: a zip larger than everything an import may hold is turned down before it is read, so
+// a 2 GB file is never loaded into memory.
+describe('collectFromZipFile', () => {
+  it('turns down a zip larger than the import limit without reading it', async () => {
+    const huge = { size: LIMITS.zipMaxTotalBytes + 1, arrayBuffer: () => Promise.reject(new Error('must not read')) };
+    const client = { extract: () => Promise.reject(new Error('must not extract')) } as unknown as ZipClient;
+    const { entries, verdict } = await collectFromZipFile(huge, client);
+    expect(entries).toEqual([]);
+    expect(verdict).toMatchObject({ ok: false, reason: 'too-large' });
   });
 });

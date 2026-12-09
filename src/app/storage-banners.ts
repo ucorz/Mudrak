@@ -1,5 +1,11 @@
+import type { IDBPDatabase } from 'idb';
 import { MSG } from '../core/messages';
+import { type MudrakSchema, openMudrakDbOrFallback } from '../storage/db';
+import { createIdbStore } from '../storage/idb-store';
+import type { ProjectStore } from '../storage/project-store';
 import { requestPersistence } from '../storage/usage';
+import { mountStorageDialog } from './dialogs/storage';
+import { withProjectEvents } from './read-only';
 
 // Storage notices (spec §8.4). When IndexedDB is blocked the page works from memory and says so,
 // with a way to the Storage dialog; persistence is asked for once the user has work worth keeping.
@@ -30,4 +36,28 @@ export function persistenceAsker(enabled: boolean): () => void {
     asked = true;
     void requestPersistence().catch(() => false);
   };
+}
+
+// The page's storage (spec §8.4): IndexedDB, or the same schema in memory with the banner when the
+// browser blocks it; the store, which tells other tabs about project changes and, once the page has
+// booted, asks for persistence after a project is created; and the Storage dialog, built when first
+// opened. Moved out of main.ts to keep it short.
+export async function openProjectStorage(opts: { root: HTMLElement | null; notify(text: string): void; projectsChanged(): void }): Promise<{
+  opened: { db: IDBPDatabase<MudrakSchema>; persistent: boolean } | null; store: ProjectStore | null;
+  askPersistence(): void; openStorage: (() => void) | undefined; setCanWrite(on: boolean): void; booted(): void;
+}> {
+  const opened = await openMudrakDbOrFallback().catch(() => null);
+  let isBooted = false;
+  let canWrite = false;   // this tab edits the project; a read-only tab can't empty Trash
+  const askPersistence = persistenceAsker(opened?.persistent === true);
+  const store = opened ? withProjectEvents(createIdbStore(opened.db), () => {
+    opts.projectsChanged();
+    if (isBooted) askPersistence();
+  }) : null;
+  let dialog: { open(): void } | null = null;
+  const openStorage = opened && store
+    ? () => (dialog ??= mountStorageDialog({ db: opened.db, store, inMemory: !opened.persistent, notify: opts.notify, canEmptyTrash: () => canWrite })).open()
+    : undefined;
+  if (opened && !opened.persistent && opts.root && openStorage) showStorageBanner(opts.root, openStorage);
+  return { opened, store, askPersistence, openStorage, setCanWrite: on => { canWrite = on; }, booted: () => { isBooted = true; } };
 }

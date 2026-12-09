@@ -1,7 +1,7 @@
 import { MSG } from '../core/messages';
-import { extname } from '../core/paths';
+import { extname, numberedPath } from '../core/paths';
 import type { ProjectId } from '../core/types';
-import { collectFromDataTransfer, collectFromFiles, collectFromZip, type ImportEntry } from '../import/collect';
+import { collectFromDataTransfer, collectFromFiles, collectFromZipFile, type ImportEntry } from '../import/collect';
 import { planImport } from '../import/plan';
 import { runImport, type ImportReport } from '../import/run';
 import { createZipClient, type ZipClient } from '../import/zip-client';
@@ -20,6 +20,7 @@ export interface ImportDeps {
   store: ProjectStore;
   projectId: ProjectId;
   folder(): string;                                  // where plain files go
+  flush(): Promise<void>;                            // saves the last keystrokes before an import writes
   imported(report: ImportReport): Promise<void>;     // after an import into the open project
   openProject(id: ProjectId): void;
   notify(text: string): void;
@@ -45,11 +46,12 @@ function picker(accept: string, folder: boolean, onFiles: (input: HTMLInputEleme
 // own reason.
 export const failureText = (err: unknown): string => (isStorageFull(err) ? MSG.storageFull : err instanceof Error ? err.message : MSG.storageBlocked);
 
-export function mountImport(deps: ImportDeps): { menu: MenuItem[] } {
+export function mountImport(deps: ImportDeps): { menu: MenuItem[]; drop(dt: DataTransfer): void } {
   let zip: ZipClient | null = null;
   const failed = (err: unknown) => deps.notify(failureText(err));
 
   async function intoProject(entries: ImportEntry[]): Promise<void> {
+    await deps.flush();
     const folder = deps.folder();
     const files = await deps.store.listFiles(deps.projectId);
     const inside = files.filter(f => folder === '' || f.path.startsWith(`${folder}/`));
@@ -80,7 +82,7 @@ export function mountImport(deps: ImportDeps): { menu: MenuItem[] } {
   // report says why.
   async function importZip(file: File): Promise<void> {
     zip ??= createZipClient();
-    const { entries, verdict } = await collectFromZip(await file.arrayBuffer(), zip);
+    const { entries, verdict } = await collectFromZipFile(file, zip);
     if (verdict.ok) return asProject(entries, file.name.replace(/\.zip$/i, ''));
     const reason = verdict.reason === 'too-many-entries' ? 'project-limit' : 'too-large';
     showImportReport({ projectId: deps.projectId, imported: 0, bytes: 0, mainFile: null, fonts: [], skipped: [{ path: file.name, reason, detail: verdict.detail }] }, {});
@@ -105,22 +107,28 @@ export function mountImport(deps: ImportDeps): { menu: MenuItem[] } {
     overlay.hidden = false;
   });
   window.addEventListener('dragleave', e => { if (e.relatedTarget === null) overlay.hidden = true; });
-  window.addEventListener('drop', e => {
-    overlay.hidden = true;
-    if (!fromOutside(e) || e.defaultPrevented || !e.dataTransfer) return;
-    e.preventDefault();
-    const items = [...e.dataTransfer.items];
+  // Also called by the editor, which takes the drop event itself (review M2-R); called inside the
+  // drop handler either way, so the items are still readable.
+  function dropped(dt: DataTransfer): void {
+    const items = [...dt.items];
     const hasFolder = items.some(item => item.webkitGetAsEntry()?.isDirectory);
     const single = items.length === 1 ? items[0].getAsFile() : null;
-    const collecting = collectFromDataTransfer(e.dataTransfer);
+    const collecting = collectFromDataTransfer(dt);
     run(async () => {
       if (single && /\.zip$/i.test(single.name)) return importZip(single);
       const entries = await collecting;
       await (hasFolder ? asProject(entries, 'Imported folder') : intoProject(entries));
     });
+  }
+  window.addEventListener('drop', e => {
+    overlay.hidden = true;
+    if (!fromOutside(e) || e.defaultPrevented || !e.dataTransfer) return;
+    e.preventDefault();
+    dropped(e.dataTransfer);
   });
 
   return {
+    drop: dropped,
     menu: [
       { label: 'Files…', testid: 'menu-import-files', run: () => files.click() },
       ...(SUPPORTS_FOLDERS ? [{ label: 'Folder…', testid: 'menu-import-folder', run: () => folderInput.click() }] : []),
@@ -135,7 +143,10 @@ export function mountImport(deps: ImportDeps): { menu: MenuItem[] } {
 export async function saveEditorImage(store: ProjectStore, projectId: ProjectId, openPath: string, file: File): Promise<string | null> {
   const ext = imageExtension(file.type);
   if (!ext) return null;
-  const path = pastedImageName(new Date(), ext);
+  // Two images pasted in the same second get "name (2)" and so on, rather than one replacing the other.
+  const first = pastedImageName(new Date(), ext);
+  let path = first;
+  for (let n = 2; await store.readFile(projectId, path); n++) path = numberedPath(first, n);
   await store.writeBinary(projectId, path, file);
   return `#image("${openPath.includes('/') ? '/' : ''}${path}")`;
 }
