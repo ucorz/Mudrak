@@ -25,6 +25,7 @@ import { type PreviewApi, mountPreview } from './preview/preview';
 import { createAutosave, engineFilesOf, openStartupProject, openUnsaved } from './project-loader';
 import { safeStore } from './settings';
 import { shortcutFor, type Shortcut } from './shortcuts';
+import { requestWarmOffline } from './offline-warm';
 import { mountStatus } from './status';
 import { registerServiceWorker, swEnabled } from './sw-register';
 import { exposeTestHook } from './test-hook';
@@ -125,6 +126,20 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   // Spec §13's timing budgets are measured from navigation to these marks (perf.spec.ts).
   performance.mark('mudrak:editor-ready');
   let firstPreview = true;
+  // After the first successful compile the service worker stores the rest of the engine and fonts
+  // (spec §8.1). On a first visit it may take control of the page a moment later. M3-T02 shows the
+  // progress; e2e tests read it through the test hook.
+  let warm: { done: number; total: number } | null = null;
+  let warmAsked = false;
+  const askWarmUp = () => {
+    if (warmAsked || !('serviceWorker' in navigator)) return;
+    warmAsked = true;
+    const container = navigator.serviceWorker;
+    const ask = () => requestWarmOffline(container, p => { warm = p; });
+    if (container.controller) ask();
+    else container.addEventListener('controllerchange', ask, { once: true });
+  };
+  exposeTestHook({ warmProgress: () => warm });
   const diagnostics = summary && list ? mountDiagnostics(summary, list, d => editor.goTo(d.line, d.col)) : null;
   const scheduler = createCompileScheduler({
     debounceMs: TIMING.compileDebounceMs,
@@ -139,6 +154,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
         firstPreview = false;
         performance.mark('mudrak:first-preview');
       }, () => showMessage(MSG.engineFailed));
+      if (result.ok) askWarmUp();
       diagnostics?.show(result.diagnostics);
       editor.setDiagnostics(result.diagnostics.filter(d => !d.package && d.path === mainFile));
       status.setCompileMs(result.ms);

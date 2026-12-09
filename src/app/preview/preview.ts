@@ -16,6 +16,9 @@ type ZoomMode = number | 'fit-width' | 'fit-page';
 const PAD_X = 16;
 const PAD_Y = 52;
 const MIB = 1024 * 1024;
+// A cached engine is ready in a few hundred milliseconds; the download text waits this long, so a
+// visit that downloads nothing never shows "Loading Typst engine… / 28.8 MB".
+const PROGRESS_DELAY_MS = 1000;
 const [MIN_ZOOM, MAX_ZOOM] = [PREVIEW.zoomSteps[0], PREVIEW.zoomSteps[PREVIEW.zoomSteps.length - 1]];
 
 const icon = (paths: string) =>
@@ -40,7 +43,7 @@ const MARKUP =
   button('btn-zoom-in', 'Zoom in', '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6M11 8v6"/>') +
   '</div>' +
   '<button class="preview-error-badge" type="button" data-testid="preview-error-badge" hidden></button>' +
-  '<div class="preview-progress" data-testid="engine-progress" role="status"></div>';
+  '<div class="preview-progress" data-testid="engine-progress" role="status" hidden></div>';
 
 const isZoomMode = (z: unknown): z is ZoomMode =>
   z === 'fit-width' || z === 'fit-page' || (typeof z === 'number' && z >= MIN_ZOOM && z <= MAX_ZOOM);
@@ -182,6 +185,7 @@ export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMe
   // (scripts/engine-sizes.json) stands in.
   const mb = (bytes: number) => bytes / MIB;
   progress.textContent = MSG.engineLoading(0, mb(engineSizes.compiler.raw));
+  const reveal = setTimeout(() => { progress.hidden = false; }, PROGRESS_DELAY_MS);
   let shownAt = 0;
   const stopProgress = engine.onProgress(p => {
     const finished = p.total > 0 && p.loaded >= p.total;
@@ -190,10 +194,13 @@ export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMe
     progress.textContent = MSG.engineLoading(mb(p.loaded), mb(Math.max(p.total || engineSizes.compiler.raw, p.loaded)));
   });
   engine.ready.then(() => {
+    clearTimeout(reveal);
     progress.hidden = true;
     stopProgress();
   }, () => {
+    clearTimeout(reveal);
     progress.textContent = MSG.engineFailed;
+    progress.hidden = false;
     stopProgress();
   });
   applyZoom();

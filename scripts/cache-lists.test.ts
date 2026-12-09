@@ -35,4 +35,19 @@ describe('listId', () => {
   it('changes when one hash changes', () => {
     expect(listId([{ url: '/a.js', hash: 'aa' }, { url: '/b.js', hash: 'bc' }])).not.toBe(listId(entries));
   });
+
+  // An app deploy must not make every visitor download the engine and fonts again (spec §8.1).
+  it('only the shell id changes when only app code changes', () => {
+    const idsOf = (hashes: Record<string, string>) => {
+      const lists = splitCacheLists(Object.keys(hashes), '/Mudrak/');
+      const ids = (urls: string[]) => listId(urls.map(url => ({ url, hash: hashes[url === '/Mudrak/' ? 'index.html' : url.slice('/Mudrak/'.length)] ?? '' })));
+      return { buildId: ids(lists.shell), engineId: ids(lists.engine), fontsId: ids(lists.fonts) };
+    };
+    const before = { 'index.html': 'h1', 'assets/main-1.js': 'j1', 'assets/typst_ts_web_compiler_bg-x.wasm': 'w1', 'fonts/manifest.json': 'm1', 'fonts/a.otf': 'f1' };
+    const after = { ...before, 'assets/main-1.js': 'j2' };
+    const [a, b] = [idsOf(before), idsOf(after)];
+    expect(b.buildId).not.toBe(a.buildId);
+    expect(b.engineId).toBe(a.engineId);
+    expect(b.fontsId).toBe(a.fontsId);
+  });
 });

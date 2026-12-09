@@ -51,8 +51,8 @@ export function requestWarmOffline(
 ```
 
 **Steps:**
-- [ ] Brief and scratch plan (a tier-3 task).
-- [ ] Write the failing tests:
+- [x] Brief and scratch plan (a tier-3 task).
+- [x] Write the failing tests:
   - `sw-logic.test.ts`:
     - `missingUrls(['/a', '/b', '/c'], new Set(['/b']))` is `['/a', '/c']`;
     - `classifyRequest` with lists `{ shell: ['/Mudrak/index.html'], engine: ['/Mudrak/assets/c.wasm'], fonts: ['/Mudrak/fonts/x.otf'] }` and scope `https://ucorz.github.io/Mudrak/`: a GET for `…/assets/c.wasm` is `'engine'`, a GET for `…/fonts/x.otf` is `'fonts'`, a POST for the same URL is `'pass'`;
@@ -61,18 +61,18 @@ export function requestWarmOffline(
   - `offline-warm.test.ts`, with a fake container:
     - without a controller, nothing is posted and the returned function is callable;
     - with a controller, `{ type: 'warmOffline' }` is posted, and `warmProgress` messages reach `onProgress` until unsubscribed.
-- [ ] Run them and see them fail.
-- [ ] Implement the SW changes in `sw.ts`:
+- [x] Run them and see them fail.
+- [x] Implement the SW changes in `sw.ts`:
   - **install:** precache the shell list only (unchanged).
   - **fetch:** `'engine'` and `'fonts'` requests are cache-first in their own caches. On a miss, fetch, put a clone in the matching cache when `response.ok`, and return the response.
   - **message `warmOffline`:** for the engine list, then the fonts list, compute `missingUrls` against each cache's keys. Fetch and put each missing URL, one at a time. After each URL (and once at the start), post `{ type: 'warmProgress', done, total }` to `event.source`, where `total` is the length of both lists together and `done` counts the URLs already cached. A failed fetch is skipped; the next warm-up retries it.
   - **activate:** unchanged (`cachesToDelete` with all three current names).
-- [ ] `main.ts`: after the first successful compile in a page load, call `requestWarmOffline(navigator.serviceWorker, …)` once, and keep the latest progress in a variable that M3-T02 shows.
-- [ ] `check-dist.mjs`: every URL in the engine and fonts lists embedded in `sw.js` exists in `dist/`; the engine list holds exactly the two `.wasm` files; the fonts list holds the 17 `FONT_FILES` plus `fonts/manifest.json`; no `.wasm` or font file is in the shell list.
-- [ ] Write `tests/e2e/offline.spec.ts` (Chromium only, `test.skip(browserName !== 'chromium')`), ported from gati-chitra's:
+- [x] `main.ts`: after the first successful compile in a page load, call `requestWarmOffline(navigator.serviceWorker, …)` once, and keep the latest progress in a variable that M3-T02 shows.
+- [x] `check-dist.mjs`: every URL in the engine and fonts lists embedded in `sw.js` exists in `dist/`; the engine list holds exactly the two `.wasm` files; the fonts list holds the 17 `FONT_FILES` plus `fonts/manifest.json`; no `.wasm` or font file is in the shell list.
+- [x] Write `tests/e2e/offline.spec.ts` (Chromium only, `test.skip(browserName !== 'chromium')`), ported from gati-chitra's:
   - `works offline after warm-up`: open `./?e2e=1&sw=1`, wait for the controller, wait until `caches.open(<engine name>)` holds both `.wasm` URLs and the fonts cache holds all 18 URLs (poll with `page.evaluate`); go offline with `context.setOffline(true)`; reload; the template compiles (a page SVG appears) and `export-pdf` downloads a file starting with `%PDF-`.
   - `caches use the mudrak prefix`: every name in `caches.keys()` starts with `mudrak-`.
-- [ ] Checks: `npm run lint && npm test && npm run build && npm run check:dist && npm run test:e2e -- --project=chromium`
+- [x] Checks: `npm run lint && npm test && npm run build && npm run check:dist && npm run test:e2e -- --project=chromium`
 - [ ] Ask for a cross-review (index prompt 2.5.1). Record, then commit: `feat(sw): shell, engine and font caches with warm offline [M3-T01]`
 
 **Done when:** the tests pass; `sw.js` is at most 6 KB gzip (`check:dist`); the SW never touches a cache without the `mudrak-` prefix.

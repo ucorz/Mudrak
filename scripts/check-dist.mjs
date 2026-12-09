@@ -1,8 +1,9 @@
 // Checks the production build in dist/ (index §3.3, spec §3 and §12.2): size budgets, base-path URLs,
-// the exact CSP, no inline scripts or handlers, and the service worker's shell list.
+// the exact CSP, no inline scripts or handlers, and the service worker's cache lists.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { gzipSync } from 'node:zlib';
+import { FONT_FILES } from '../src/core/constants.ts';
 
 const DIST = 'dist';
 const BASE = (() => {
@@ -144,7 +145,17 @@ const listsJson = /\{"shell":\[[^\]]*\],"engine":\[[^\]]*\],"fonts":\[[^\]]*\]\}
 if (!listsJson) {
   fail('sw.js has no cache lists');
 } else {
-  const { shell } = JSON.parse(listsJson);
+  const { shell, engine, fonts } = JSON.parse(listsJson);
+  // The engine and font caches hold exactly the two WASM files and the default fonts with their
+  // manifest (spec §8.1), and every URL the warm-up fetches exists.
+  for (const url of [...engine, ...fonts]) {
+    if (!url.startsWith(BASE) || !files.includes(url.slice(BASE.length))) fail(`cache lists: ${url} is not in dist/`);
+  }
+  const one = re => engine.filter(url => re.test(url.slice(BASE.length))).length === 1;
+  const both = one(/^assets\/typst_ts_web_compiler_bg-[^/]+\.wasm$/) && one(/^assets\/typst_ts_renderer_bg-[^/]+\.wasm$/);
+  if (engine.length !== 2 || !both) fail(`engine list: expected one compiler and one renderer WASM, got ${JSON.stringify(engine)}`);
+  const expectedFonts = [...FONT_FILES.map(file => `${BASE}fonts/${file}`), `${BASE}fonts/manifest.json`].sort();
+  if (JSON.stringify([...fonts].sort()) !== JSON.stringify(expectedFonts)) fail(`fonts list: expected the ${FONT_FILES.length} default fonts and fonts/manifest.json, got ${JSON.stringify(fonts)}`);
   // The other way round too: every built script, style and asset is in the shell (WASM has its own cache).
   for (const file of files.filter(f => f.startsWith('assets/') && !f.endsWith('.wasm') && !f.endsWith('.map'))) {
     if (!shell.includes(BASE + file)) fail(`shell list: ${file} is missing`);

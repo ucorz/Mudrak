@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cacheNamesFor, cachesToDelete, classifyRequest, PRECACHE_REQUEST, usableNavigation, type CacheLists } from './sw-logic';
+import { answerFor, cacheNameFor, cacheNamesFor, cachesToDelete, classifyRequest, MISS_REQUEST, missingUrls, PRECACHE_REQUEST, usableNavigation, type CacheLists } from './sw-logic';
 
 const scope = 'https://ucorz.github.io/Mudrak/';
 const lists: CacheLists = {
@@ -58,5 +58,52 @@ describe('freshness', () => {
     expect(usableNavigation(404)).toBe(true);
     expect(usableNavigation(500)).toBe(false);
     expect(usableNavigation(503)).toBe(false);
+  });
+});
+
+// WebKit's HTTP cache won't keep the 30 MB compiler, so every visit downloaded it again: the engine
+// and fonts must come from the worker's own caches, each from the cache named after its list.
+describe('cache-first files', () => {
+  const names = cacheNamesFor({ buildId: 'b', engineId: 'e', fontsId: 'f' });
+
+  it('serves shell, engine and font files from their own caches', () => {
+    expect(cacheNameFor('shell', names)).toBe('mudrak-shell-b');
+    expect(cacheNameFor('engine', names)).toBe('mudrak-engine-e');
+    expect(cacheNameFor('fonts', names)).toBe('mudrak-fonts-f');
+  });
+
+  it('leaves navigations and other requests to their own handling', () => {
+    expect(cacheNameFor('navigation', names)).toBeNull();
+    expect(cacheNameFor('pass', names)).toBeNull();
+  });
+
+  it('classifies a GET for engine and font files, and passes a POST', () => {
+    const m3Lists: CacheLists = { shell: ['/Mudrak/index.html'], engine: ['/Mudrak/assets/c.wasm'], fonts: ['/Mudrak/fonts/x.otf'] };
+    expect(classifyRequest(get(`${scope}assets/c.wasm`), scope, m3Lists)).toBe('engine');
+    expect(classifyRequest(get(`${scope}fonts/x.otf`), scope, m3Lists)).toBe('fonts');
+    expect(classifyRequest({ url: `${scope}assets/c.wasm`, method: 'POST', mode: 'cors' }, scope, m3Lists)).toBe('pass');
+  });
+
+  // A file streamed through the worker is cut off when the browser stops the worker (after about a
+  // minute in Firefox, five in Chromium), so on a slow line a miss must reach the network directly.
+  it('answers from the cache only what it knows the cache holds', () => {
+    const cached = new Set(['/Mudrak/assets/c.wasm']);
+    expect(answerFor('/Mudrak/assets/c.wasm', cached)).toBe('cache');
+    expect(answerFor('/Mudrak/fonts/x.otf', cached)).toBe('network');
+    expect(answerFor('/Mudrak/assets/c.wasm', null)).toBe('look');
+  });
+
+  it('lists the files a warm-up still has to fetch, in list order', () => {
+    expect(missingUrls(['/a', '/b', '/c'], new Set(['/b']))).toEqual(['/a', '/c']);
+  });
+
+  // Font files keep their names across versions, so a copy the browser kept for 10 minutes could be
+  // stored for good in the cache of a newer font set; a miss asks the server instead.
+  it('fills a miss with a revalidated copy', () => {
+    expect(MISS_REQUEST).toEqual({ cache: 'no-cache' });
+  });
+
+  it('keeps the engine and font caches when only the app changes', () => {
+    expect(cachesToDelete(['mudrak-shell-a', 'mudrak-engine-e', 'mudrak-fonts-f'], ['mudrak-shell-b', 'mudrak-engine-e', 'mudrak-fonts-f'])).toEqual(['mudrak-shell-a']);
   });
 });
