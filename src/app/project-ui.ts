@@ -20,6 +20,7 @@ export interface ProjectUiDeps {
   session: Session; base: string;
   switchTo(id: ProjectId): Promise<void>; flush(): Promise<void>; openFile(path: string): void; notify(text: string): void;
   openStorage?(): void;   // the Storage dialog (M2-T14), from the switcher's "Storage…"
+  openTrash?(): void;     // the Trash dialog (M2-T13), from the switcher's "Trash…"
 }
 
 export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; exporter: ProjectExporter | null } {
@@ -53,7 +54,8 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
       id: 'new-project',
       label: 'New project',
       run: () => void createUntitled(store).then(p => switchTo(p.id), (err: unknown) => notify(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked)),
-    }, ...(deps.openStorage ? [{ id: 'storage', label: 'Storage…', run: deps.openStorage }] : [])] : [],
+    }, ...(deps.openTrash ? [{ id: 'trash', label: 'Trash…', run: deps.openTrash }] : []),
+    ...(deps.openStorage ? [{ id: 'storage', label: 'Storage…', run: deps.openStorage }] : [])] : [],
   });
   return { explorer, exporter };
 }

@@ -519,21 +519,21 @@ export function pruneHistory(db: IDBPDatabase<MudrakSchema>, now: number): Promi
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `history.test.ts`:
     - `shouldSaveInterval(undefined, 0)` is true; `(0, 119999)` is false; `(0, 120000)` is true;
     - pruning keeps the newest 50 for a file, and drops entries older than 30 days.
   - `history.spec.ts`:
     - `restore an older version`: edit, Mod+S, edit, open History, restore the first version; the content comes back, and a `before-restore` entry exists.
     - `trash dialog restores a deleted file`.
-- [ ] Implement:
+- [x] Implement:
   - Save a version on every Mod+S, at most every 2 minutes while editing, and before a restore.
   - The History dialog (`dialog-history`) shows a read-only `@codemirror/merge` diff between the current text and the selected version.
   - The Trash dialog (`dialog-trash`) lists trashed files and projects, with Restore and Delete forever.
   - Call `purgeExpired` and `pruneHistory` once at startup.
   - Open History from a clock icon in the editor's corner strip; open Trash from the switcher action "Trash…".
-- [ ] Checks (all five). Record, then commit: `feat(history): local history with diff and trash dialog [M2-T13]`
+- [x] Checks (all five). Record, then commit: `feat(history): local history with diff and trash dialog [M2-T13]`
 
 **Done when:** the tests pass; the merge view loads lazily (the budget passes).
 

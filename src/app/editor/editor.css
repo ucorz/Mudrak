@@ -42,3 +42,17 @@ button.diagnostic-entry:focus-visible { outline: 2px solid var(--focus-ring); ou
 .image-viewer img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
 .binary-info p { margin: 0; color: var(--text-main); }
 .binary-info .binary-name { font-weight: 700; overflow-wrap: anywhere; }
+
+/* ---- History (M2-T13) ---- */
+.history-dialog { width: min(960px, 94vw); }
+.history-body { display: grid; grid-template-columns: minmax(160px, 1fr) 3fr; gap: 12px; min-height: 0; }
+.history-list { margin: 0; padding: 0; list-style: none; max-height: 60vh; overflow-y: auto; }
+.history-list [role="option"] { padding: 6px 8px; border-radius: 6px; cursor: pointer; }
+.history-list [role="option"]:hover { background: var(--card-background-muted); }
+.history-list [role="option"][aria-selected="true"] { background: color-mix(in srgb, var(--focus-ring) 14%, transparent); font-weight: 700; }
+.history-list [role="option"]:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.history-diff { min-width: 0; max-height: 60vh; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+.trash-list { margin: 0 0 8px; padding: 0; list-style: none; }
+.trash-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.trash-name { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--text-main); }
+.trash-date { color: var(--text-muted); }

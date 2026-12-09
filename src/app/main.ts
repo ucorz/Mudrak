@@ -33,6 +33,7 @@ import { failureText, saveEditorImage } from './import-ui';
 import { warmUpOnce } from './offline-warm';
 import { mountProjectUi } from './project-ui';
 import { showOtherTabBanner, stealIfAsked, takeProjectLock, withProjectEvents } from './read-only';
+import { mountHistoryUi } from './history-ui';
 import { createSession } from './session';
 import { persistenceAsker, showStorageBanner } from './storage-banners';
 import { mountStorageDialog } from './dialogs/storage';
@@ -144,6 +145,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     saved: () => {
       status.setSave(store && project.projectId ? MSG.savedLocally : '');
       askPersistence();
+      void safety?.keeper.edited(session.openPath()).catch(() => undefined);
     },
     failed: err => showMessage(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked),
   });
@@ -167,6 +169,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
       autosave.change(text);
     },
     onCursor: (line, col) => status.setCursor(line, col),
+    ...(opened && project.projectId && editing ? { onHistory: () => safety?.openHistory() } : {}),
     onImage: async file => {
       if (!store || !project.projectId) return null;
       const inserted = await saveEditorImage(store, project.projectId, session.openPath(), file).catch((err: unknown) => {
@@ -199,10 +202,15 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     setSetting(SETTINGS_KEYS.currentProject, id);
     location.reload();
   };
+  // Local history and Trash (M2-T13), for the tab that edits the project.
+  const safety = opened && store && project.projectId && editing ? mountHistoryUi({
+    db: opened.db, store, projectId: project.projectId, session, tabs: () => tabs, flush: () => autosave.flush(), notify: showMessage,
+  }) : null;
   // The Explorer with the file and project actions, import, templates and project export.
   const projectUi = mountProjectUi({
     el: ui.explorer, store, projectId: project.projectId, projectName: project.name, editing, session,
     base: absolute(import.meta.env.BASE_URL), switchTo, flush: () => autosave.flush(), openFile: path => void openFile(path), notify: showMessage, openStorage,
+    ...(safety ? { openTrash: safety.openTrash } : {}),
   });
   booted = true;
   explorer = projectUi.explorer;
@@ -265,7 +273,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   actions = {
     compile: () => scheduler.schedule(true),
     save: () => {
-      void autosave.flush();
+      void autosave.flush().then(() => safety?.keeper.record(session.openPath(), 'save')).catch(() => undefined);
       scheduler.schedule(true);
     },
     exportPdf: () => void exportPdf(),

@@ -47,13 +47,24 @@ const cursorOf = (state: EditorState) => {
   return { line: line.number, col: Array.from(line.text.slice(0, head - line.from)).length + 1 };
 };
 
-function wrapToggle(el: HTMLElement, onToggle: (on: boolean) => void): HTMLInputElement {
+// The corner strip under the editor: the wrap switch, and the History clock when `onHistory` is given.
+function wrapToggle(el: HTMLElement, onToggle: (on: boolean) => void, onHistory?: () => void): HTMLInputElement {
   const strip = document.createElement('div');
   strip.className = 'corner-strip editor-corner';
   strip.innerHTML =
     '<label class="control-pill-toggle switch-toggle" data-testid="wrap-toggle">' +
     '<input class="visually-hidden" type="checkbox" role="switch" />' +
     '<span class="switch-track" aria-hidden="true"></span><span>Wrap text</span></label>';
+  if (onHistory) {
+    const clock = document.createElement('button');
+    clock.type = 'button';
+    clock.className = 'icon-toggle history-toggle';
+    clock.setAttribute('aria-label', 'History');
+    clock.title = 'History';
+    clock.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+    clock.addEventListener('click', onHistory);
+    strip.prepend(clock);
+  }
   el.after(strip);
   const input = strip.querySelector('input') as HTMLInputElement;
   input.addEventListener('change', () => onToggle(input.checked));
@@ -62,7 +73,7 @@ function wrapToggle(el: HTMLElement, onToggle: (on: boolean) => void): HTMLInput
 
 // `onImage` saves an image pasted or dropped into the editor and returns the text to insert (spec
 // §7.2), or null when the file isn't an image it takes.
-export function createEditor(el: HTMLElement, opts: { doc: string; path?: string; onChange(text: string): void; onCursor(line: number, col: number): void; onImage?(file: File): Promise<string | null> }): EditorApi {
+export function createEditor(el: HTMLElement, opts: { doc: string; path?: string; onChange(text: string): void; onCursor(line: number, col: number): void; onImage?(file: File): Promise<string | null>; onHistory?(): void }): EditorApi {
   const wrap = new Compartment();
   const language = new Compartment();
   const readOnly = new Compartment();
@@ -128,7 +139,7 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
     applyLint();
   }, () => undefined);
 
-  const toggle = wrapToggle(el, on => api.setWrap(on));
+  const toggle = wrapToggle(el, on => api.setWrap(on), opts.onHistory);
   toggle.checked = wrapOn;
 
   const api: EditorApi = {

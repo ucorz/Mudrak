@@ -1,8 +1,11 @@
 import { SETTINGS_KEYS, TEXT_EXT, TIMING } from '../core/constants';
 import { MSG } from '../core/messages';
-import type { FileEntry, NewFile, Project, ProjectId } from '../core/types';
+import type { FileEntry, FileId, HistoryEntry, NewFile, Project, ProjectId } from '../core/types';
 import type { EngineFile } from '../engine/protocol';
 import { isStorageFull } from '../storage/errors';
+import type { IDBPDatabase } from 'idb';
+import type { MudrakSchema } from '../storage/db';
+import { listVersions, saveVersion, shouldSaveInterval } from '../storage/history';
 import type { ProjectStore } from '../storage/project-store';
 import { getSetting, setSetting } from './settings';
 
@@ -133,5 +136,29 @@ export function createAutosave(save: (text: string) => Promise<unknown>, on: { s
     },
     flush: run,
     pending: () => latest !== null || inFlight,
+  };
+}
+
+// Local history (spec §9.3): a version of a text file on every Mod+S and before a restore, and while
+// editing one at most every HISTORY.minIntervalMs, skipped when the file hasn't changed since the
+// newest version. A version holds the stored text, so it is taken after the save.
+export function createHistoryKeeper(db: IDBPDatabase<MudrakSchema>, store: ProjectStore, projectId: ProjectId, now: () => number = Date.now): {
+  record(path: string, reason: HistoryEntry['reason']): Promise<void>; edited(path: string): Promise<void>;
+} {
+  const lastAt = new Map<FileId, number>();
+  async function record(path: string, reason: HistoryEntry['reason']): Promise<void> {
+    const file = await store.readFile(projectId, path);
+    if (!file || file.text === undefined) return;
+    if (reason === 'interval' && (await listVersions(db, file.id))[0]?.sha256 === file.sha256) return;
+    const at = now();
+    await saveVersion(db, { projectId, fileId: file.id, path, reason, sha256: file.sha256, text: file.text, createdAt: at });
+    lastAt.set(file.id, at);
+  }
+  return {
+    record,
+    async edited(path) {
+      const file = await store.readFile(projectId, path);
+      if (file && shouldSaveInterval(lastAt.get(file.id), now())) await record(path, 'interval');
+    },
   };
 }
