@@ -73,6 +73,63 @@ describe('engine offline start', () => {
     expect(shown).toEqual([MSG.engineOffline, '']);
   });
 
+  // M4-H1: the `online` event can come before the network carries requests (an e2e run saw the
+  // compiler download fail at the same instant), so a start right after it can fail too.
+  const flaky = (failures: number) => {
+    let attempts = 0;
+    let ready: Promise<{ typstVersion: string }> = Promise.reject(new Error('offline'));
+    ready.catch(() => undefined);
+    const engine = {
+      get ready() { return ready; },
+      restart: vi.fn(async () => {
+        attempts += 1;
+        ready = attempts <= failures ? Promise.reject(new Error('Failed to fetch')) : Promise.resolve({ typstVersion: 'x' });
+        ready.catch(() => undefined);
+      }),
+    };
+    const listeners: (() => void)[] = [];
+    const shown: string[] = [];
+    let isOnline = false;
+    watchEngineStart({
+      engine, online: () => isOnline, show: t => shown.push(t), reopen: async () => undefined, restarted: () => undefined,
+      target: { addEventListener: (_type: string, fn: () => void) => { listeners.push(fn); } } as Pick<Window, 'addEventListener'>,
+    });
+    return { engine, shown, comeOnline: () => { isOnline = true; listeners[0]?.(); } };
+  };
+
+  it('tries the start again when it fails right after the network returns', async () => {
+    vi.useFakeTimers();
+    try {
+      const { engine, shown, comeOnline } = flaky(2);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(shown).toEqual([MSG.engineOffline]);
+      comeOnline();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(engine.restart).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(20_000);
+      expect(engine.restart).toHaveBeenCalledTimes(3);
+      expect(shown).not.toContain(MSG.engineFailed);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says the engine failed once the tries after the network returns run out', async () => {
+    vi.useFakeTimers();
+    try {
+      const { engine, shown, comeOnline } = flaky(Infinity);
+      await vi.advanceTimersByTimeAsync(0);
+      comeOnline();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(shown).not.toContain(MSG.engineFailed);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect(engine.restart).toHaveBeenCalledTimes(4);
+      expect(shown.at(-1)).toBe(MSG.engineFailed);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('says the engine failed when online', async () => {
     const shown: string[] = [];
     watchEngineStart({

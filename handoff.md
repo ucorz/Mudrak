@@ -2,6 +2,12 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-09 M4-H1 — Claude Code / Opus 5.5
+- Done: an engine start that fails right after the network returns is tried again (after 1, 3 and 6 s) before the dock says the engine failed. The `online` event can come before requests go through, and the single immediate restart then failed for good (an older race, also on `7cdab06`; M4 timing made the e2e test hit it). **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/07-M4-H1.patch` (after 06), message `fix(engine): try the start again when it fails right after going online [M4-H1]`.
+- Files: src/app/engine-offline.ts, src/app/engine-offline.test.ts; DECISIONS.md, handoff.md.
+- Checks: engine-offline unit tests (5 passed, the 2 new ones failed first); `offline before the engine is cached` and an immediate-online probe in Chromium: 12 passed of 12 (the probe was deleted). The full run follows with M4-T08.
+- Decisions: one `M4-H1` line.
+
 ## 2026-12-09 M4-T07 — Claude Code / Opus 5.5
 - Done: Present mode (`btn-present`, palette "Present"): one page at a time over everything, full screen where the browser allows, arrows, space, PageUp/PageDown, Home/End and a click to move, Esc to close; pages are shown through `<img src=blob:>`, the next one rendered ahead. Inverted pages (`btn-invert`, palette "Invert pages"): a CSS filter on the pages, remembered across reloads. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/06-M4-T07.patch` (after 05), message `feat(preview): present mode and inverted pages [M4-T07]`.
 - Files: src/app/preview/{present.ts,present.css,present-nav.ts,present-nav.test.ts,preview.ts,preview.css}, tests/e2e/present.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.
