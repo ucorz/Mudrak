@@ -6,7 +6,33 @@ import { createIdbStore } from '../storage/idb-store';
 import { MSG } from '../core/messages';
 import type { Diagnostic } from '../core/types';
 import type { CompileResult, EngineClient } from '../engine/client';
-import { compileWithPackages, createAutosave, createUntitled, openForBoot, openInEngine, openStartupProject, untitledName } from './project-loader';
+import { compileWithPackages, createAutosave, createUntitled, openForBoot, openInEngine, openStartupProject, saveOnLeave, untitledName } from './project-loader';
+
+// Moved out of main.ts in M4-T03, unchanged: hiding the page saves, and leaving it with a save
+// pending asks first.
+describe('saveOnLeave', () => {
+  it('saves when the page is hidden, and asks before leaving with a save pending', () => {
+    const handlers = new Map<string, (e: { preventDefault(): void }) => void>();
+    const on = (type: string, fn: (e: { preventDefault(): void }) => void) => { handlers.set(type, fn); };
+    const doc = { visibilityState: 'visible', addEventListener: on };
+    let flushed = 0;
+    let pending = true;
+    saveOnLeave({ flush: async () => { flushed += 1; }, pending: () => pending }, doc as never, { addEventListener: on } as never);
+    const event = { preventDefault: vi.fn() };
+    handlers.get('visibilitychange')?.(event);
+    expect(flushed).toBe(0);
+    doc.visibilityState = 'hidden';
+    handlers.get('visibilitychange')?.(event);
+    expect(flushed).toBe(1);
+    handlers.get('beforeunload')?.(event);
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
+    expect(flushed).toBe(2);
+    pending = false;
+    handlers.get('beforeunload')?.(event);
+    expect(event.preventDefault).toHaveBeenCalledTimes(1);
+    expect(flushed).toBe(2);
+  });
+});
 
 describe('autosave', () => {
   beforeEach(() => { vi.useFakeTimers(); });

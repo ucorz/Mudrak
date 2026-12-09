@@ -217,6 +217,19 @@ export function createAutosave(save: (text: string) => Promise<unknown>, on: { s
   };
 }
 
+// A pending save is started when the page is hidden. Saving is asynchronous (the hash comes first),
+// so a reload or close while one is pending asks first instead of losing the last keystrokes.
+export function saveOnLeave(autosave: Pick<Autosave, 'flush' | 'pending'>, doc: Document, win: Window): void {
+  doc.addEventListener('visibilitychange', () => {
+    if (doc.visibilityState === 'hidden') void autosave.flush();
+  });
+  win.addEventListener('beforeunload', e => {
+    if (!autosave.pending()) return;
+    void autosave.flush();
+    e.preventDefault();
+  });
+}
+
 // Local history (spec §9.3): a version of a text file on every Mod+S and before a restore, and while
 // editing one at most every HISTORY.minIntervalMs, skipped when the file hasn't changed since the
 // newest version. A version holds the stored text, so it is taken after the save.

@@ -157,17 +157,17 @@ export function buildOutline(mainFile: string, read: (path: string) => string | 
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `extractHeadings('= Intro\nText\n== Method <m>\n```\n= not a heading\n```\n// = comment\n#heading(level: 3)[Deep]', 'main.typ')` gives `[{ level: 1, text: 'Intro', path: 'main.typ', line: 1 }, { level: 2, text: 'Method', path: 'main.typ', line: 3 }, { level: 3, text: 'Deep', path: 'main.typ', line: 8 }]`;
   - lines inside `/* … */` are skipped;
   - `resolveRelative('x/main.typ', 'chapters/a.typ')` is `'x/chapters/a.typ'`; `resolveRelative('x/main.typ', '/b.typ')` is `'b.typ'`; `resolveRelative('x/main.typ', '../y.typ')` is `'y.typ'`; `resolveRelative('main.typ', '../y.typ')` is `null`;
   - `includeTargets('#include "chapters/a.typ"\n#include "/b.typ"', 'x/main.typ')` is `['x/chapters/a.typ', 'b.typ']`;
   - `buildOutline`: `main.typ` includes `a.typ` and `b.typ`, and `a.typ` includes `main.typ`; the result lists main's headings, then a's, then b's, and ends.
-- [ ] Run them and see them fail. Implement. Headings: a line matching `/^\s*(=+)\s+(.+?)\s*(<[\w:.-]+>)?\s*$/`, or `#heading(` with an optional `level: N` and a `[text]` body (level 1 by default).
-- [ ] Outline view: `explorer-mode-outline` shows the headings indented by level. Clicking one opens the file in a tab and moves the cursor to the line. The outline rebuilds after each compile, from the texts in memory.
-- [ ] `outline.spec.ts`: `outline lists headings across includes` (Thesis template: chapter headings appear in order); `clicking a heading jumps to it` (`status-cursor` shows its line).
-- [ ] Checks (all five). Record, then commit: `feat(explorer): outline from headings across includes [M4-T03]`
+- [x] Run them and see them fail. Implement. Headings: a line matching `/^\s*(=+)\s+(.+?)\s*(<[\w:.-]+>)?\s*$/`, or `#heading(` with an optional `level: N` and a `[text]` body (level 1 by default).
+- [x] Outline view: `explorer-mode-outline` shows the headings indented by level. Clicking one opens the file in a tab and moves the cursor to the line. The outline rebuilds after each compile, from the texts in memory.
+- [x] `outline.spec.ts`: `outline lists headings across includes` (Thesis template: chapter headings appear in order); `clicking a heading jumps to it` (`status-cursor` shows its line).
+- [x] Checks (all five). Record, then commit: `feat(explorer): outline from headings across includes [M4-T03]`
 
 **Done when:** the tests pass.
 

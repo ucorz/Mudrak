@@ -4,19 +4,21 @@ import { basename, dirname, extname } from '../../core/paths';
 import type { ProjectStore } from '../../storage/project-store';
 import type { FileActions } from './actions';
 import { openMenu, type MenuItem } from './context-menu';
+import type { OutlineSource } from './outline-view';
 import { mountProjectSwitcher, type SwitcherAction } from './project-switcher';
 import { mountTree } from './tree';
 import { buildTree, visibleRows } from './tree-model';
 
 // The Explorer card (spec §10): the project switcher, the segmented `Files | Outline | Sync`
 // toggle (gati-chitra's editor-tabs pill), the New file and New folder buttons, and the file tree
-// with its context menu, name fields and drag-to-move (M2-T07). Outline and Sync stay empty until
-// M4 and M5; Import and Templates arrive with M2-T08 and M2-T10.
+// with its context menu, name fields and drag-to-move (M2-T07), and the Outline (M4-T03). Sync stays
+// empty until M5; Import and Templates arrive with M2-T08 and M2-T10.
 
 export interface ExplorerApi {
   show(files: string[], folders: string[], mainFile: string): void;
   select(path: string | null): void;
   folder(): string;   // where imported files go: the open file's folder
+  refreshOutline(): void;   // after a compile: the Outline, if it shows, reads the texts again
   switcher: { refresh(): Promise<void>; addAction(a: SwitcherAction): void } | null;
 }
 
@@ -26,12 +28,12 @@ const MODES = [
   { id: 'outline', label: 'Outline', icon: SVG('<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>') },
   { id: 'sync', label: 'Sync', icon: SVG('<path d="M21 12a9 9 0 0 1-15.5 6.2M3 12a9 9 0 0 1 15.5-6.2"/><path d="M21 4v5h-5M3 20v-5h5"/>') },
 ];
-const LATER: Record<string, string> = { outline: 'The outline arrives in a later version.', sync: 'Google Drive sync arrives in a later version.' };
+const LATER: Record<string, string> = { sync: 'Google Drive sync arrives in a later version.' };
 
 const button = (id: string, label: string, icon: string) =>
   `<button type="button" class="icon-btn action-btn" data-testid="${id}">${SVG(icon)}<span class="action-label">${label}</span></button>`;
 
-export function mountExplorer(el: HTMLElement, opts: { projectName: string; projectId?: ProjectId | null; store: ProjectStore | null; onOpen(path: string): void; onSwitch(id: ProjectId): void; actions: SwitcherAction[]; fileActions: FileActions | null; importMenu: MenuItem[]; projectMenu: MenuItem[]; onTemplates?(): void; badge?(p: Project): Promise<string | null> }): ExplorerApi {
+export function mountExplorer(el: HTMLElement, opts: { projectName: string; projectId?: ProjectId | null; store: ProjectStore | null; onOpen(path: string): void; onSwitch(id: ProjectId): void; actions: SwitcherAction[]; fileActions: FileActions | null; importMenu: MenuItem[]; projectMenu: MenuItem[]; onTemplates?(): void; badge?(p: Project): Promise<string | null>; outline?: OutlineSource }): ExplorerApi {
   const fileOps = opts.fileActions;
   el.innerHTML =
     '<div class="explorer">' +
@@ -67,6 +69,16 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; proj
     host.append(label);
   }
 
+  // The Outline loads on first view (M4-T03); while it shows, each compile rebuilds it.
+  const outlinePane = el.querySelector<HTMLElement>('#explorer-pane-outline');
+  let outline: Promise<{ refresh(): void }> | null = null;
+  const refreshOutline = () => {
+    const source = opts.outline;
+    if (!source || !outlinePane || outlinePane.hidden) return;
+    outline ??= import('./outline-view').then(m => m.mountOutline(outlinePane, source));
+    outline.then(o => o.refresh(), () => { outline = null; });
+  };
+
   const selectMode = (index: number, focus: boolean) => {
     tabs.forEach((tab, i) => {
       tab.setAttribute('aria-selected', String(i === index));
@@ -75,6 +87,7 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; proj
       if (pane) pane.hidden = i !== index;
     });
     if (focus) tabs[index]?.focus();
+    refreshOutline();
   };
   tabs.forEach((tab, i) => tab.addEventListener('click', () => selectMode(i, false)));
   el.querySelector('.explorer-modes')?.addEventListener('keydown', e => {
@@ -188,6 +201,7 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; proj
     },
     // The open file is selected, and the folders around it are opened so it can be seen.
     folder: () => (selected ? dirname(selected) : ''),
+    refreshOutline,
     select(path) {
       selected = path;
       for (let dir = path ? dirname(path) : ''; dir !== ''; dir = dirname(dir)) expanded.add(dir);

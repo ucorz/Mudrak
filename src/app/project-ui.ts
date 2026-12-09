@@ -24,7 +24,7 @@ import type { Session } from './session';
 export interface ProjectUiDeps {
   el: HTMLElement; store: ProjectStore | null; projectId: ProjectId | null; projectName: string; editing: boolean;
   session: Session; base: string;
-  switchTo(id: ProjectId): Promise<void>; flush(): Promise<void>; openFile(path: string): void; notify(text: string): void;
+  switchTo(id: ProjectId): Promise<void>; flush(): Promise<void>; openFile(path: string, line?: number): void; notify(text: string): void;
   shownPath(): string;    // the file in the active tab, text or not
   openStorage?(): void;   // the Storage dialog (M2-T14), from the switcher's "Storage…"
   openTrash?(): void;     // the Trash dialog (M2-T13), from the switcher's "Trash…"
@@ -82,6 +82,7 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
     ...(deps.offline ? { badge: p => deps.offline?.badge(p) ?? Promise.resolve(null) } : {}),
     ...(store ? { onTemplates: () => (templates ??= mountTemplatesDialog({ base: deps.base, store, switchTo: id => void switchTo(id), notify })).open() } : {}),
     onOpen: deps.openFile,
+    outline: { mainFile: () => session.mainFile(), text: path => session.text(path), jump: (path, line) => deps.openFile(path, line) },
     onSwitch: id => void switchTo(id),
     actions: store ? [{
       id: 'new-project',

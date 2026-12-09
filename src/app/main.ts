@@ -28,7 +28,7 @@ import { mountTabs, type TabsApi } from './editor/tabs';
 import { type LayoutApi, mountLayout } from './layout';
 import { setMessageElement, showMessage } from './message';
 import { type PreviewApi, mountPreview } from './preview/preview';
-import { createAutosave, openForBoot } from './project-loader';
+import { createAutosave, openForBoot, saveOnLeave } from './project-loader';
 import { connectProjectEngine } from './project-engine';
 import { safeStore, setSetting } from './settings';
 import { listenForShortcuts } from './shortcut-listener';
@@ -215,7 +215,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   // The Explorer with the file and project actions, import, templates and project export.
   const projectUi = mountProjectUi({
     el: ui.explorer, store, projectId: project.projectId, projectName: project.name, editing, session,
-    base: absolute(import.meta.env.BASE_URL), switchTo, flush: () => autosave.flush(), openFile: path => void openFile(path), notify: showMessage, copied: notices.copied, openStorage, offline: projectEngine.offline, engine: projectEngine,
+    base: absolute(import.meta.env.BASE_URL), switchTo, flush: () => autosave.flush(), openFile: (path, line) => void openFile(path, line), notify: showMessage, copied: notices.copied, openStorage, offline: projectEngine.offline, engine: projectEngine,
     shownPath: () => tabs?.active() ?? session.openPath(),
     ...(safety ? { openTrash: safety.openTrash } : {}), busy,
   });
@@ -224,9 +224,12 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   const exporter = projectUi.exporter;
   explorer.show(project.files.map(f => f.path), project.folders, session.mainFile());
   explorer.select(session.openPath());
-  async function openFile(path: string): Promise<void> {
+  // A heading in the Outline (M4-T03) opens its file at its line.
+  async function openFile(path: string, line?: number): Promise<void> {
     await tabs?.open(path);
-    if (tabs?.active() === session.openPath()) editor.focus();
+    if (tabs?.active() !== session.openPath()) return;
+    if (line) editor.goTo(line, 1);
+    else editor.focus();
   }
   let firstPreview = true;
   // After the first successful compile the service worker stores the rest of the engine and fonts
@@ -249,6 +252,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
       }, () => showMessage(engineErrorText(navigator.onLine)));
       if (result.ok) askWarmUp();
       diagnostics?.show(result.diagnostics);
+      explorer?.refreshOutline();
       lastDiagnostics = result.diagnostics;
       editor.setDiagnostics(diagnosticsFor(session.openPath()));
       status.setCompileMs(result.ms);
@@ -280,16 +284,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     },
     exportPdf: () => void exportPdf(),
   };
-  // A pending save is started when the page is hidden. Saving is asynchronous (the hash comes first),
-  // so a reload or close while one is pending asks first instead of losing the last keystrokes.
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') void autosave.flush();
-  });
-  window.addEventListener('beforeunload', e => {
-    if (!autosave.pending()) return;
-    void autosave.flush();
-    e.preventDefault();
-  });
+  saveOnLeave(autosave, document, window);
 }
 
 // e2e tests that open their own documents wait for `booted`, so startup can't replace them.
