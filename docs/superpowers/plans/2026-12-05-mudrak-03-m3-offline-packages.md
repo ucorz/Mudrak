@@ -103,8 +103,8 @@ export function setupInstallPrompt(btn: InstallButtonTarget | null, win?: Window
 New message: `engineOffline: "The Typst engine isn't downloaded yet. Connect to the internet once to finish setting up."`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `offline-state.test.ts`:
     - `missingPackages: ['@preview/a:1.0.0']` gives `{ kind: 'needs-packages', n: 1 }` whatever the other inputs;
     - `swActive: false` gives `hidden`;
@@ -117,15 +117,15 @@ New message: `engineOffline: "The Typst engine isn't downloaded yet. Connect to 
   - `pwa.spec.ts`:
     - `manifest is valid`: fetch `manifest.webmanifest`; `name` and `short_name` are `Mudrak`; `start_url` and `scope` are `./`; three icons exist and each URL returns 200.
     - `offline before the engine is cached`: open `./?e2e=1&sw=1` and wait for the controller; delete the engine cache with `caches.delete(…)` in `page.evaluate`; go offline; reload; `dock-message` shows `MSG.engineOffline`; typing in the editor works; go online; within 30 s a page SVG appears. Chromium only.
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - The app icon: `scripts/app-icon.svg` and `public/favicon.svg` hold the same mark, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#34495e"/><path d="M16 46V18l16 16 16-16v28" fill="none" stroke="#ecf0f1" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 52h36" stroke="#ecf0f1" stroke-width="4" stroke-linecap="round"/></svg>`. Port `make-icons.mjs` (it uses Playwright's Chromium, already installed) and run `npm run icons`.
   - `manifest.webmanifest`: `name` and `short_name` `Mudrak`; `description` `Write, preview and export Typst documents in your browser. Works offline.`; `start_url` and `scope` `./`; `display` `standalone`; `background_color` and `theme_color` `#f5f5fa`; the three icons as in gati-chitra. No `file_handlers` yet (M4-T10).
   - Port `install-prompt.ts`, replacing "Gati-chitra" with "Mudrak" in its two messages. In `chrome.ts`, stop rendering `#btn-install` as `hidden`; `main.ts` calls `setupInstallPrompt`.
   - Update flow: `sw-register.ts`'s `showUpdate(onReload)` shows `toast-update` with `MSG.updateReady` and a `Reload` button. The button runs `await busy.whenIdle()`, then `onReload()`. The compile scheduler, the import pipeline and (later) sync wrap their work in `busy.begin(…)`.
   - `status-offline` shows `offlineLabel(offlineState(…))`, hidden when null. It updates on warm progress and on `online`/`offline` events. `missingPackages` is `[]` until M3-T06.
   - Engine offline: if the engine's `ready` rejects while `navigator.onLine` is false, show `MSG.engineOffline` in the dock and keep the editor working. On the next `online` event, create a new engine client and re-open the current project.
-- [ ] Checks (all five). Record, then commit: `feat(app): install prompt, update prompt and offline indicator [M3-T02]`
+- [x] Checks (all five). Record, then commit: `feat(app): install prompt, update prompt and offline indicator [M3-T02]`
 
 **Done when:** the tests pass; the update toast never reloads while `busy.isBusy()` is true.
 

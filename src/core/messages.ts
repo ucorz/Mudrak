@@ -4,6 +4,7 @@ import type { SyncStatus } from './types';
 export const MSG = {
   engineLoading: (loaded: number, total: number) => `Loading Typst engine… ${loaded.toFixed(1)} / ${total.toFixed(1)} MB`,
   engineFailed: 'The Typst engine failed to start. Reload the page to try again.',
+  engineOffline: "The Typst engine isn't downloaded yet. Connect to the internet once to finish setting up.",
   compileTimeout: 'Compilation took longer than 20 s and was stopped.',
   autoCompilePaused: 'Auto-compile is paused after 3 stopped compilations. Press Compile to try again.',
   packageMissing: (spec: string) => `${spec} isn't downloaded yet. Connect to the internet once to fetch it.`,

@@ -42,7 +42,7 @@ export function headerHtml(): string {
     '<nav class="site-nav" aria-label="Main">' +
     '<ul>' +
     '<li>' +
-    `<button type="button" class="site-nav-btn action-btn" id="btn-install" aria-label="Install Mudrak as an app" hidden>${ICONS.install}${label('Install')}</button>` +
+    `<button type="button" class="site-nav-btn action-btn" id="btn-install" aria-label="Install Mudrak as an app">${ICONS.install}${label('Install')}</button>` +
     '</li>' +
     '<li>' +
     `<button type="button" class="site-nav-btn action-btn" id="btn-help" aria-label="Help and keyboard shortcuts" hidden>${ICONS.help}${label('Help')}</button>` +

@@ -7,6 +7,7 @@ import { runImport, type ImportReport } from '../import/run';
 import { createZipClient, type ZipClient } from '../import/zip-client';
 import { isStorageFull } from '../storage/errors';
 import type { ProjectStore } from '../storage/project-store';
+import type { BusyTracker } from './busy';
 import { askNameConflict } from './dialogs/name-conflict';
 import { showImportReport } from './dialogs/import-report';
 import { imageExtension, pastedImageName } from './editor/paste-image';
@@ -24,6 +25,7 @@ export interface ImportDeps {
   imported(report: ImportReport): Promise<void>;     // after an import into the open project
   openProject(id: ProjectId): void;
   notify(text: string): void;
+  busy?: BusyTracker;                                // a reload waits while an import runs (spec §8.2)
 }
 
 const SUPPORTS_FOLDERS = typeof HTMLInputElement !== 'undefined' && 'webkitdirectory' in HTMLInputElement.prototype;
@@ -74,7 +76,10 @@ export function mountImport(deps: ImportDeps): { menu: MenuItem[]; drop(dt: Data
     const onChangeMain = (path: string) => void deps.store.updateProject(report.projectId, { mainFile: path }).then(changed).catch(failed);
     return { mainChoices: paths, onChangeMain };
   }
-  const run = (work: () => Promise<void>) => void work().catch(failed);
+  const run = (work: () => Promise<void>) => {
+    const end = deps.busy?.begin('import');
+    void work().catch(failed).finally(() => end?.());
+  };
 
   const files = picker('', false, input => run(() => intoProject(collectFromFiles(input.files ?? []))));
   const folderInput = picker('', true, input => run(() => asProject(collectFromFiles(input.files ?? []), 'Imported folder')));

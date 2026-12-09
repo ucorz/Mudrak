@@ -11,9 +11,10 @@ describe('chrome', () => {
     expect(h).not.toContain('<script');
   });
 
-  it('headerHtml renders Install and Help hidden', () => {
+  it('headerHtml renders Install visible (the install prompt hides it when installed) and Help hidden', () => {
     const h = headerHtml();
-    expect(h).toMatch(/<button[^>]*id="btn-install"[^>]*\shidden[\s>]/);
+    expect(h).toMatch(/<button[^>]*id="btn-install"/);
+    expect(h).not.toMatch(/<button[^>]*id="btn-install"[^>]*\shidden[\s>]/);
     expect(h).toMatch(/<button[^>]*id="btn-help"[^>]*\shidden[\s>]/);
   });
 

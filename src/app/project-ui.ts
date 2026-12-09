@@ -2,6 +2,7 @@ import { MSG } from '../core/messages';
 import type { ProjectId } from '../core/types';
 import { isStorageFull } from '../storage/errors';
 import type { ProjectStore } from '../storage/project-store';
+import type { BusyTracker } from './busy';
 import { mountTemplatesDialog } from './dialogs/templates';
 import { downloadBlob } from './download';
 import { createProjectExporter, type ProjectExporter } from './export-project';
@@ -22,6 +23,7 @@ export interface ProjectUiDeps {
   shownPath(): string;    // the file in the active tab, text or not
   openStorage?(): void;   // the Storage dialog (M2-T14), from the switcher's "Storage…"
   openTrash?(): void;     // the Trash dialog (M2-T13), from the switcher's "Trash…"
+  busy?: BusyTracker;     // imports count as busy work (M3-T02)
 }
 
 export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; exporter: ProjectExporter | null; importDrop: ((dt: DataTransfer) => void) | null } {
@@ -34,7 +36,7 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
     ...stored, session, switchTo, flush: deps.flush, open: deps.openFile, notify, download: downloadBlob,
   }) : null;
   const importer = stored && deps.editing ? mountImport({
-    ...stored, notify, flush: deps.flush,
+    ...stored, notify, flush: deps.flush, ...(deps.busy ? { busy: deps.busy } : {}),
     folder: () => explorer?.folder() ?? '',
     imported: async () => { await session.resync(); },
     openProject: id => void switchTo(id),

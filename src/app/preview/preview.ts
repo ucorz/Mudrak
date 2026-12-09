@@ -1,6 +1,7 @@
 import './preview.css';
 import { PREVIEW, SETTINGS_KEYS } from '../../core/constants';
 import { MSG } from '../../core/messages';
+import { engineErrorText } from '../../core/offline-state';
 import type { CompileResult, EngineClient } from '../../engine/client';
 import engineSizes from '../../../scripts/engine-sizes.json';
 import { getJsonSetting, setJsonSetting } from '../settings';
@@ -8,7 +9,7 @@ import { installLinkGuard, LOCATION_EVENT, type PreviewLocation } from './links'
 import { createPageView } from './pages';
 import { fitPageZoom, fitWidthZoom, nextZoom } from './zoom';
 
-export interface PreviewApi { show(result: CompileResult): Promise<void>; setZoom(z: number | 'fit-width' | 'fit-page'): void; goToPage(i: number): void; currentPage(): number }
+export interface PreviewApi { show(result: CompileResult): Promise<void>; setZoom(z: number | 'fit-width' | 'fit-page'): void; goToPage(i: number): void; currentPage(): number; engineRestarted(): void }
 type ZoomMode = number | 'fit-width' | 'fit-page';
 
 // Room kept free around the pages: the floating controls sit in the top and bottom corners
@@ -60,7 +61,7 @@ export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMe
   const fitWidth = find<HTMLButtonElement>('btn-fit-width');
   const fitPage = find<HTMLButtonElement>('btn-fit-page');
 
-  const view = createPageView(scroller, pages => engine.renderPages(pages), () => opts.onMessage(MSG.engineFailed));
+  const view = createPageView(scroller, pages => engine.renderPages(pages), () => opts.onMessage(engineErrorText(navigator.onLine)));
   const saved = getJsonSetting<unknown>(SETTINGS_KEYS.zoom, 'fit-width');
   let mode: ZoomMode = isZoomMode(saved) ? saved : 'fit-width';
   let zoom = 1;
@@ -184,25 +185,29 @@ export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMe
   // compressing server the total is unknown (0), so the size measured for this engine version
   // (scripts/engine-sizes.json) stands in.
   const mb = (bytes: number) => bytes / MIB;
-  progress.textContent = MSG.engineLoading(0, mb(engineSizes.compiler.raw));
-  const reveal = setTimeout(() => { progress.hidden = false; }, PROGRESS_DELAY_MS);
-  let shownAt = 0;
-  const stopProgress = engine.onProgress(p => {
-    const finished = p.total > 0 && p.loaded >= p.total;
-    if (p.phase !== 'engine' || (!finished && performance.now() - shownAt < 500)) return;
-    shownAt = performance.now();
-    progress.textContent = MSG.engineLoading(mb(p.loaded), mb(Math.max(p.total || engineSizes.compiler.raw, p.loaded)));
-  });
-  engine.ready.then(() => {
-    clearTimeout(reveal);
-    progress.hidden = true;
-    stopProgress();
-  }, () => {
-    clearTimeout(reveal);
-    progress.textContent = MSG.engineFailed;
-    progress.hidden = false;
-    stopProgress();
-  });
+  // After a restart (the engine was missing offline) the same watch starts again for the new engine.
+  const watchEngine = () => {
+    progress.textContent = MSG.engineLoading(0, mb(engineSizes.compiler.raw));
+    const reveal = setTimeout(() => { progress.hidden = false; }, PROGRESS_DELAY_MS);
+    let shownAt = 0;
+    const stopProgress = engine.onProgress(p => {
+      const finished = p.total > 0 && p.loaded >= p.total;
+      if (p.phase !== 'engine' || (!finished && performance.now() - shownAt < 500)) return;
+      shownAt = performance.now();
+      progress.textContent = MSG.engineLoading(mb(p.loaded), mb(Math.max(p.total || engineSizes.compiler.raw, p.loaded)));
+    });
+    engine.ready.then(() => {
+      clearTimeout(reveal);
+      progress.hidden = true;
+      stopProgress();
+    }, () => {
+      clearTimeout(reveal);
+      progress.textContent = engineErrorText(navigator.onLine);
+      progress.hidden = false;
+      stopProgress();
+    });
+  };
+  watchEngine();
   applyZoom();
   showIndicator();
 
@@ -225,5 +230,6 @@ export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMe
     setZoom,
     goToPage: index => scrollToPage(index),
     currentPage: () => current,
+    engineRestarted: watchEngine,
   };
 }

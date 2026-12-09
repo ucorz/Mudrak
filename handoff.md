@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-08 M3-T02 — Claude Code / Opus 5.5 (implemented by a Sonnet subagent, reviewed by another)
+- Done: the install prompt (`#btn-install`, ported from gati-chitra), the web app manifest and icons, the offline indicator, the "engine isn't downloaded yet" state that waits for the network and then restarts the engine client (`src/engine/restartable.ts`, `src/app/engine-offline.ts`), and the update toast that reloads only when no compile or import is busy. PDF export and the shortcut listener moved out of `main.ts` (291 lines). **Not committed.** Patch `20-M3-T02.patch`, message `feat(app): install prompt, update prompt and offline indicator [M3-T02]`.
+- Checks (implementer's report): npm test (359 passed), lint ok, build ok, check:dist ok, e2e all five: 344 passed (the new offline test failed once under load, then passed 8 of 8 and in two more full runs).
+- Review: Approved, seven minor findings deferred to the M3 final review (SDD ledger `.superpowers/sdd/2026-12-05-mudrak-03-m3-offline-packages/progress.md`). The WebKit Reload click (M1 known issue) may be fixed by the fixed-position toast but is untested; M3-T10 should add that test.
+- Decisions: the M3-T02 lines in DECISIONS.md.
+- Open / next: M3-T03 (package scanner).
+
 ## 2026-12-08 M2-R (review of M2) — Claude Code / Opus 5.5
 - Done: a fresh-context Claude review of M2 (same family; the cross-family review is still owed). Six important findings and ten minor ones were confirmed against the code and fixed, each with a test that failed first: Replace over the open file, zip stack overflow at 2,500 entries and hidden zip entries, a lock stolen during boot, the switcher showing another tab's project, huge zips read whole, resyncs and imports before the last save, plus path roots, pasted image names, editor drops, empty projects, reopened tabs, read-only Empty trash, conflict-dialog focus, current-file export, and dialog accessibility. Six minor ones are deferred with reasons (DECISIONS.md). **Not committed:** patch `19-M2-R.patch`, message `fix: address review of M2 [M2-R]`.
 - Files: src/import/{zip-core.ts,collect.ts,plan.ts} and tests, src/storage/{locks.ts,locks.test.ts}, src/app/{session.ts,session.test.ts,import-ui.ts,import-ui.test.ts,project-ui.ts,read-only.ts,storage-banners.ts,main.ts,style.css,editor/editor.ts,editor/tabs.ts,explorer/explorer.ts,explorer/project-switcher.ts,dialogs/history.ts,dialogs/trash.ts,dialogs/storage.ts,dialogs/name-conflict.ts}, tests/e2e/{import,tabs,tabs-lock,export-project,history,dialogs-axe}.spec.ts; DECISIONS.md, handoff.md.

@@ -81,3 +81,13 @@ dialog::backdrop { background: #00000066; }
 @media (prefers-reduced-motion: reduce) {
   .action-btn, .action-label, .switch-track, .switch-track::after { transition: none; }
 }
+
+/* The update toast sits above everything, including the preview's text layer (WebKit gave that layer
+   the clicks on the dock's Reload button). */
+.toast {
+  position: fixed; right: 16px; bottom: 16px; z-index: 1000; pointer-events: auto;
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+  background: var(--card-background); color: var(--text-body);
+  border: 1px solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-l2);
+  font-size: var(--font-size-xs);
+}
