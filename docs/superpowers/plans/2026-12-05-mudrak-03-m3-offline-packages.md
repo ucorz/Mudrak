@@ -209,11 +209,11 @@ New messages:
 - `packageLimit: 'This project uses more packages than Mudrak allows (50 packages or 200 MiB).'`
 
 **Steps:**
-- [ ] Brief.
-- [ ] `scripts/make-fixture-package.mjs`: write a deterministic ustar archive of `tests/fixtures/packages/hello/` with entries `typst.toml` and `lib.typ` (mode `0000644`, uid/gid 0, mtime 0, owner names empty, typeflag `0`, magic `ustar\0`, version `00`, checksum over the header with the checksum field as 8 spaces, written as 6 octal digits, NUL, space). Pad each file to 512 bytes, end with two zero blocks, and gzip with `zlib.gzipSync(tar, { level: 9 })` (Node writes a zero timestamp, so the output is the same on every run). Output: `tests/fixtures/packages/preview-hello-0.1.0.tar.gz`. Fixture content:
+- [x] Brief.
+- [x] `scripts/make-fixture-package.mjs`: write a deterministic ustar archive of `tests/fixtures/packages/hello/` with entries `typst.toml` and `lib.typ` (mode `0000644`, uid/gid 0, mtime 0, owner names empty, typeflag `0`, magic `ustar\0`, version `00`, checksum over the header with the checksum field as 8 spaces, written as 6 octal digits, NUL, space). Pad each file to 512 bytes, end with two zero blocks, and gzip with `zlib.gzipSync(tar, { level: 9 })` (Node writes a zero timestamp, so the output is the same on every run). Output: `tests/fixtures/packages/preview-hello-0.1.0.tar.gz`. Fixture content:
   - `typst.toml`: `[package]`, `name = "hello"`, `version = "0.1.0"`, `entrypoint = "lib.typ"`, `authors = ["Mudrak tests"]`, `license = "MIT"`, `description = "Test fixture"`.
   - `lib.typ`: `#let hello(name) = [Hello, #name!]`
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `tar.test.ts` (build archives in memory with a small helper in the test file):
     - the fixture tarball, gunzipped with `fflate.gunzipSync`, reads as `typst.toml` and `lib.typ` with the right bytes;
     - entries named `.`, `./` and directories (typeflag `5`) are skipped, and `./lib.typ` becomes `lib.typ`;
@@ -229,14 +229,14 @@ New messages:
     - `put` then `get` round-trips the blob, `size` and `imports`;
     - `fetchPackage` throws `PackageFetchError` with reason `not-found` on 404, `too-large` when `content-length` is over `LIMITS.packageMaxBytes` (without reading the body), `too-large` when the streamed body passes the limit, and `network` when `fetch` rejects;
     - `rejects a package with an unsafe path`: the stub scan returns `unsafe: ['../x']`, so the result is reason `unsafe` and nothing is stored.
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - `readTar`: read 512-byte headers until a zero block. The name is bytes 0–99, plus the ustar prefix (bytes 345–499) when present. Size is octal at bytes 124–135; the typeflag is byte 156. Handle typeflags `0` and NUL (file), `5` (directory, skip), `L` (GNU long name), `x` (pax, use `path=`) and `g` (skip). Run every path through `normalizeTarPath`.
   - `zip-core.ts` gets `scanPackageBytes(tarGz: Uint8Array): PackageScan`: `gunzipSync`, `readTar`, `scanPackageSpecs` over every `.typ` entry, the sum of entry sizes, and the unsafe list. The zip worker answers a `scanPackage` message with it.
   - `fetchPackage`: GET `packageUrl(spec)`; check `content-length` first, then count bytes while reading the body; scan; reject unsafe packages; return the blob and the scan.
-- [ ] Run `node scripts/make-fixture-package.mjs` once, and commit the generated tarball.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `feat(packages): package cache and fetcher [M3-T04]`
+- [x] Run `node scripts/make-fixture-package.mjs` once, and commit the generated tarball.
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `feat(packages): package cache and fetcher [M3-T04]`
 
 **Done when:** the tests pass; no package with an unsafe path can reach `PackageCache.put`.
 

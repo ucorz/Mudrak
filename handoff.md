@@ -2,6 +2,14 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-08 M3-T04 — Claude Code / Opus 5.5 (implemented by a Sonnet subagent, reviewed by Opus ones)
+- Done: the tar reader (`src/core/tar.ts`), the package dependency closure, the IndexedDB package cache (Blob-safe in WebKit private windows, through `blobs.ts`), `fetchPackage` (content-length checked first, streamed bytes counted, unsafe packages never returned), `scanPackage` in the zip worker (gzip capped at 200 MiB), four messages and a deterministic fixture package. **Not committed.** Patch `22-M3-T04.patch`, message `feat(packages): package cache and fetcher [M3-T04]`.
+- Review: three fix rounds. Round 1: every tar entry is judged whatever its type, every path record is judged, a non-octal size throws instead of looping forever, and `fetch` is called unbound (bound to `deps` it throws "Illegal invocation" in browsers). Round 2: paths over 100 bytes read again. Round 3: the header name is always judged, because the engine's `untar` uses the raw header name and ignores long-name and pax records (the reviewer loaded the real WASM to show it). Final re-review: brute force over 57,804 accepted archives found none that lets the engine write outside the package folder.
+- **For M3-T05:** a safe package with a path over 100 bytes reaches the engine truncated, since `untar` uses header names. M3-T05 must insert the files itself from `readTar`'s full paths, or refuse such packages with a clear message; and update the `untar` row in docs/notes/typst-ts-api.md.
+- Checks: npm test (417 passed), lint ok, build ok.
+- Decisions: the M3-T04 lines in DECISIONS.md.
+- Open / next: M3-T05 (package registry, tier 3).
+
 ## 2026-12-08 M3-T03 — Claude Code / Opus 5.5 (implemented by a Haiku subagent, reviewed by a Sonnet one)
 - Done: `src/core/packages-scan.ts`: `scanPackageSpecs`, `parseSpec`, `specKey`, `specFromKey`, `specString`, `packageUrl`, with the card's tests. Only the `@preview` namespace is accepted (spec §6.4). **Not committed.** Patch `21-M3-T03.patch`, message `feat(core): package import scanner [M3-T03]`.
 - Checks: npm test (367 passed), lint ok, build ok (implementer); unit tests, lint and type check re-run by the controller.

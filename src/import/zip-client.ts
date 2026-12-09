@@ -1,3 +1,4 @@
+import type { PackageScan } from '../core/tar';
 import type { extractZip, ZipReply, ZipRequest } from './zip-core';
 
 // The page's side of zip.worker.ts, like EngineClient: requests carry an id and replies resolve the
@@ -6,6 +7,7 @@ import type { extractZip, ZipReply, ZipRequest } from './zip-core';
 export interface ZipClient {
   extract(bytes: ArrayBuffer): ReturnType<typeof extractZip> extends infer R ? Promise<R> : never;   // the buffer is transferred
   create(files: { path: string; bytes: Uint8Array }[]): Promise<Uint8Array>;
+  scanPackage(tarGz: ArrayBuffer): Promise<PackageScan>;   // the buffer is transferred
   dispose(): void;
 }
 
@@ -29,7 +31,7 @@ export function createZipClient(createWorker: () => Worker = () => new Worker(ne
       const request = pending.get(reply.id);
       pending.delete(reply.id);
       if (reply.t === 'error') request?.reject(new Error(reply.message));
-      else request?.resolve((reply.t === 'extracted' ? reply.result : reply.bytes) as never);
+      else request?.resolve((reply.t === 'extracted' ? reply.result : reply.t === 'scanned' ? reply.scan : reply.bytes) as never);
     };
     started.onerror = (event: ErrorEvent) => {
       worker = null;
@@ -47,6 +49,7 @@ export function createZipClient(createWorker: () => Worker = () => new Worker(ne
   return {
     extract: (bytes => send<'extract', ReturnType<typeof extractZip>>({ t: 'extract', bytes }, [bytes])) as ZipClient['extract'],
     create: files => send<'create', Uint8Array>({ t: 'create', files }),
+    scanPackage: tarGz => send<'scanPackage', PackageScan>({ t: 'scanPackage', bytes: tarGz }, [tarGz]),
     dispose() {
       worker?.terminate();
       worker = null;

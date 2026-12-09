@@ -9,13 +9,16 @@ import type { FileEntry, FolderEntry, FontEntry, HistoryEntry, PackageEntry, Pro
 // Blob (WebKit in a private window; ./blobs). Readers get a FileEntry, whose `blob` is always a Blob.
 export type StoredFileEntry = Omit<FileEntry, 'blob'> & { blob?: Blob | ArrayBuffer };
 
+// A package as it is kept: `tarGz` is a Blob, or its bytes where the browser won't store a Blob (./blobs).
+export type StoredPackageEntry = Omit<PackageEntry, 'tarGz'> & { tarGz: Blob | ArrayBuffer };
+
 export interface MudrakSchema extends DBSchema {
   projects: { key: string; value: Project };
   files: { key: string; value: StoredFileEntry; indexes: { byProject: string; byProjectPath: [string, string] } };
   folders: { key: [string, string]; value: FolderEntry; indexes: { byProject: string } };
   sync: { key: string; value: SyncRecord; indexes: { byProject: string } };
   history: { key: string; value: HistoryEntry; indexes: { byFile: string; byProject: string } };
-  packages: { key: string; value: PackageEntry };
+  packages: { key: string; value: StoredPackageEntry };
   fonts: { key: string; value: FontEntry; indexes: { byProject: string } };
   handles: { key: string; value: { key: string; handle: FileSystemDirectoryHandle } };
   kv: { key: string; value: { key: string; value: unknown } };

@@ -32,6 +32,13 @@ describe('messages', () => {
     );
   });
 
+  it('package messages name the package and state the limits (M3-T04)', () => {
+    expect(MSG.packageTooLarge('@preview/a:1.0.0')).toBe("@preview/a:1.0.0 is larger than 30 MiB and wasn't downloaded.");
+    expect(MSG.packageUnsafe('@preview/a:1.0.0')).toBe('@preview/a:1.0.0 contains unsafe file paths and was rejected.');
+    expect(MSG.packageFetchFailed('@preview/a:1.0.0')).toBe("Couldn't download @preview/a:1.0.0. Check the name and version.");
+    expect(MSG.packageLimit).toBe('This project uses more packages than Mudrak allows (50 packages or 200 MiB).');
+  });
+
   it('movedToTrash names what was moved (M2-T07)', () => {
     expect(MSG.movedToTrash('intro.typ')).toBe('intro.typ moved to Trash.');
   });

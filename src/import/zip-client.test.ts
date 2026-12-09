@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { createZipClient } from './zip-client';
 import { answerZipRequest, createZip, type ZipRequest } from './zip-core';
 
@@ -66,5 +67,16 @@ describe('createZipClient', () => {
     client.dispose();
     await expect(second).rejects.toThrow();
     expect(workers[1].terminated).toBe(true);
+  });
+
+  it('scans a package tarball in the worker, transferring the buffer', async () => {
+    const worker = new FakeWorker();
+    const client = createZipClient(() => worker as unknown as Worker);
+    const file = readFileSync('tests/fixtures/packages/preview-hello-0.1.0.tar.gz');
+    const buffer = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
+    const scanning = client.scanPackage(buffer);
+    expect(worker.sent[0].transfer).toEqual([buffer]);
+    worker.answer();
+    expect(await scanning).toEqual({ imports: [], unpackedBytes: 138 + 35, unsafe: [] });
   });
 });
