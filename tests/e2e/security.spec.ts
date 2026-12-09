@@ -18,13 +18,19 @@ const POLICY = [
 
 test.describe.configure({ timeout: 120_000 });
 
+// A <meta> policy governs what the parser meets after it, so the served page is what counts. The live
+// <head> isn't: CodeMirror's style-mod inserts its <style> as the first child once the editor mounts.
 test('CSP meta is first in head and exact', async ({ page }) => {
-  await page.goto('./');
-  const first = await page.evaluate(() => {
-    const el = document.head.firstElementChild;
+  // The navigation's own response: the page the browser parsed.
+  const response = await page.goto('./');
+  const html = (await response?.text()) ?? '';
+  const first = await page.evaluate(html => {
+    const el = new DOMParser().parseFromString(html, 'text/html').head.firstElementChild;
     return el ? { tag: el.tagName, equiv: el.getAttribute('http-equiv'), content: el.getAttribute('content') } : null;
-  });
+  }, html);
   expect(first).toEqual({ tag: 'META', equiv: 'Content-Security-Policy', content: POLICY });
+  // The policy is still in force in the running page.
+  await expect(page.locator('head meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute('content', POLICY);
 });
 
 test('framed page shows the banner', async ({ page, baseURL }) => {
