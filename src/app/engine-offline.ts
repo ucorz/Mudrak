@@ -3,7 +3,9 @@ import type { EngineClient } from '../engine/client';
 
 // A first visit that goes offline before the engine is stored can't start it (spec §8.1). The page
 // says so, the editor keeps working, and when the network returns the engine is started again with
-// the project's current files.
+// the project's current files. A restart's new worker (the watchdog's) can fail offline the same
+// way, so the returned function watches the start of the engine as it is now; the page calls it
+// after each restart.
 export interface EngineOfflineDeps {
   engine: Pick<EngineClient, 'ready' | 'restart'>;
   target: Pick<Window, 'addEventListener'>;
@@ -13,9 +15,14 @@ export interface EngineOfflineDeps {
   restarted(): void;         // the page's views start watching the new engine
 }
 
-export function watchEngineStart(d: EngineOfflineDeps): void {
+export function watchEngineStart(d: EngineOfflineDeps): () => void {
+  // Each start is watched once, however often the page asks, so one `online` event restarts once.
+  let watched: Promise<unknown> | null = null;
   const watch = () => {
-    d.engine.ready.then(() => undefined, () => {
+    const ready = d.engine.ready;
+    if (ready === watched) return;
+    watched = ready;
+    ready.then(() => undefined, () => {
       d.show(engineErrorText(d.online()));
       if (d.online()) return;
       d.target.addEventListener('online', () => {
@@ -29,4 +36,5 @@ export function watchEngineStart(d: EngineOfflineDeps): void {
     });
   };
   watch();
+  return watch;
 }

@@ -1,10 +1,11 @@
-import { offlineLabel, offlineState } from '../core/offline-state';
+import { type OfflineInputs, offlineLabel, offlineState } from '../core/offline-state';
 
 // The offline indicator in the status bar (spec §8.3). It shows the warm-up progress, "Offline ready"
 // when the service worker holds everything, and (from M3-T06) the packages that need the internet.
 export interface OfflineStatus {
   setWarm(p: { done: number; total: number } | null): void;
   setMissingPackages(specs: string[]): void;
+  app(): Pick<OfflineInputs, 'swActive' | 'warm'>;
 }
 
 export function mountOfflineStatus(
@@ -28,5 +29,6 @@ export function mountOfflineStatus(
   return {
     setWarm(p) { warm = p; render(); },
     setMissingPackages(specs) { missing = specs; render(); },
+    app: () => ({ swActive: swActive(), warm }),
   };
 }

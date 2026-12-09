@@ -121,7 +121,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     store,
     engine: client,
     flush: () => autosave.flush(),
-    reopen: files => projectEngine.open(files),
+    reopen: files => projectEngine.open(files), unreadable: paths => projectEngine.reportUnreadable(paths),
     view: {
       showDoc: path => tabs?.showText(path),
       showTree(files, folders, main, open, moved) {
@@ -235,7 +235,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   // Compiles run under the watchdog; a stopped one restarts the engine and opens the project again.
   const compiles = createCompileControl({
     engine: client, safeMode: safe.on, busy, notify: showMessage, online: () => navigator.onLine,
-    compile: () => projectEngine.compile(), reopen: () => projectEngine.reopen(), stopped: () => view.holdPages(),
+    compile: () => projectEngine.compile(), reopen: () => projectEngine.reopen(), stopped: () => view.holdPages(), restarted: () => engineStart(),
     onResult(result) {
       // Warnings never hide the preview; after errors the last good pages stay (spec §6.6, §6.7).
       view.show(result).then(() => {
@@ -260,8 +260,9 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   status.setText(mainText);
   const showTypst = () => void client.ready.then(v => status.setTypst(v.typstVersion), () => safe.started());
   showTypst();
-  // Offline before the engine was stored: say so, and start it again when the network returns.
-  watchEngineStart({
+  // Offline before the engine was stored: say so, and start it again when the network returns. The
+  // watchdog's restarts are watched the same way (compiles' `restarted`).
+  const engineStart = watchEngineStart({
     engine: client, target: window, online: () => navigator.onLine, show: showMessage,
     restarted: () => { view.engineRestarted(); showTypst(); },
     reopen: () => projectEngine.reopen(),

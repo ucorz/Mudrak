@@ -2,7 +2,7 @@ import { LIMITS } from '../../core/constants';
 import { MSG } from '../../core/messages';
 import type { SkipReason } from '../../import/plan';
 import type { ImportReport } from '../../import/run';
-import type { PackageStatus } from '../project-offline';
+import type { ImportPackages } from '../project-offline';
 
 // The import report (spec §7.2 step 10): what was imported, the main file, fonts, and every skipped
 // file with its reason, then (M3-T06) the packages with whether each is stored and the offline verdict. Paths come from the imported
@@ -22,7 +22,7 @@ const REASON: Record<SkipReason, string> = {
 // file (spec §7.2 step 10), and `onChangeMain` stores the choice.
 // `onFonts` opens the Fonts dialog from the fonts line (M3-T07).
 export function showImportReport(report: ImportReport, opts: {
-  onOpen?(): void; mainChoices?: string[]; onChangeMain?(path: string): void; packages?: PackageStatus; onFonts?(): void;
+  onOpen?(): void; mainChoices?: string[]; onChangeMain?(path: string): void; packages?: ImportPackages; onFonts?(): void;
 }): void {
   const dialog = document.createElement('dialog');
   dialog.dataset.testid = 'dialog-import-report';
@@ -86,8 +86,10 @@ export function showImportReport(report: ImportReport, opts: {
       row.textContent = `${spec}: ${opts.packages?.missing.includes(spec) ? 'not downloaded' : 'cached'}`;
       return row;
     }));
-    const missing = opts.packages.missing.length;
-    set('[data-testid="import-offline"]', missing > 0 ? MSG.offlineNeedsPackages(missing) : MSG.offlineReady);
+    // The verdict agrees with the status bar (project-offline's offlineVerdict); none while the app
+    // itself can't work offline yet.
+    const verdict = set('[data-testid="import-offline"]', opts.packages.verdict ?? '');
+    if (verdict) verdict.hidden = opts.packages.verdict === null;
   }
   const close = () => {
     dialog.close();

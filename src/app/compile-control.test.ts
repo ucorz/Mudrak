@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TIMING } from '../core/constants';
 import { MSG } from '../core/messages';
 import type { CompileResult } from '../engine/client';
+import { createBusyTracker } from './busy';
 import { type CompileControl, createCompileControl } from './compile-control';
 
 const good = (pages = 1): CompileResult => ({ ok: true, ms: 3, pages: Array.from({ length: pages }, () => ({ width: 595, height: 842 })), diagnostics: [], missingPackages: [] });
@@ -19,8 +20,9 @@ function setup(o: { safeMode?: boolean; answers?: (() => Promise<CompileResult>)
     ready: (o.ready ?? Promise.resolve({ typstVersion: '0.15.1' })) as Promise<{ typstVersion: string }>,
     restart: vi.fn(async () => { steps.push('restart'); }),
   };
+  const watched = { count: 0 };
   const control: CompileControl = createCompileControl({
-    engine, safeMode: o.safeMode ?? false, timeoutMs: 1000,
+    engine, safeMode: o.safeMode ?? false, timeoutMs: 1000, restarted: () => { watched.count += 1; },
     busy: { begin: () => () => undefined },
     compile: () => control.guard(engineCompile),
     // As project-engine's reopen: the project goes to the new engine, then a compile is asked for.
@@ -30,7 +32,7 @@ function setup(o: { safeMode?: boolean; answers?: (() => Promise<CompileResult>)
     notify: (text, action) => { notices.push(action ? { text, action } : { text }); },
     online: () => true,
   });
-  return { control, engine, engineCompile, notices, results, steps };
+  return { control, engine, engineCompile, notices, results, steps, watched };
 }
 
 describe('compile control', () => {
@@ -130,5 +132,53 @@ describe('compile control', () => {
     control.schedule(true);
     await vi.advanceTimersByTimeAsync(1000);
     expect(results.map(r => [r.ok, r.pages.length])).toEqual([[true, 2], [false, 2]]);
+  });
+
+  // Review M3 (Minor 4): the page watches each restarted engine's start, as it watches the first, so
+  // one that fails offline starts again when the network returns (engine-offline.ts).
+  it('tells the page each time it restarts the engine', async () => {
+    const { control, watched } = setup({ answers: [never] });
+    control.schedule(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(watched.count).toBe(1);
+  });
+
+  // Review M3 (Minor 1, probe B): a restart that never settled (a new worker whose renderer or font
+  // manifest download hangs) held the compile slot and `busy` for good, so Compile, Mod+Enter and the
+  // update's Reload all waited forever, and MSG.compileTimeout was never shown.
+  it('says a stop at once, and a restart that never finishes gives the slot back', async () => {
+    const busy = createBusyTracker();
+    const notices: string[] = [];
+    let ready: Promise<{ typstVersion: string }> = Promise.resolve({ typstVersion: '0.15.1' });
+    // As the real client: restart() replaces `ready` with the new worker's, which never comes.
+    const engine = {
+      get ready() { return ready; },
+      restart: vi.fn(() => {
+        ready = new Promise(() => undefined);
+        return ready.then(() => undefined);
+      }),
+    };
+    const engineCompile = vi.fn(never);
+    const control: CompileControl = createCompileControl({
+      engine, safeMode: false, timeoutMs: 1000, busy, online: () => true,
+      compile: () => control.guard(engineCompile),
+      reopen: async () => undefined, stopped: () => undefined, onResult: () => undefined,
+      notify: text => { notices.push(text); },
+    });
+    control.schedule(true);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(notices).toEqual([MSG.compileTimeout]);
+    expect(busy.isBusy()).toBe(true);
+    await vi.advanceTimersByTimeAsync(TIMING.engineRestartMs);
+    expect(busy.isBusy()).toBe(false);
+    // A compile asked for now waits for the restart no longer than the same limit, then says the
+    // engine failed (reloading is the way out), and the slot is free again.
+    control.compileNow();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(busy.isBusy()).toBe(true);
+    await vi.advanceTimersByTimeAsync(TIMING.engineRestartMs);
+    expect(busy.isBusy()).toBe(false);
+    expect(engineCompile).toHaveBeenCalledTimes(1);
+    expect(notices).toEqual([MSG.compileTimeout, MSG.engineFailed]);
   });
 });

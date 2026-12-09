@@ -33,6 +33,46 @@ describe('engine offline start', () => {
     expect(shown).toEqual([MSG.engineOffline, '']);
   });
 
+  // Review M3 (Minor 4): only the first start was watched, so a watchdog restart whose new worker
+  // couldn't start offline left the engine stopped, and the dock's "Connect to the internet" did
+  // nothing until a reload. The page now watches each restart's start the same way.
+  it('watches a restart too: one that fails offline starts again when the network returns', async () => {
+    let ready: Promise<{ typstVersion: string }> = Promise.resolve({ typstVersion: 'x' });
+    const engine = {
+      get ready() { return ready; },
+      restart: vi.fn(async () => { ready = Promise.resolve({ typstVersion: 'x' }); }),
+    };
+    const listeners: (() => void)[] = [];
+    const shown: string[] = [];
+    const events: string[] = [];
+    let isOnline = false;
+    const watch = watchEngineStart({
+      engine,
+      target: { addEventListener: (_type: string, fn: () => void) => { listeners.push(fn); } } as Pick<Window, 'addEventListener'>,
+      online: () => isOnline,
+      show: t => shown.push(t),
+      reopen: async () => { events.push('reopen'); },
+      restarted: () => events.push('restarted'),
+    });
+    await new Promise(r => setTimeout(r, 0));
+    expect(shown).toEqual([]);
+    // The watchdog restarts the engine offline, and the new worker can't start.
+    let fail: (e: Error) => void = () => undefined;
+    ready = new Promise((_, reject) => { fail = reject; });
+    watch();
+    watch();
+    fail(new Error('Failed to fetch'));
+    await new Promise(r => setTimeout(r, 0));
+    expect(shown).toEqual([MSG.engineOffline]);
+    expect(listeners).toHaveLength(1);
+    isOnline = true;
+    listeners[0]();
+    await new Promise(r => setTimeout(r, 0));
+    expect(engine.restart).toHaveBeenCalledTimes(1);
+    expect(events).toEqual(['restarted', 'reopen']);
+    expect(shown).toEqual([MSG.engineOffline, '']);
+  });
+
   it('says the engine failed when online', async () => {
     const shown: string[] = [];
     watchEngineStart({

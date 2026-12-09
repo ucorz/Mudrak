@@ -176,6 +176,24 @@ describe('packages in the engine', () => {
     expect(await Promise.all((opened[0].fonts ?? []).map(bytes))).toEqual([[4], [9, 9], [9, 9, 9]]);
   });
 
+  // Review M3 (Important 1): the same NotReadableError on a project file rejected the whole open, and
+  // boot awaits it before the editor mounts, so one damaged image locked the user out of the app.
+  it('opens the project with an unreadable file sent empty, kept out of the fonts, and names it', async () => {
+    const opened: Parameters<EngineClient['openProject']>[0][] = [];
+    const gone = () => Object.assign(new Blob([new Uint8Array([1])]), {
+      arrayBuffer: () => Promise.reject(new DOMException('The requested file could not be read.', 'NotReadableError')),
+    });
+    const result = await openInEngine({ openProject: p => { opened.push(p); } }, null, 'main.typ', [
+      { path: 'main.typ', text: '= A' }, { path: 'img.png', blob: gone() }, { path: 'f.otf', blob: gone(), sha256: 'hf' },
+      { path: 'ok.png', blob: new Blob([new Uint8Array([5])]) },
+    ]);
+    expect(result).toEqual({ unreadable: ['img.png', 'f.otf'] });
+    expect(opened).toHaveLength(1);
+    expect(opened[0].files.map(f => [f.path, f.text ?? f.bytes?.byteLength])).toEqual([['main.typ', '= A'], ['img.png', 0], ['f.otf', 0], ['ok.png', 1]]);
+    expect(opened[0].fonts).toEqual([]);
+    expect(opened[0].fontKey).toBe('');
+  });
+
   it('compiles again while the loop fetched something, and stops at the round limit', async () => {
     const compile = vi.fn(async () => result(['@preview/a:1.0.0']));
     const onCompiled = vi.fn(async () => 'recompile' as const);

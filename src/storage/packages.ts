@@ -1,5 +1,5 @@
 import type { IDBPDatabase } from 'idb';
-import { LIMITS } from '../core/constants';
+import { LIMITS, TIMING } from '../core/constants';
 import { packageUrl, type PackageSpec, specString } from '../core/packages-scan';
 import type { PackageScan } from '../core/tar';
 import type { PackageEntry } from '../core/types';
@@ -67,38 +67,7 @@ export async function fetchPackage(
   deps: { fetch: typeof fetch; scan(tarGz: ArrayBuffer): Promise<PackageScan> },
 ): Promise<{ tarGz: Blob; scan: PackageScan }> {
   const label = specString(spec);
-  let response: Response;
-  try {
-    // Unbound: browsers throw "Illegal invocation" when fetch is called as a method of another object.
-    const get = deps.fetch;
-    response = await get(packageUrl(spec));
-  } catch {
-    throw new PackageFetchError(label, 'network');
-  }
-  if (response.status === 404) throw new PackageFetchError(label, 'not-found');
-  if (!response.ok) throw new PackageFetchError(label, 'network');
-  if (Number(response.headers.get('content-length')) > LIMITS.packageMaxBytes) {
-    await response.body?.cancel().catch(() => undefined);
-    throw new PackageFetchError(label, 'too-large');
-  }
-
-  const chunks: Uint8Array[] = [];
-  let size = 0;
-  try {
-    const reader = response.body?.getReader();
-    while (reader) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > LIMITS.packageMaxBytes) {
-        await reader.cancel().catch(() => undefined);
-        throw new PackageFetchError(label, 'too-large');
-      }
-      chunks.push(value);
-    }
-  } catch (err) {
-    throw err instanceof PackageFetchError ? err : new PackageFetchError(label, 'network');
-  }
+  const chunks = await download(label, packageUrl(spec), deps.fetch);
   const tarGz = new Blob(chunks as BlobPart[]);
   // The scan gets a copy it may transfer away; the Blob keeps the bytes.
   let scan: PackageScan;
@@ -109,4 +78,57 @@ export async function fetchPackage(
   }
   if (scan.unsafe.length > 0) throw new PackageFetchError(label, 'unsafe');
   return { tarGz, scan };
+}
+
+// The bytes of one package. A stalled connection (lie-fi, a captive portal) would otherwise keep the
+// compile that asked for the package waiting: no progress for TIMING.packageStallMs, no answer or no
+// new bytes, aborts the request and fails as 'network'. The limit is on the gaps, not the whole
+// download, so a large package on a slow link that keeps arriving still finishes.
+async function download(label: string, url: string, get: typeof fetch): Promise<Uint8Array[]> {
+  const abort = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stalled = new Promise<never>((_, reject) => {
+    abort.signal.addEventListener('abort', () => reject(new PackageFetchError(label, 'network')), { once: true });
+  });
+  stalled.catch(() => undefined);
+  const progress = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => abort.abort(), TIMING.packageStallMs);
+  };
+  progress();
+  try {
+    let response: Response;
+    try {
+      // Unbound: browsers throw "Illegal invocation" when fetch is called as a method of another object.
+      response = await Promise.race([get(url, { signal: abort.signal }), stalled]);
+    } catch {
+      throw new PackageFetchError(label, 'network');
+    }
+    if (response.status === 404) throw new PackageFetchError(label, 'not-found');
+    if (!response.ok) throw new PackageFetchError(label, 'network');
+    if (Number(response.headers.get('content-length')) > LIMITS.packageMaxBytes) {
+      await response.body?.cancel().catch(() => undefined);
+      throw new PackageFetchError(label, 'too-large');
+    }
+
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    const reader = response.body?.getReader();
+    try {
+      while (reader) {
+        const { done, value } = await Promise.race([reader.read(), stalled]);
+        if (done) break;
+        progress();
+        size += value.byteLength;
+        if (size > LIMITS.packageMaxBytes) throw new PackageFetchError(label, 'too-large');
+        chunks.push(value);
+      }
+    } catch (err) {
+      await reader?.cancel().catch(() => undefined);
+      throw err instanceof PackageFetchError ? err : new PackageFetchError(label, 'network');
+    }
+    return chunks;
+  } finally {
+    clearTimeout(timer);
+  }
 }

@@ -1,5 +1,7 @@
 import type { IDBPDatabase } from 'idb';
 import { SETTINGS_KEYS } from '../core/constants';
+import { MSG } from '../core/messages';
+import type { OfflineInputs } from '../core/offline-state';
 import type { CompileResult, EngineClient } from '../engine/client';
 import { createZipClient, type ZipClient } from '../import/zip-client';
 import type { MudrakSchema } from '../storage/db';
@@ -23,11 +25,12 @@ export interface ProjectEngine {
   compile(): Promise<CompileResult | null>;   // null: the watchdog stopped it
   offline: ProjectOffline | null;   // packages and offline use of the open project (M3-T06)
   fontPacks: FontStore | null;      // the downloaded font packs (M3-T07)
+  reportUnreadable(paths: string[]): void;   // stored files that can't be read: said once per file
 }
 
 export function connectProjectEngine(deps: {
   db: IDBPDatabase<MudrakSchema> | null; store: ProjectStore | null; projectId: ProjectId | null;
-  offline: { setMissingPackages(specs: string[]): void }; warm(): void; engine: Pick<EngineClient, 'openProject' | 'addPackage' | 'compile'>;
+  offline: { setMissingPackages(specs: string[]): void; app(): Pick<OfflineInputs, 'swActive' | 'warm'> }; warm(): void; engine: Pick<EngineClient, 'openProject' | 'addPackage' | 'compile'>;
   session: Pick<Session, 'mainFile' | 'openPath' | 'text'>; notify(text: string): void;
   flush(): Promise<void>; recompile(): void;   // save the last keystrokes; compile now
   guard?(run: () => Promise<CompileResult>): Promise<CompileResult | null>;   // the watchdog (M3-T08): null when stopped
@@ -51,7 +54,7 @@ export function connectProjectEngine(deps: {
   const offline = loop && cache && deps.store && deps.projectId ? createProjectOffline({
     store: deps.store, cache, loop, projectId: deps.projectId, warm: deps.warm,
     online: () => navigator.onLine, autoDownload,
-    onMissing: deps.offline.setMissingPackages,
+    onMissing: deps.offline.setMissingPackages, app: deps.offline.app,
   }) : null;
   // The texts a missing package is looked for in: the files sent with the project, read at their
   // latest state, with the main file and the file in the editor.
@@ -65,10 +68,18 @@ export function connectProjectEngine(deps: {
     });
     return { mainFile, files };
   };
+  // Every re-open (a restart, a font change) reads the same damaged files again; the dock says so once
+  // per file, so it doesn't hide what the restart itself says.
+  const told = new Set<string>();
+  const reportUnreadable = (unreadable: string[]) => {
+    const fresh = unreadable.filter(path => !told.has(path));
+    fresh.forEach(path => told.add(path));
+    if (fresh.length > 0) deps.notify(MSG.fileUnreadable(fresh[0], fresh.length - 1));
+  };
   const open = async (files: OpenFile[]) => {
     opened = files;
     paths = files.map(f => f.path);
-    await openInEngine(engine, loop, session.mainFile(), files, fontPacks);
+    reportUnreadable((await openInEngine(engine, loop, session.mainFile(), files, fontPacks)).unreadable);
     void offline?.refresh().catch(() => undefined);
   };
   return {
@@ -85,5 +96,6 @@ export function connectProjectEngine(deps: {
       .finally(() => void offline?.refresh().catch(() => undefined)),
     offline,
     fontPacks,
+    reportUnreadable,
   };
 }

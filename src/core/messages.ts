@@ -31,6 +31,9 @@ export const MSG = {
   clientIdChange: "Projects created with the old Client ID won't be visible with the new one. Drive limits each app to its own files.",
   clientIdInvalid: "That doesn't look like a Google OAuth Client ID.",
   mainFileDeleted: 'The main file was deleted. Choose a new main file in the Explorer.',
+  fileUnreadable: (path: string, more = 0) => (more > 0
+    ? `Couldn't read ${path} and ${more} more file(s) from this browser's storage. Replace or delete them.`
+    : `Couldn't read ${path} from this browser's storage. Replace or delete it.`),
   movedToTrash: (name: string) => `${name} moved to Trash.`,
   nameTaken: 'A file or folder with that name already exists.',
   nameInvalid: "That name can't be used. Choose a shorter name without / or \\.",

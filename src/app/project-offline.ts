@@ -1,5 +1,5 @@
 import { LIMITS } from '../core/constants';
-import { MSG } from '../core/messages';
+import { type OfflineInputs, offlineLabel, offlineState } from '../core/offline-state';
 import { resolveClosure } from '../core/package-closure';
 import { parseSpec, scanPackageSpecs, specKey } from '../core/packages-scan';
 import type { Project, ProjectId } from '../core/types';
@@ -12,6 +12,17 @@ import type { PackagesLoop } from './packages-loop';
 // and the badge the project switcher shows.
 
 export interface PackageStatus { specs: string[]; missing: string[] }
+// The import report's Packages section: the status, and the verdict line (null: no line).
+export interface ImportPackages extends PackageStatus { verdict: string | null }
+type AppOffline = Pick<OfflineInputs, 'swActive' | 'warm'>;
+
+// Whether a project with packages works offline (spec §7.3): its packages stored, and the app's own
+// caches complete, which the service worker and its warm-up tell (the status bar's inputs, §8.3). So
+// the switcher badge and the import report never say "Offline ready" while the status bar can't, and
+// say nothing for a project without packages.
+export function offlineVerdict(status: PackageStatus, app: AppOffline): string | null {
+  return status.specs.length === 0 ? null : offlineLabel(offlineState({ ...app, missingPackages: status.missing }));
+}
 
 // The packages the texts import with the ones those need (from their stored imports), and which are
 // not stored. A package that isn't stored has no known imports, so its own are found once it is.
@@ -50,7 +61,7 @@ export async function makeAvailableOffline(
 }
 
 export interface ProjectOffline {
-  afterImport(projectId: ProjectId): Promise<PackageStatus>;   // downloads when online and allowed, then reports
+  afterImport(projectId: ProjectId): Promise<ImportPackages | undefined>;   // downloads when online and allowed, then reports
   make(): Promise<void>;                                       // "Make available offline" for the open project
   refresh(): Promise<void>;                                    // tells the status bar what the open project lacks
   badge(project: Project): Promise<string | null>;             // for the switcher, worked out once per updatedAt
@@ -59,8 +70,10 @@ export interface ProjectOffline {
 export function createProjectOffline(deps: {
   store: Pick<ProjectStore, 'listFiles'>; cache: Pick<PackageCache, 'get'>; loop: PackagesLoop; projectId: ProjectId;
   warm(): void; online(): boolean; autoDownload(): boolean; onMissing(specs: string[]): void;
+  app(): AppOffline;   // the service worker and its warm-up, as the status bar sees them
 }): ProjectOffline {
-  const badges = new Map<ProjectId, { updatedAt: number; text: string | null }>();
+  // A badge's package status is worked out once per updatedAt; its text follows the app's state.
+  const badges = new Map<ProjectId, { updatedAt: number; status: PackageStatus }>();
   const statusOf = async (id: ProjectId) => packageStatus(await textsOf(deps.store, id), deps.cache);
   const refresh = async () => {
     deps.onMissing((await statusOf(deps.projectId)).missing);
@@ -73,7 +86,10 @@ export function createProjectOffline(deps: {
         badges.delete(id);
       }
       if (id === deps.projectId) void refresh().catch(() => undefined);
-      return statusOf(id);
+      // The files are stored by now: a package cache that can't be read leaves the report without
+      // its Packages section rather than turning the import into a failure.
+      const status = await statusOf(id).catch(() => undefined);
+      return status && { ...status, verdict: offlineVerdict(status, deps.app()) };
     },
     async make() {
       await makeAvailableOffline(deps.projectId, { store: deps.store, loop: deps.loop, warm: deps.warm });
@@ -82,11 +98,9 @@ export function createProjectOffline(deps: {
     },
     async badge(project) {
       const kept = badges.get(project.id);
-      if (kept && kept.updatedAt === project.updatedAt) return kept.text;
-      const { specs, missing } = await statusOf(project.id);
-      const text = specs.length === 0 ? null : missing.length > 0 ? MSG.offlineNeedsPackages(missing.length) : MSG.offlineReady;
-      badges.set(project.id, { updatedAt: project.updatedAt, text });
-      return text;
+      const status = kept && kept.updatedAt === project.updatedAt ? kept.status : await statusOf(project.id);
+      badges.set(project.id, { updatedAt: project.updatedAt, status });
+      return offlineVerdict(status, deps.app());
     },
   };
 }

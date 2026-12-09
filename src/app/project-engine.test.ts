@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
+import { MSG } from '../core/messages';
 import type { EngineClient } from '../engine/client';
 import { openMudrakDb } from '../storage/db';
 import { createIdbStore } from '../storage/idb-store';
@@ -21,7 +22,7 @@ describe('connectProjectEngine', () => {
     };
     const projectEngine = connectProjectEngine({
       db, store, projectId: project.id, engine, notify: () => undefined, warm: () => undefined,
-      offline: { setMissingPackages: () => undefined },
+      offline: { setMissingPackages: () => undefined, app: () => ({ swActive: false, warm: null }) },
       session: { mainFile: () => 'main.typ', openPath: () => 'main.typ', text: () => undefined },
       flush: async () => { steps.push('flush'); await store.writeText(project.id, 'main.typ', '= Typed'); },
       recompile: () => { steps.push('compile'); },
@@ -39,7 +40,7 @@ describe('connectProjectEngine', () => {
     const projectEngine = connectProjectEngine({
       db: null, store: null, projectId: null, notify: () => undefined, warm: () => undefined,
       engine: { openProject: p => { opened.push(p); }, addPackage: () => undefined, compile: async () => ({ ok: true, ms: 1, pages: [], diagnostics: [], missingPackages: [] }) },
-      offline: { setMissingPackages: () => undefined },
+      offline: { setMissingPackages: () => undefined, app: () => ({ swActive: false, warm: null }) },
       session: { mainFile: () => 'main.typ', openPath: () => 'main.typ', text: () => undefined },
       flush: async () => undefined, recompile: () => undefined,
     });
@@ -47,6 +48,35 @@ describe('connectProjectEngine', () => {
     await projectEngine.open([{ path: 'main.typ', text: '= Unsaved' }]);
     await projectEngine.reopen();
     expect(opened.map(p => p.files)).toEqual([[{ path: 'main.typ', text: '= Unsaved' }], [{ path: 'main.typ', text: '= Unsaved' }]]);
+  });
+
+  // Review M3 (Important 1): boot awaits open() before the editor mounts, and every restart, font
+  // change and offline start goes through reopen(); an unreadable file stopped all of them.
+  it('opens and reopens a project with an unreadable file, and says so once per file', async () => {
+    const gone = () => Object.assign(new Blob([new Uint8Array([1])]), {
+      arrayBuffer: () => Promise.reject(new DOMException('The requested file could not be read.', 'NotReadableError')),
+    });
+    const files = [{ path: 'main.typ', text: '= A' }, { path: 'img.png', blob: gone() }];
+    const opened: Parameters<EngineClient['openProject']>[0][] = [];
+    const notes: string[] = [];
+    const compiles: string[] = [];
+    const projectEngine = connectProjectEngine({
+      db: null, store: { listFiles: async () => files } as never, projectId: 'p1', notify: t => { notes.push(t); }, warm: () => undefined,
+      engine: { openProject: p => { opened.push(p); }, addPackage: () => undefined, compile: async () => ({ ok: true, ms: 1, pages: [], diagnostics: [], missingPackages: [] }) },
+      offline: { setMissingPackages: () => undefined, app: () => ({ swActive: false, warm: null }) },
+      session: { mainFile: () => 'main.typ', openPath: () => 'main.typ', text: () => undefined },
+      flush: async () => undefined, recompile: () => { compiles.push('compile'); },
+    });
+    await projectEngine.open(files);
+    await projectEngine.reopen();
+    expect(opened.map(p => p.files.map(f => [f.path, f.text ?? f.bytes?.byteLength]))).toEqual([
+      [['main.typ', '= A'], ['img.png', 0]], [['main.typ', '= A'], ['img.png', 0]],
+    ]);
+    expect(compiles).toEqual(['compile']);
+    expect(notes).toEqual([MSG.fileUnreadable('img.png')]);
+    // A resync that finds more of them names only the new ones.
+    projectEngine.reportUnreadable(['img.png', 'a.png', 'b.png']);
+    expect(notes).toEqual([MSG.fileUnreadable('img.png'), MSG.fileUnreadable('a.png', 1)]);
   });
 
   // M3-T08: each engine compile runs under the watchdog's guard, which gives null for a stopped one.
@@ -57,7 +87,7 @@ describe('connectProjectEngine', () => {
     const projectEngine = connectProjectEngine({
       db: null, store: null, projectId: null, notify: () => undefined, warm: () => undefined,
       engine: { openProject: () => undefined, addPackage: () => undefined, compile: async main => { guarded.push(`compile ${main}`); return compiled; } },
-      offline: { setMissingPackages: () => undefined },
+      offline: { setMissingPackages: () => undefined, app: () => ({ swActive: false, warm: null }) },
       session: { mainFile: () => 'main.typ', openPath: () => 'main.typ', text: () => undefined },
       flush: async () => undefined, recompile: () => undefined,
       guard: async run => {

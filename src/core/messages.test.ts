@@ -32,6 +32,11 @@ describe('messages', () => {
     );
   });
 
+  it('fileUnreadable names the file, and counts the others (M3-R)', () => {
+    expect(MSG.fileUnreadable('images/a.png')).toBe("Couldn't read images/a.png from this browser's storage. Replace or delete it.");
+    expect(MSG.fileUnreadable('images/a.png', 2)).toBe("Couldn't read images/a.png and 2 more file(s) from this browser's storage. Replace or delete them.");
+  });
+
   it('backupReminder says what to do (M3-T09)', () => {
     expect(MSG.backupReminder).toBe('This project changed this week but has no recent backup. Export it, or sync it to Drive.');
   });
