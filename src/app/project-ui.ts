@@ -30,6 +30,7 @@ export interface ProjectUiDeps {
   openTrash?(): void;     // the Trash dialog (M2-T13), from the switcher's "Trash…"
   busy?: BusyTracker;     // imports count as busy work (M3-T02)
   offline?: ProjectOffline | null;   // packages: download after an import, "Make available offline", the badge (M3-T06)
+  copied?(): void;       // the project zip was exported: a safe copy (M3-T09)
   engine?: Pick<ProjectEngine, 'reopen' | 'fontPacks'>;   // fonts: the Fonts dialog stores packs and opens the project again (M3-T07)
 }
 
@@ -66,7 +67,7 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
     openProject: id => void switchTo(id),
   }) : null;
   const exporter = stored ? createProjectExporter({
-    ...stored, flush: deps.flush, openPath: deps.shownPath, download: downloadBlob, notify,
+    ...stored, flush: deps.flush, openPath: deps.shownPath, download: downloadBlob, notify, ...(deps.copied ? { copied: deps.copied } : {}),
   }) : null;
   explorer = mountExplorer(deps.el, {
     projectName: deps.projectName,

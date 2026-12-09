@@ -21,6 +21,7 @@ export const MSG = {
   storageFull: 'Storage is full. Free space in Settings → Storage, or export your projects.',
   storageBlocked: "This browser is blocking storage. Your work isn't being saved — export it before closing.",
   safariEviction: "Safari may delete this site's data after 7 days without a visit. Add Mudrak to your Dock or Home Screen, or turn on Drive backups.",
+  backupReminder: 'This project changed this week but has no recent backup. Export it, or sync it to Drive.',
   otherTab: "This project is open in another tab, so it's read-only here.",
   framed: "Mudrak can't run inside another site. Open it directly.",
   linkBlocked: "Blocked a link that isn't http, https or mailto.",

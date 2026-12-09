@@ -32,6 +32,10 @@ describe('messages', () => {
     );
   });
 
+  it('backupReminder says what to do (M3-T09)', () => {
+    expect(MSG.backupReminder).toBe('This project changed this week but has no recent backup. Export it, or sync it to Drive.');
+  });
+
   it('package messages name the package and state the limits (M3-T04)', () => {
     expect(MSG.packageTooLarge('@preview/a:1.0.0')).toBe("@preview/a:1.0.0 is larger than 30 MiB and wasn't downloaded.");
     expect(MSG.packageUnsafe('@preview/a:1.0.0')).toBe('@preview/a:1.0.0 contains unsafe file paths and was rejected.');

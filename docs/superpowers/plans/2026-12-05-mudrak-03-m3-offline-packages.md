@@ -492,8 +492,8 @@ export function getSafeCopy(db: IDBPDatabase<MudrakSchema>, projectId: ProjectId
 New message: `backupReminder: 'This project changed this week but has no recent backup. Export it, or sync it to Drive.'` (button: `Export`).
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `notices.test.ts`:
     - `isSafariUA` is true for `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15` and for an iPhone Safari string; false for Chrome (`… Chrome/131.0.0.0 Safari/537.36`), Edge (`Edg/`), Firefox, `CriOS` and `FxiOS`;
     - `shouldShowSafariNotice`: false when `persisted`; true when never shown; false 6 days after the last showing; true 7 days after;
@@ -502,8 +502,8 @@ New message: `backupReminder: 'This project changed this week but has no recent 
   - `notices.spec.ts`:
     - `safari notice shows once a week`: WebKit only, with `navigator.storage.persist` stubbed to resolve `false` by an init script; `banner-safari` shows `MSG.safariEviction`; "Got it" hides it; after a reload it stays hidden.
     - `backup reminder after a week without a copy`: edit the project, then set its `safeCopy` time to 8 days ago through the test hook and reload; `dock-message` shows `MSG.backupReminder`; its Export button opens `dialog-export`; exporting the project zip clears the reminder.
-- [ ] Run them and see them fail. Implement. The Safari notice records `SETTINGS_KEYS.safariNoticeAt` when dismissed. Project zip export, the all-projects export (M2-T14), backups (M5-T08) and successful syncs (M5-T06) call `markSafeCopy`.
-- [ ] Checks (all five). Record, then commit: `feat(app): Safari storage notice and backup reminder [M3-T09]`
+- [x] Run them and see them fail. Implement. The Safari notice records `SETTINGS_KEYS.safariNoticeAt` when dismissed. Project zip export, the all-projects export (M2-T14), backups (M5-T08) and successful syncs (M5-T06) call `markSafeCopy`.
+- [x] Checks (all five). Record, then commit: `feat(app): Safari storage notice and backup reminder [M3-T09]`
 
 **Done when:** the tests pass.
 

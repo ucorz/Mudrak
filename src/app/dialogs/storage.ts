@@ -3,6 +3,7 @@ import { buildManifest } from '../../core/manifest';
 import { createZipClient } from '../../import/zip-client';
 import type { MudrakSchema } from '../../storage/db';
 import type { ProjectStore } from '../../storage/project-store';
+import { markSafeCopy } from '../../storage/kv';
 import { estimateUsage, mudrakShare } from '../../storage/usage';
 import { downloadBlob, slugify } from '../download';
 import { formatSize } from '../editor/viewers';
@@ -62,6 +63,8 @@ export function mountStorageDialog(opts: {
     try {
       const bytes = await zip.create(entries);
       downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), 'mudrak-projects.zip');
+      const now = Date.now();
+      await Promise.all((await opts.store.listProjects()).map(p => markSafeCopy(opts.db, p.id, now)));
     } finally {
       zip.dispose();
     }

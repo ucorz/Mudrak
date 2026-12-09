@@ -41,6 +41,7 @@ import { showOtherTabBanner, stealIfAsked, takeProjectLock } from './read-only';
 import { mountHistoryUi } from './history-ui';
 import { createSession } from './session';
 import { startSafeMode } from './safe-mode-ui';
+import { startNotices } from './notices-ui';
 import { openProjectStorage } from './storage-banners';
 import { mountStatus } from './status';
 import { registerServiceWorker, swEnabled } from './sw-register';
@@ -206,10 +207,11 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   const safety = opened && store && project.projectId && editing ? mountHistoryUi({
     db: opened.db, store, projectId: project.projectId, session, tabs: () => tabs, flush: () => autosave.flush(), notify: showMessage,
   }) : null;
+  const notices = startNotices({ root, db: opened?.db ?? null, store, projectId: project.projectId, editing, notify: showMessage });
   // The Explorer with the file and project actions, import, templates and project export.
   const projectUi = mountProjectUi({
     el: ui.explorer, store, projectId: project.projectId, projectName: project.name, editing, session,
-    base: absolute(import.meta.env.BASE_URL), switchTo, flush: () => autosave.flush(), openFile: path => void openFile(path), notify: showMessage, openStorage, offline: projectEngine.offline, engine: projectEngine,
+    base: absolute(import.meta.env.BASE_URL), switchTo, flush: () => autosave.flush(), openFile: path => void openFile(path), notify: showMessage, copied: notices.copied, openStorage, offline: projectEngine.offline, engine: projectEngine,
     shownPath: () => tabs?.active() ?? session.openPath(),
     ...(safety ? { openTrash: safety.openTrash } : {}), busy,
   });

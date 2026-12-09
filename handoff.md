@@ -2,6 +2,12 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-09 M3-T09 — Claude Code / Opus 5.5 (implemented by a Sonnet subagent, reviewed)
+- Done: Safari users whose storage isn't persisted see a storage-eviction notice at most once a week ("Got it" records `safariNoticeAt`); a project changed this week with no safe copy in the last week shows a backup reminder in the dock with an Export button; the project zip export and the all-projects export record the safe copy (`kv` key `safeCopy:<id>`; M5's backups and syncs will call `markSafeCopy` too). **Not committed.** Patch `27-M3-T09.patch`, message `feat(app): Safari storage notice and backup reminder [M3-T09]`.
+- Review: one fix round (the "stays hidden" e2e checks now wait for the notices decision, proved by two mutation runs).
+- Checks: npm test (533 passed), lint ok, build ok, check:dist ok (initial JS 145.0 of 150 KB); implementer: e2e all five 402 passed, 10 skipped; controller: notices e2e in three browsers 4 passed, 2 skipped (Safari test outside WebKit).
+- Open / next: M3-T10 (release).
+
 ## 2026-12-09 M3-T08 — Claude Code / Opus 5.5 (implemented and reviewed by Opus subagents)
 - Done: a compile that runs past 20 s is stopped, the engine worker restarts (reusing the compiled compiler module: one `.wasm` download across restarts) and the project re-opens with its packages and fonts; the last good pages stay, even when scrolled; after three stops in a row auto-compile pauses until Compile or Mod+Enter; the worker evicts its cache every 20 good compiles; two failed starts in a row open safe mode (no auto-compile; `SafeMode.on` for M5's sync) with a "Leave safe mode" banner. M3-T02's `RestartableEngine` wrapper was removed: the client's own `restart()` now serves the offline first start too. **Not committed.** Patch `26-M3-T08.patch`, message `feat(engine): compile watchdog, auto-compile pause and safe mode [M3-T08]`.
 - **For the owner:** each restart requests the renderer `.wasm` again (0.49 MB gzip, usually from cache). Spec §6.1 item 3 names only the compiler module; avoiding this would change the worker protocol (spec §5).
