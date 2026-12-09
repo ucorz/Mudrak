@@ -112,16 +112,16 @@ export function openSymbolPicker(insert: (text: string) => void): Promise<void>;
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Find the symbol data for the engine's Typst version. Download `https://raw.githubusercontent.com/typst/typst/v${ENGINE.typstVersion}/Cargo.lock` and read the `codex` version (for Typst 0.15.1 it is `0.3.0`). The data is `https://raw.githubusercontent.com/typst/codex/v<codex version>/src/modules/sym.txt`. Record both in `DECISIONS.md`. `scripts/symbols.mjs` does these downloads; CI never runs it.
-- [ ] `parseSymTxt` rules (the format of codex 0.3.0):
+- [x] Brief.
+- [x] Find the symbol data for the engine's Typst version. Download `https://raw.githubusercontent.com/typst/typst/v${ENGINE.typstVersion}/Cargo.lock` and read the `codex` version (for Typst 0.15.1 it is `0.3.0`). The data is `https://raw.githubusercontent.com/typst/codex/v<codex version>/src/modules/sym.txt`. Record both in `DECISIONS.md`. `scripts/symbols.mjs` does these downloads; CI never runs it.
+- [x] `parseSymTxt` rules (the format of codex 0.3.0):
   1. Skip empty lines and lines whose trimmed text starts with `//`. Remove a trailing comment: whitespace followed by `//` to the end of the line.
   2. A line `@deprecated: …` marks the next symbol line as deprecated. Deprecated symbols are left out. A deprecation before a base symbol also drops all its variants.
   3. A line ending in `{` opens a submodule; its name becomes a prefix (`gender {` gives `gender.`). A line `}` closes it.
   4. A line whose trimmed text starts with `.` is a variant: its name is the current base name plus that text (`.r` under `arrow` gives `arrow.r`). Any other line starts a new base symbol: `<name>` or `<name> <value>`.
   5. Only entries with a value are output.
   6. Values: `\u{HEX}` becomes that code point; `\vs{text}` becomes U+FE0E; `\vs{emoji}` becomes U+FE0F; `\vs{N}` becomes U+FE00 + N − 1.
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `scripts/symbols.test.ts`, on the generated `src/app/editor/symbols.json`:
     - it has exactly 1,189 entries;
     - it contains `['arrow.r', '→']`, `['alpha', 'α']`, `['paren.r', ')']`, `['brace.r', '}']`, `['space.nobreak', ' ']`, `['gt.closed', '⊳']`, `['gender.female', '♀︎']`, `['control.dc.one', '␑']`, `['slash', '/']` and `['infinity', '∞']`;
@@ -131,9 +131,9 @@ export function openSymbolPicker(insert: (text: string) => void): Promise<void>;
   - `symbols.spec.ts`:
     - `sym completions`: type `$ sym.arrow.` and the list contains `arrow.r` with its glyph.
     - `symbol picker inserts`: open `dialog-symbols` (palette command "Insert symbol…" if M4-T04 is done, else the editor corner-strip button), search `infinity`, click it; the editor contains `#sym.infinity`.
-- [ ] Run `npm run symbols` to generate `symbols.json`, then run the tests and see them pass. (`symbolInsertText`: inside math, meaning an odd count of `$` not preceded by `\`, or right after `#`, insert `sym.<name>`; otherwise `#sym.<name>`.)
-- [ ] Copy the Apache-2.0 licence text for codex to `public/LICENSES/codex-Apache-2.0.txt`. `symbols.json` loads only through dynamic `import()`.
-- [ ] Checks (all five). Record, then commit: `feat(editor): symbol data, sym completions and symbol picker [M4-T02]`
+- [x] Run `npm run symbols` to generate `symbols.json`, then run the tests and see them pass. (`symbolInsertText`: inside math, meaning an odd count of `$` not preceded by `\`, or right after `#`, insert `sym.<name>`; otherwise `#sym.<name>`.)
+- [x] Copy the Apache-2.0 licence text for codex to `public/LICENSES/codex-Apache-2.0.txt`. `symbols.json` loads only through dynamic `import()`.
+- [x] Checks (all five). Record, then commit: `feat(editor): symbol data, sym completions and symbol picker [M4-T02]`
 
 **Done when:** the tests pass; `symbols.json` is in a lazy chunk.
 

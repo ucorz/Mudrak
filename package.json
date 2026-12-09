@@ -16,7 +16,8 @@
     "icons": "node scripts/make-icons.mjs",
     "check:dist": "node scripts/check-dist.mjs",
     "fonts:fetch": "node scripts/fetch-fonts.mjs",
-    "fonts:manifest": "node scripts/font-manifest.mjs"
+    "fonts:manifest": "node scripts/font-manifest.mjs",
+    "symbols": "node scripts/symbols.mjs"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",

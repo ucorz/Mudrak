@@ -53,14 +53,23 @@ const cursorOf = (state: EditorState) => {
   return { line: line.number, col: Array.from(line.text.slice(0, head - line.from)).length + 1 };
 };
 
-// The corner strip under the editor: the wrap switch, and the History clock when `onHistory` is given.
-function wrapToggle(el: HTMLElement, onToggle: (on: boolean) => void, onHistory?: () => void): HTMLInputElement {
+// The corner strip under the editor: the wrap switch, the symbol picker's button, and the History
+// clock when `onHistory` is given.
+function cornerStrip(el: HTMLElement, onToggle: (on: boolean) => void, onSymbols: () => void, onHistory?: () => void): { input: HTMLInputElement; symbols: HTMLButtonElement } {
   const strip = document.createElement('div');
   strip.className = 'corner-strip editor-corner';
   strip.innerHTML =
     '<label class="control-pill-toggle switch-toggle" data-testid="wrap-toggle">' +
     '<input class="visually-hidden" type="checkbox" role="switch" />' +
     '<span class="switch-track" aria-hidden="true"></span><span>Wrap text</span></label>';
+  const symbols = document.createElement('button');
+  symbols.type = 'button';
+  symbols.className = 'icon-toggle symbols-toggle';
+  symbols.setAttribute('aria-label', 'Insert symbol');
+  symbols.title = 'Insert symbol';
+  symbols.innerHTML = '<span aria-hidden="true">Ω</span>';
+  symbols.addEventListener('click', onSymbols);
+  strip.prepend(symbols);
   if (onHistory) {
     const clock = document.createElement('button');
     clock.type = 'button';
@@ -74,7 +83,7 @@ function wrapToggle(el: HTMLElement, onToggle: (on: boolean) => void, onHistory?
   el.after(strip);
   const input = strip.querySelector('input') as HTMLInputElement;
   input.addEventListener('change', () => onToggle(input.checked));
-  return input;
+  return { input, symbols };
 }
 
 // `onImage` saves an image pasted or dropped into the editor and returns the text to insert (spec
@@ -165,7 +174,17 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
     view.dispatch({ effects: completion.reconfigure(typstCompletion) });
   }, () => undefined);
 
-  const toggle = wrapToggle(el, on => api.setWrap(on), opts.onHistory);
+  // The symbol picker (M4-T02) and its data are lazy chunks. The chosen name goes in as `sym.<name>`
+  // or `#sym.<name>`, as the text before the cursor needs, and the editor takes the focus back.
+  const openSymbols = () => void Promise.all([import('../dialogs/symbols'), import('./symbol-insert')]).then(([picker, insert]) => picker.openSymbolPicker(name => {
+    const { from, to } = view.state.selection.main;
+    const line = view.state.doc.lineAt(from);
+    const text = insert.symbolInsertText(line.text.slice(0, from - line.from), name);
+    view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, scrollIntoView: true, userEvent: 'input' });
+    view.focus();
+  }), () => undefined);
+  const corner = cornerStrip(el, on => api.setWrap(on), openSymbols, opts.onHistory);
+  const toggle = corner.input;
   toggle.checked = wrapOn;
 
   const api: EditorApi = {
@@ -217,6 +236,7 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
     },
     setReadOnly(on) {
       readOnlyOn = on;
+      corner.symbols.disabled = on;
       view.dispatch({ effects: readOnly.reconfigure(EditorState.readOnly.of(on)) });
     },
     rename(from, to) {

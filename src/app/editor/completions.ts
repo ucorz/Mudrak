@@ -6,7 +6,7 @@ import { snippetsAt } from './snippets';
 // Autocomplete for Typst (spec §9.1, M4-T01): project paths, package specs, sym.* names and snippets,
 // from one source. The editor loads this chunk lazily, with the language.
 
-// `symbols` gives [name, character] pairs; M4-T02 supplies it.
+// `symbols` gives [name, character] pairs; without it they come from the generated symbol data.
 export interface CompletionDeps {
   files(): string[];
   currentFile(): string;
@@ -25,8 +25,11 @@ async function packageOptions(specs: Promise<string[]>, prefix: string): Promise
   return [...new Set(await specs)].filter(spec => spec.startsWith(prefix)).sort(az).map(label => ({ label, type: 'namespace' }));
 }
 
+// The symbol data (M4-T02) is a lazy chunk of its own, loaded the first time `sym.` is typed.
+const loadSymbols = () => import('./symbols.json').then(m => m.default as [string, string][]);
+
 async function symbolOptions(deps: CompletionDeps, prefix: string): Promise<Completion[]> {
-  const symbols = deps.symbols ? await deps.symbols().catch(() => []) : [];
+  const symbols = await (deps.symbols ?? loadSymbols)().catch(() => []);
   return symbols.filter(([name]) => name.startsWith(prefix)).map(([label, detail]) => ({ label, detail, type: 'constant' }));
 }
 

@@ -76,8 +76,14 @@ describe('typstCompletions', () => {
     expect(await complete('#image("nothing')).toBeNull();
   });
 
-  it('leaves sym names to the symbol data, when there is any', async () => {
-    expect(await complete('$ sym.ar')).toBeNull();
+  it('offers sym names with their glyphs from the symbol data (M4-T02)', async () => {
+    const r = await complete('$ sym.arrow.');
+    expect(r?.from).toBe(6);
+    expect(r?.options.map(o => [o.label, o.detail])).toContainEqual(['arrow.r', '→']);
+    expect(r?.options.every(o => o.label.startsWith('arrow.'))).toBe(true);
+  });
+
+  it('takes the symbol list it is given', async () => {
     const r = await complete('$ sym.ar', deps({ symbols: () => Promise.resolve([['arrow', '→'], ['arrow.l', '←'], ['beta', 'β']]) }));
     expect(r?.from).toBe(6);
     expect(r?.options.map(o => [o.label, o.detail])).toEqual([['arrow', '→'], ['arrow.l', '←']]);
