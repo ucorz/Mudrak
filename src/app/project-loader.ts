@@ -75,21 +75,46 @@ export async function createUntitled(store: ProjectStore): Promise<Project> {
 
 // What the page opens at startup: the stored project with its folders, or, when storage fails, the
 // template unsaved with the warning to show (a full disk, or a browser that blocks storage).
-export async function openForBoot(store: ProjectStore | null, base: string): Promise<{
+// A share link (M4-T08) is taken off the address at startup, so a reload doesn't open it again.
+export function takeShareHash(win: Pick<Window, 'location' | 'history'>): string | null {
+  const { hash, pathname, search } = win.location;
+  if (!hash.startsWith('#share=')) return null;
+  win.history.replaceState(null, '', pathname + search);
+  return hash;
+}
+
+// A share link's text, or null when the link is damaged or too large. The decoder loads only here.
+async function sharedText(shareHash: string): Promise<string | null> {
+  const { decodeShare, readShareHash } = await import('../core/share');
+  return decodeShare(readShareHash(shareHash) ?? '').catch(() => null);
+}
+
+// `shareHash` (M4-T08) opens a new project "Shared document" with the link's text as main.typ: it is
+// never synced (origin 'link', sync off). A damaged link says so, and the last project opens instead.
+export async function openForBoot(store: ProjectStore | null, base: string, shareHash: string | null = null): Promise<{
   projectId: ProjectId | null; name: string; mainFile: string; files: (FileEntry | NewFile)[]; folders: string[]; warning: string | null;
 }> {
   let failure: unknown = null;
+  const shared = shareHash ? await sharedText(shareHash) : null;
+  const sharedDoc = { name: 'Shared document', mainFile: 'main.typ', files: [{ path: 'main.typ', text: shared ?? '' }] };
   if (store) {
-    const opened = await openStartupProject(store, base).catch((err: unknown) => {
+    const start = async () => {
+      if (shared === null) return openStartupProject(store, base);
+      const project = await store.createProject({ ...sharedDoc, origin: 'link' });
+      setSetting(SETTINGS_KEYS.currentProject, project.id);
+      return { project, files: await store.listFiles(project.id) };
+    };
+    const opened = await start().catch((err: unknown) => {
       failure = err;
       return null;
     });
     if (opened) {
       const { project } = opened;
-      return { projectId: project.id, name: project.name, mainFile: project.mainFile, files: opened.files, folders: await store.listFolders(project.id), warning: null };
+      const warning = shareHash && shared === null ? MSG.shareInvalid : null;
+      return { projectId: project.id, name: project.name, mainFile: project.mainFile, files: opened.files, folders: await store.listFolders(project.id), warning };
     }
   }
-  return { projectId: null, folders: [], warning: isStorageFull(failure) ? MSG.storageFull : MSG.storageBlocked, ...(await openUnsaved(base)) };
+  return { projectId: null, folders: [], warning: isStorageFull(failure) ? MSG.storageFull : MSG.storageBlocked, ...(shared === null ? await openUnsaved(base) : sharedDoc) };
 }
 
 // Without storage (a browser that blocks IndexedDB) the template is opened unsaved.

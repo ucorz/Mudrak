@@ -363,18 +363,18 @@ New messages:
 - `shareInvalid: "This share link is damaged or too large, so it wasn't opened."`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests (`share.test.ts`; Node has `CompressionStream` with `deflate-raw`):
+- [x] Brief.
+- [x] Write the failing tests (`share.test.ts`; Node has `CompressionStream` with `deflate-raw`):
   - round trip for `= Hello` and for `नमस्ते 😀`;
   - the payload matches `/^[A-Za-z0-9_-]+$/`;
   - `rejects oversized share payloads`: a payload of 32,001 characters fails with `too-long` before any decoding; a payload made in the test by deflating 2 MiB of `a` with `CompressionStream('deflate-raw')` and base64url-encoding it (short, but it inflates past 1 MiB) fails with `too-large`, and decoding stops reading once it passes `LIMITS.shareMaxBytes`;
   - `'!!!'` fails with `invalid`;
   - `readShareHash('#share=abc')` is `'abc'`; `readShareHash('#other')` is `null`;
   - `shareUrl('https://ucorz.github.io/Mudrak/#x', 'abc')` is `'https://ucorz.github.io/Mudrak/#share=abc'`.
-- [ ] Run them and see them fail. Implement. Decoding checks the length first, then base64url, then inflates with `DecompressionStream('deflate-raw')` while counting bytes, then decodes UTF-8 with `fatal: true`.
-- [ ] `share-ui.ts`: `btn-share` in the dock copies `shareUrl(…)` for a single-file project and shows `MSG.shareCopied`; it shows `MSG.shareMultiFile` or `MSG.shareTooLong` otherwise. On startup, if the hash holds `#share=`, decode it and create a project named "Shared document" (origin `'link'`, sync off) with the text as `main.typ`, then clear the hash with `history.replaceState`. On `ShareError`, show `MSG.shareInvalid` and open the last project instead. Register the command "Copy share link" if M4-T04 is done.
-- [ ] Write `share.spec.ts` (Chromium, with clipboard permissions): copy a link from a one-file project; open it in a new page; a project "Shared document" opens with the same text; the address bar has no hash afterwards. Also `damaged link shows a message`: open `./#share=!!!` and see `MSG.shareInvalid`.
-- [ ] Checks (all five). Record, then commit: `feat(share): share links for single-file documents [M4-T08]`
+- [x] Run them and see them fail. Implement. Decoding checks the length first, then base64url, then inflates with `DecompressionStream('deflate-raw')` while counting bytes, then decodes UTF-8 with `fatal: true`.
+- [x] `share-ui.ts`: `btn-share` in the dock copies `shareUrl(…)` for a single-file project and shows `MSG.shareCopied`; it shows `MSG.shareMultiFile` or `MSG.shareTooLong` otherwise. On startup, if the hash holds `#share=`, decode it and create a project named "Shared document" (origin `'link'`, sync off) with the text as `main.typ`, then clear the hash with `history.replaceState`. On `ShareError`, show `MSG.shareInvalid` and open the last project instead. Register the command "Copy share link" if M4-T04 is done.
+- [x] Write `share.spec.ts` (Chromium, with clipboard permissions): copy a link from a one-file project; open it in a new page; a project "Shared document" opens with the same text; the address bar has no hash afterwards. Also `damaged link shows a message`: open `./#share=!!!` and see `MSG.shareInvalid`.
+- [x] Checks (all five). Record, then commit: `feat(share): share links for single-file documents [M4-T08]`
 
 **Done when:** the tests pass; shared projects are never synced.
 

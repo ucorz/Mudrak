@@ -6,7 +6,8 @@ import { createIdbStore } from '../storage/idb-store';
 import { MSG } from '../core/messages';
 import type { Diagnostic } from '../core/types';
 import type { CompileResult, EngineClient } from '../engine/client';
-import { compileWithPackages, createAutosave, createUntitled, openForBoot, openInEngine, openStartupProject, saveOnLeave, untitledName } from './project-loader';
+import { encodeShare } from '../core/share';
+import { compileWithPackages, createAutosave, createUntitled, openForBoot, openInEngine, openStartupProject, saveOnLeave, takeShareHash, untitledName } from './project-loader';
 
 // Moved out of main.ts in M4-T03, unchanged: hiding the page saves, and leaving it with a save
 // pending asks first.
@@ -123,6 +124,44 @@ describe('openForBoot', () => {
     const opened = await openForBoot(null, 'http://127.0.0.1:9/');
     expect(opened).toMatchObject({ projectId: null, folders: [], warning: MSG.storageBlocked });
     expect(opened.files.length).toBeGreaterThan(0);
+  });
+
+  // M4-T08: a share link opens as a new project, never synced; a damaged one says so.
+  it('opens a share link as a new project "Shared document" that is never synced', async () => {
+    const store = createIdbStore(await openMudrakDb(`mudrak-boot-${Math.random()}`));
+    await store.createProject({ name: 'P', origin: 'new', mainFile: 'main.typ', files: [{ path: 'main.typ', text: 'x' }] });
+    const opened = await openForBoot(store, 'http://localhost/', `#share=${await encodeShare('= Shared\nनमस्ते')}`);
+    expect(opened).toMatchObject({ name: 'Shared document', mainFile: 'main.typ', folders: [], warning: null });
+    expect(opened.files.map(f => [f.path, f.text])).toEqual([['main.typ', '= Shared\nनमस्ते']]);
+    expect(await store.getProject(opened.projectId ?? '')).toMatchObject({ origin: 'link', sync: { enabled: false } });
+  });
+
+  it('opens the last project and says so when the share link is damaged', async () => {
+    const store = createIdbStore(await openMudrakDb(`mudrak-boot-${Math.random()}`));
+    const project = await store.createProject({ name: 'P', origin: 'new', mainFile: 'main.typ', files: [{ path: 'main.typ', text: 'x' }] });
+    expect(await openForBoot(store, 'http://localhost/', '#share=!!!')).toMatchObject({ projectId: project.id, name: 'P', warning: MSG.shareInvalid });
+    expect((await store.listProjects()).map(p => p.name)).toEqual(['P']);
+  });
+
+  it('opens a share link unsaved when storage is blocked', async () => {
+    const opened = await openForBoot(null, 'http://127.0.0.1:9/', `#share=${await encodeShare('= Shared')}`);
+    expect(opened).toMatchObject({ projectId: null, name: 'Shared document', mainFile: 'main.typ', warning: MSG.storageBlocked });
+    expect(opened.files.map(f => [f.path, f.text])).toEqual([['main.typ', '= Shared']]);
+  });
+});
+
+describe('takeShareHash', () => {
+  it('takes a share hash off the address, so a reload opens it only once', () => {
+    const replaceState = vi.fn();
+    const win = { location: { hash: '#share=abc', pathname: '/Mudrak/', search: '?e2e=1' }, history: { replaceState } };
+    expect(takeShareHash(win as never)).toBe('#share=abc');
+    expect(replaceState).toHaveBeenCalledWith(null, '', '/Mudrak/?e2e=1');
+  });
+
+  it('leaves any other hash alone', () => {
+    const replaceState = vi.fn();
+    expect(takeShareHash({ location: { hash: '#other', pathname: '/', search: '' }, history: { replaceState } } as never)).toBeNull();
+    expect(replaceState).not.toHaveBeenCalled();
   });
 });
 

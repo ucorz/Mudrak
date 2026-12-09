@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-09 M4-T08 — Claude Code / Opus 5.5
+- Done: share links. The dock's Share button (`btn-share`, palette "Copy share link") copies a `#share=…` link for a one-file project (deflate-raw, base64url, at most 32,000 characters); a project with more files is told to export a zip. Opening a link creates "Shared document" (origin `link`, never synced) and takes the hash off the address; a damaged or oversized link opens the last project with a message, and inflation stops at 1 MiB. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/08-M4-T08.patch` (after 07), message `feat(share): share links for single-file documents [M4-T08]`.
+- Files: src/core/{share.ts,share.test.ts,messages.ts}, src/app/{share-ui.ts,project-loader.ts,project-loader.test.ts,pdf-export.ts,main.ts}, tests/e2e/share.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (650 passed), lint ok, build ok, check:dist ok (initial JS 149.1 of 150 KB; the share codec is a 0.8 KB lazy chunk); `BASE_PATH=/Mudrak/` e2e all five: 504 passed, 16 skipped, 0 failed (this run also confirms M4-H1: `offline before the engine is cached` passed).
+- Decisions: four `M4-T08` lines. **For the owner: 0.9 KB of initial JS is left** for M4-T05, T09, T10 and T11.
+- Open / next: M4-T10 (OS file handlers). M4-T09 (live folders) is tier 3.
+
 ## 2026-12-09 M4-H1 — Claude Code / Opus 5.5
 - Done: an engine start that fails right after the network returns is tried again (after 1, 3 and 6 s) before the dock says the engine failed. The `online` event can come before requests go through, and the single immediate restart then failed for good (an older race, also on `7cdab06`; M4 timing made the e2e test hit it). **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/07-M4-H1.patch` (after 06), message `fix(engine): try the start again when it fails right after going online [M4-H1]`.
 - Files: src/app/engine-offline.ts, src/app/engine-offline.test.ts; DECISIONS.md, handoff.md.

@@ -29,7 +29,7 @@ import { mountTabs, type TabsApi } from './editor/tabs';
 import { type LayoutApi, mountLayout } from './layout';
 import { setMessageElement, showMessage } from './message';
 import { type PreviewApi, mountPreview } from './preview/preview';
-import { createAutosave, openForBoot, saveOnLeave } from './project-loader';
+import { createAutosave, openForBoot, saveOnLeave, takeShareHash } from './project-loader';
 import { connectProjectEngine } from './project-engine';
 import { safeStore, setSetting } from './settings';
 import { listenForShortcuts } from './shortcut-listener';
@@ -105,9 +105,9 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   const { opened, store, askPersistence, openStorage } = storage;
   exposeTestHook({ store });
   const early = await stealIfAsked(saved);
-  // The project used last, or "Academic Paper" on a first visit (spec §9.5). A browser that blocks
-  // IndexedDB still gets the template, unsaved, with a warning.
-  const project = await openForBoot(store, absolute(import.meta.env.BASE_URL));
+  // A share link's document, else the project used last, or "Academic Paper" on a first visit (spec
+  // §9.4, §9.5). A browser that blocks IndexedDB still gets it, unsaved, with a warning.
+  const project = await openForBoot(store, absolute(import.meta.env.BASE_URL), takeShareHash(window));
   if (project.warning) showMessage(project.warning);
   // Another tab editing this project makes this one read-only, with "Edit here instead".
   const lock = await takeProjectLock(project.projectId, early);
@@ -262,7 +262,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
 
   const exportPdf = mountPdfExport({
     dockActions: ui.dockActions, client, mainFile: () => session.mainFile(), projectName: project.name,
-    exporter, framed, notify: showMessage, failure: MSG.engineFailed, preview: view,
+    exporter, framed, notify: showMessage, failure: MSG.engineFailed, preview: view, share: { files: () => paths, text: path => session.text(path) },
   });
 
   status.setText(mainText);

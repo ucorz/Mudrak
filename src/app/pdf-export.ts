@@ -6,9 +6,10 @@ import { type ImageChoice, mountExportDialog } from './dialogs/export';
 import { downloadBlob, slugify } from './download';
 import type { ProjectExporter } from './export-project';
 import type { PreviewApi } from './preview/preview';
+import { mountShareButton, type ShareSource } from './share-ui';
 
-// PDF of the main file, downloaded as <project-slug>.pdf (spec §6.8), and the Export dialog in the
-// dock. A document with errors gives no PDF, and the message names the first error. Moved out of
+// PDF of the main file, downloaded as <project-slug>.pdf (spec §6.8), and the dock's Share button and
+// Export dialog. A document with errors gives no PDF, and the message names the first error. Moved out of
 // main.ts to keep that file short.
 
 // An export waits behind the compile in the worker, so the watchdog's restart (a compile that ran
@@ -22,6 +23,7 @@ export function mountPdfExport(deps: {
   dockActions: HTMLElement; client: EngineClient; mainFile(): string; projectName: string;
   exporter: ProjectExporter | null; framed: boolean; notify(text: string): void; failure: string;
   preview: Pick<PreviewApi, 'currentPage' | 'pageSizes'>;   // the pages for PNG and SVG export (M4-T06)
+  share: ShareSource;   // the project's files and texts, for a share link (M4-T08)
 }): () => Promise<void> {
   const exportPdf = async () => {
     if (deps.framed) return;
@@ -48,6 +50,7 @@ export function mountPdfExport(deps: {
     }
   };
   const { exporter } = deps;
+  mountShareButton(deps.dockActions, deps.share, deps.notify);
   const dialog = mountExportDialog(deps.dockActions, {
     onPdf: () => void exportPdf(),
     ...(exporter ? { onZip: () => void exporter.zip(), onFile: () => void exporter.currentFile() } : {}),
