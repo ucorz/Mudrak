@@ -22,7 +22,7 @@ export const LIMITS = {
   packageMaxBytes: 30 * MiB, packagesPerProject: 50, packageBytesPerProject: 200 * MiB,
   shareMaxChars: 32000, shareMaxBytes: 1 * MiB,
 } as const;
-export const TIMING = { autosaveMs: 400, compileDebounceMs: 300, compileTimeoutMs: 20000, autoCompilePauseAfterKills: 3, navigationTimeoutMs: 3000, folderPollMs: 5000, safeModeResetMs: 10000 } as const;
+export const TIMING = { autosaveMs: 400, compileDebounceMs: 300, compileTimeoutMs: 20000, autoCompilePauseAfterKills: 3, navigationTimeoutMs: 3000, folderPollMs: 5000, safeModeResetMs: 10000, engineRestartMs: 30000, packageStallMs: 30000 } as const;
 export const HISTORY = { minIntervalMs: 120000, maxPerFile: 50, maxAgeDays: 30 } as const;
 export const TRASH = { maxAgeDays: 30 } as const;
 export const SYNC = { autoSyncDelayMs: 5000, focusResyncMs: 60000, resumableThresholdBytes: 5 * MiB, retryAttempts: 6, retryBaseMs: 1000, retryMaxMs: 32000, tokenMarginS: 120 } as const;

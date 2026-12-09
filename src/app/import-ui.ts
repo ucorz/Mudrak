@@ -7,10 +7,12 @@ import { runImport, type ImportReport } from '../import/run';
 import { createZipClient, type ZipClient } from '../import/zip-client';
 import { isStorageFull } from '../storage/errors';
 import type { ProjectStore } from '../storage/project-store';
+import type { BusyTracker } from './busy';
 import { askNameConflict } from './dialogs/name-conflict';
 import { showImportReport } from './dialogs/import-report';
 import { imageExtension, pastedImageName } from './editor/paste-image';
 import type { MenuItem } from './explorer/context-menu';
+import type { ProjectOffline } from './project-offline';
 
 // Importing (spec §7.2): the Import menu's three pickers, a drop anywhere on the window, and images
 // pasted into the editor. A folder or a zip becomes a new project; plain files go into the open
@@ -24,6 +26,9 @@ export interface ImportDeps {
   imported(report: ImportReport): Promise<void>;     // after an import into the open project
   openProject(id: ProjectId): void;
   notify(text: string): void;
+  offline?: Pick<ProjectOffline, 'afterImport'>;     // downloads the packages an import brings, for the report (M3-T06)
+  busy?: BusyTracker;                                // a reload waits while an import runs (spec §8.2)
+  openFonts?(): void;                                // the Fonts dialog, from the report's fonts line (M3-T07)
 }
 
 const SUPPORTS_FOLDERS = typeof HTMLInputElement !== 'undefined' && 'webkitdirectory' in HTMLInputElement.prototype;
@@ -61,12 +66,15 @@ export function mountImport(deps: ImportDeps): { menu: MenuItem[]; drop(dt: Data
     });
     const report = await runImport(plan, { kind: 'existing', projectId: deps.projectId, folder, onConflict: askNameConflict }, { store: deps.store });
     await deps.imported(report);
-    showImportReport(report, await mainChoices(report, () => deps.imported(report)));
+    const packages = report.imported > 0 ? await deps.offline?.afterImport(report.projectId) : undefined;
+    // The fonts line opens the Fonts dialog, which shows the open project: so only for an import into it.
+    showImportReport(report, { ...(await mainChoices(report, () => deps.imported(report))), ...(packages ? { packages } : {}), ...(deps.openFonts ? { onFonts: deps.openFonts } : {}) });
   }
   async function asProject(entries: ImportEntry[], fallbackName: string): Promise<void> {
     const plan = planImport(entries);
     const report = await runImport(plan, { kind: 'new', name: plan.projectName ?? fallbackName }, { store: deps.store });
-    showImportReport(report, { onOpen: () => deps.openProject(report.projectId), ...(await mainChoices(report, async () => undefined)) });
+    const packages = report.imported > 0 ? await deps.offline?.afterImport(report.projectId) : undefined;
+    showImportReport(report, { onOpen: () => deps.openProject(report.projectId), ...(await mainChoices(report, async () => undefined)), ...(packages ? { packages } : {}) });
   }
   // The report's "Change" for the main file: any .typ file of the project.
   async function mainChoices(report: ImportReport, changed: () => Promise<void>) {
@@ -74,7 +82,10 @@ export function mountImport(deps: ImportDeps): { menu: MenuItem[]; drop(dt: Data
     const onChangeMain = (path: string) => void deps.store.updateProject(report.projectId, { mainFile: path }).then(changed).catch(failed);
     return { mainChoices: paths, onChangeMain };
   }
-  const run = (work: () => Promise<void>) => void work().catch(failed);
+  const run = (work: () => Promise<void>) => {
+    const end = deps.busy?.begin('import');
+    void work().catch(failed).finally(() => end?.());
+  };
 
   const files = picker('', false, input => run(() => intoProject(collectFromFiles(input.files ?? []))));
   const folderInput = picker('', true, input => run(() => asProject(collectFromFiles(input.files ?? []), 'Imported folder')));

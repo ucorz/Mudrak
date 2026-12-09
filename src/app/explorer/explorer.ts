@@ -1,5 +1,5 @@
 import './explorer.css';
-import type { ProjectId } from '../../core/types';
+import type { Project, ProjectId } from '../../core/types';
 import { basename, dirname, extname } from '../../core/paths';
 import type { ProjectStore } from '../../storage/project-store';
 import type { FileActions } from './actions';
@@ -31,7 +31,7 @@ const LATER: Record<string, string> = { outline: 'The outline arrives in a later
 const button = (id: string, label: string, icon: string) =>
   `<button type="button" class="icon-btn action-btn" data-testid="${id}">${SVG(icon)}<span class="action-label">${label}</span></button>`;
 
-export function mountExplorer(el: HTMLElement, opts: { projectName: string; projectId?: ProjectId | null; store: ProjectStore | null; onOpen(path: string): void; onSwitch(id: ProjectId): void; actions: SwitcherAction[]; fileActions: FileActions | null; importMenu: MenuItem[]; projectMenu: MenuItem[]; onTemplates?(): void }): ExplorerApi {
+export function mountExplorer(el: HTMLElement, opts: { projectName: string; projectId?: ProjectId | null; store: ProjectStore | null; onOpen(path: string): void; onSwitch(id: ProjectId): void; actions: SwitcherAction[]; fileActions: FileActions | null; importMenu: MenuItem[]; projectMenu: MenuItem[]; onTemplates?(): void; badge?(p: Project): Promise<string | null> }): ExplorerApi {
   const fileOps = opts.fileActions;
   el.innerHTML =
     '<div class="explorer">' +
@@ -58,7 +58,7 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; proj
   // Without storage there is one unsaved project, so the switcher is just its name.
   let switcher: ExplorerApi['switcher'] = null;
   if (opts.store) {
-    switcher = mountProjectSwitcher(host, opts.store, { currentId: opts.projectId ?? null, onSwitch: opts.onSwitch, actions: opts.actions });
+    switcher = mountProjectSwitcher(host, opts.store, { currentId: opts.projectId ?? null, name: opts.projectName, onSwitch: opts.onSwitch, actions: opts.actions, ...(opts.badge ? { badge: opts.badge } : {}) });
     void switcher.refresh();
   } else {
     const label = document.createElement('p');

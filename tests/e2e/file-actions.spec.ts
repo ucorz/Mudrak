@@ -77,6 +77,17 @@ test('delete moves to trash', async ({ page }) => {
   expect((await storedFiles(page))['other.typ']).toBe('= Other doc');
 });
 
+// WebKit hit-tested the preview's text layer (HTML inside each page's SVG) through the dock below it,
+// so with a long document the dock's buttons didn't get the mouse (M1's Reload). No `force` here.
+test('dock buttons take clicks over a long preview', async ({ page }) => {
+  await openWith(page, { 'main.typ': '#lorem(3000)', 'other.typ': '= Other doc' });
+  await expect(page.locator('[data-testid="page"] svg').first()).toBeVisible({ timeout: 60_000 });
+  await contextAction(page, 'other.typ', 'Delete');
+  await expect(dock(page)).toContainText(MSG.movedToTrash('other.typ'));
+  await dock(page).getByRole('button', { name: 'Undo' }).click({ timeout: 10_000 });
+  await expect(item(page, 'other.typ')).toBeVisible();
+});
+
 test('duplicate', async ({ page }) => {
   await openWith(page, FILES);
   await contextAction(page, 'other.typ', 'Duplicate');

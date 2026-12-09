@@ -96,4 +96,54 @@ describe('createSession', () => {
     await session.resync();
     expect(session.text('main.typ')).toBe('typed');
   });
+
+  // M3-T07: fonts register only when the engine opens a project, so a font change opens it again.
+  it('adding, replacing or removing a font file opens the project again instead', async () => {
+    const store = createIdbStore(await openMudrakDb(`mudrak-session-${Math.random()}`));
+    const project = await store.createProject({ name: 'P', origin: 'new', mainFile: 'main.typ', files: [{ path: 'main.typ', text: 'm' }] });
+    const id = project.id;
+    const calls: string[] = [];
+    const engine = { updateFile: (f: EngineFile) => { calls.push(`update ${f.path}`); }, removeFile: (path: string) => { calls.push(`remove ${path}`); } };
+    const session = createSession(
+      { projectId: id, mainFile: 'main.typ', files: await store.listFiles(id), folders: [] },
+      { store, engine, view: { showDoc: () => undefined, showTree: () => undefined }, reopen: async files => { calls.push(`reopen ${files.map(f => f.path).sort().join(' ')}`); } },
+    );
+    const font = (...bytes: number[]) => new Blob([new Uint8Array(bytes)]);
+    await store.writeBinary(id, 'fonts/A.otf', font(1));
+    await store.writeText(id, 'main.typ', 'm2');
+    await session.resync();
+    expect(calls).toEqual(['reopen fonts/A.otf main.typ']);
+    expect(session.text('main.typ')).toBe('m2');
+
+    calls.length = 0;
+    await store.writeBinary(id, 'fonts/A.otf', font(2));
+    await session.resync();
+    await store.writeText(id, 'main.typ', 'm3');
+    await session.resync();
+    await store.trashPath(id, 'fonts/A.otf');
+    await session.resync();
+    expect(calls).toEqual(['reopen fonts/A.otf main.typ', 'update main.typ', 'reopen main.typ']);
+  });
+
+  // Review M3 (Important 1): a changed file whose stored Blob can't be read (NotReadableError) made
+  // the resync reject, so the file action that called it failed and the engine missed the others.
+  it('sends a changed file it cannot read as empty, sends the rest, and names it', async () => {
+    const gone = Object.assign(new Blob([new Uint8Array([1])]), {
+      arrayBuffer: () => Promise.reject(new DOMException('The requested file could not be read.', 'NotReadableError')),
+    });
+    const files: { path: string; text?: string; blob?: Blob; sha256: string }[] = [{ path: 'main.typ', text: 'm', sha256: 'h1' }];
+    const store = { listFiles: async () => files, listFolders: async () => [], getProject: async () => ({ mainFile: 'main.typ' }) };
+    const calls: string[] = [];
+    const reported: string[][] = [];
+    const session = createSession({ projectId: 'p1', mainFile: 'main.typ', files: [...files], folders: [] }, {
+      store: store as never,
+      engine: { updateFile: (f: EngineFile) => { calls.push(`update ${f.path}${f.text !== undefined ? `=${f.text}` : ` (${f.bytes?.byteLength} bytes)`}`); }, removeFile: () => undefined },
+      view: { showDoc: () => undefined, showTree: () => undefined },
+      unreadable: paths => { reported.push(paths); },
+    });
+    files.push({ path: 'img.png', blob: gone, sha256: 'h2' }, { path: 'a.typ', text: 'a', sha256: 'h3' });
+    await session.resync();
+    expect(calls.sort()).toEqual(['update a.typ=a', 'update img.png (0 bytes)']);
+    expect(reported).toEqual([['img.png']]);
+  });
 });

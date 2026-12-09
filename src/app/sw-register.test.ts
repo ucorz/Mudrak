@@ -47,7 +47,7 @@ describe('service worker registration', () => {
 
   it('offers an update, and reloads once after Reload', async () => {
     const posted: unknown[] = [];
-    const fake = fakeContainer({ waiting: { postMessage: (m: unknown) => posted.push(m) } }, {});
+    const fake = fakeContainer({ active: { state: 'activated' }, waiting: { postMessage: (m: unknown) => posted.push(m) } }, {});
     const { d, calls } = deps(fake.container);
     await registerServiceWorker(d);
     expect(calls.updates).toHaveLength(1);
@@ -60,12 +60,62 @@ describe('service worker registration', () => {
 
   it('reloads at once when the new version is already active (another tab chose Reload first)', async () => {
     const posted: unknown[] = [];
-    const fake = fakeContainer({ waiting: { state: 'activated', postMessage: (m: unknown) => posted.push(m) } }, {});
+    const fake = fakeContainer({ active: { state: 'activated' }, waiting: { state: 'activated', postMessage: (m: unknown) => posted.push(m) } }, {});
     const { d, calls } = deps(fake.container);
     await registerServiceWorker(d);
     calls.updates[0]();
     expect(calls.reload).toBe(1);
     expect(posted).toEqual([]);
+  });
+
+  // A worker whose state the test moves on; each move fires its statechange listeners.
+  function fakeWorker() {
+    const listeners: (() => void)[] = [];
+    const worker = {
+      state: 'installing',
+      postMessage: () => undefined,
+      addEventListener: (_type: string, fn: () => void) => { listeners.push(fn); },
+      become: (state: string) => { worker.state = state; listeners.forEach(fn => fn()); },
+    };
+    return worker;
+  }
+
+  // Seen in Firefox under load (M3-CI): a first install claimed the page, so it was the controller,
+  // before its "installed" event reached the page; the page then offered it as an update.
+  it('a first install that takes control before its "installed" event is not an update', async () => {
+    const worker = fakeWorker();
+    const fake = fakeContainer({ installing: worker, waiting: null, active: null, addEventListener: () => undefined }, null);
+    const { d, calls } = deps(fake.container);
+    await registerServiceWorker(d);
+    (fake.container as unknown as { controller: object | null }).controller = worker;
+    fake.fire('controllerchange');
+    worker.become('installed');
+    expect(calls.updates).toHaveLength(0);
+    expect(calls.offline).toBe(1);
+  });
+
+  it('a first install already waiting when registration resolves is not an update', async () => {
+    const fake = fakeContainer({ installing: null, waiting: { state: 'installed', postMessage: () => undefined }, active: null }, null);
+    const { d, calls } = deps(fake.container);
+    await registerServiceWorker(d);
+    expect(calls.updates).toHaveLength(0);
+  });
+
+  it('a new version found while an older one is active is offered as an update', async () => {
+    const found: (() => void)[] = [];
+    const registration = {
+      installing: null as ReturnType<typeof fakeWorker> | null, waiting: null, active: { state: 'activated' },
+      addEventListener: (_type: string, fn: () => void) => { found.push(fn); },
+    };
+    const fake = fakeContainer(registration, { state: 'activated' });
+    const { d, calls } = deps(fake.container);
+    await registerServiceWorker(d);
+    const worker = fakeWorker();
+    registration.installing = worker;
+    found.forEach(fn => fn());
+    worker.become('installed');
+    expect(calls.updates).toHaveLength(1);
+    expect(calls.offline).toBe(0);
   });
 
   it('a registration the browser refuses is not an unhandled error', async () => {

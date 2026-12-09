@@ -1,6 +1,8 @@
+import { isFontPath } from '../core/font-packs';
 import type { ProjectId } from '../core/types';
 import type { EngineFile } from '../engine/protocol';
 import type { ProjectStore } from '../storage/project-store';
+import { engineFileOf } from './project-loader';
 
 // The project open in this page (M2-T07): the latest text of each text file, the file in the editor
 // and the main file. Every file action changes the store and then calls resync(), which reads the
@@ -23,14 +25,19 @@ export interface Session {
 }
 
 const under = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`);
+// The project's font files with their hashes, in one comparable string.
+const fontsIn = (hashes: Map<string, string>) => [...hashes].filter(([path]) => isFontPath(path)).map(([path, hash]) => `${path}:${hash}`).sort().join('\n');
 const az = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
-const toEngine = async (f: StoredFile): Promise<EngineFile> =>
-  f.text !== undefined ? { path: f.path, text: f.text } : { path: f.path, bytes: await (f.blob ?? new Blob([])).arrayBuffer() };
 
 export function createSession(
   init: { projectId: ProjectId | null; mainFile: string; files: StoredFile[]; folders: string[] },
   // `flush` saves the last keystrokes; a resync calls it first, so it never reads text older than the editor's.
-  deps: { store: ProjectStore | null; engine: { updateFile(f: EngineFile): void; removeFile(path: string): void }; view: SessionView; flush?(): Promise<void> },
+  // `reopen` opens the project in the engine again, for a change to its fonts (M3-T07).
+  // `unreadable` hears of changed files whose stored bytes can't be read; they go to the engine empty.
+  deps: {
+    store: ProjectStore | null; engine: { updateFile(f: EngineFile): void; removeFile(path: string): void }; view: SessionView;
+    flush?(): Promise<void>; reopen?(files: StoredFile[]): Promise<void>; unreadable?(paths: string[]): void;
+  },
 ): Session {
   const { store, engine, view } = deps;
   let mainFile = init.mainFile;
@@ -65,8 +72,22 @@ export function createSession(
       const id = init.projectId;
       const [files, folders, project] = await Promise.all([store.listFiles(id), store.listFolders(id), store.getProject(id)]);
       const next = new Map(files.map(f => [f.path, f.sha256]));
-      for (const path of known.keys()) if (!next.has(path)) engine.removeFile(path);
-      for (const file of files) if (known.get(file.path) !== file.sha256) engine.updateFile(await toEngine(file));
+      // Fonts register only when the engine opens a project, so a font added, replaced or removed
+      // opens it again; anything else goes file by file.
+      if (deps.reopen && fontsIn(known) !== fontsIn(next)) {
+        await deps.reopen(files);
+      } else {
+        for (const path of known.keys()) if (!next.has(path)) engine.removeFile(path);
+        // One file at a time: each one's bytes move to the worker before the next is read.
+        const unreadable: string[] = [];
+        for (const file of files) {
+          if (known.get(file.path) === file.sha256) continue;
+          const read = await engineFileOf(file);
+          engine.updateFile(read.file);
+          if (!read.readable) unreadable.push(file.path);
+        }
+        if (unreadable.length > 0) deps.unreadable?.(unreadable);
+      }
       take(files);
       mainFile = project?.mainFile ?? mainFile;
       // A moved file stays in the editor; a file that's gone gives way to the main file, or else

@@ -6,17 +6,21 @@ import './style.css';
 import './shell.css';
 import compilerWasmUrl from '@myriaddreamin/typst-ts-web-compiler/wasm?url';
 import rendererWasmUrl from '@myriaddreamin/typst-ts-renderer/wasm?url';
-import { SETTINGS_KEYS, TIMING } from '../core/constants';
+import { SETTINGS_KEYS } from '../core/constants';
 import { MSG } from '../core/messages';
+import { engineErrorText } from '../core/offline-state';
 import type { Diagnostic, ProjectId } from '../core/types';
 import { createEngineClient, type EngineClient } from '../engine/client';
-import { createCompileScheduler } from '../engine/scheduler';
 import { isStorageFull } from '../storage/errors';
 import { createChannel } from '../storage/locks';
+import { createBusyTracker } from './busy';
 import { mountChrome } from './chrome';
+import { createCompileControl } from './compile-control';
+import { watchEngineStart } from './engine-offline';
+import { setupInstallPrompt } from './install-prompt';
+import { mountOfflineStatus } from './offline-status';
 import { mountDiagnostics } from './diagnostics-view';
-import { mountExportDialog } from './dialogs/export';
-import { downloadBlob, slugify } from './download';
+import { downloadBlob } from './download';
 import type { ExplorerApi } from './explorer/explorer';
 import { isFramed, showFramedBanner } from './frame-guard';
 import { createEditor } from './editor/editor';
@@ -24,25 +28,37 @@ import { mountTabs, type TabsApi } from './editor/tabs';
 import { type LayoutApi, mountLayout } from './layout';
 import { setMessageElement, showMessage } from './message';
 import { type PreviewApi, mountPreview } from './preview/preview';
-import { createAutosave, engineFilesOf, openForBoot } from './project-loader';
+import { createAutosave, openForBoot } from './project-loader';
+import { connectProjectEngine } from './project-engine';
 import { safeStore, setSetting } from './settings';
-import { shortcutFor, type Shortcut } from './shortcuts';
+import { listenForShortcuts } from './shortcut-listener';
+import type { Shortcut } from './shortcuts';
 import { failureText, saveEditorImage } from './import-ui';
 import { warmUpOnce } from './offline-warm';
+import { mountPdfExport } from './pdf-export';
 import { mountProjectUi } from './project-ui';
 import { showOtherTabBanner, stealIfAsked, takeProjectLock } from './read-only';
 import { mountHistoryUi } from './history-ui';
 import { createSession } from './session';
+import { startSafeMode } from './safe-mode-ui';
+import { startNotices } from './notices-ui';
 import { openProjectStorage } from './storage-banners';
 import { mountStatus } from './status';
 import { registerServiceWorker, swEnabled } from './sw-register';
+import { showUpdateToast } from './update-toast';
 import { exposeTestHook } from './test-hook';
 
 document.documentElement.dataset.app = 'mudrak';
 mountChrome(document, safeStore());
+setupInstallPrompt(document.querySelector<HTMLButtonElement>('#btn-install'));
+// Compiles, imports and sync count as busy: an update never reloads in the middle of one (spec §8.2).
+const busy = createBusyTracker();
+const showUpdate = (onReload: () => void) => showUpdateToast(document, busy, onReload);
 const root = document.getElementById('app');
 const layout = root ? mountLayout(root) : null;
 if (layout) setMessageElement(layout.dockMessage);
+// Counted before anything else can crash; in safe mode nothing compiles or syncs by itself (spec §9.3).
+const safe = startSafeMode({ root, compile: () => actions?.compile() });
 
 // The worker resolves font URLs against the manifest URL, so every URL it gets is absolute.
 const absolute = (path: string) => new URL(path, document.baseURI).href;
@@ -52,7 +68,7 @@ const engine = createEngineClient({
   fontManifestUrl: absolute(`${import.meta.env.BASE_URL}fonts/manifest.json`),
 });
 const preview = layout ? mountPreview(layout.preview, engine, { onMessage: text => showMessage(text) }) : null;
-exposeTestHook({ engine, preview });
+exposeTestHook({ engine, preview, showUpdate });
 
 // Inside another site's frame the app says so and keeps export (and, later, Drive) off (spec §12.2).
 const framed = isFramed(window);
@@ -64,26 +80,16 @@ void registerServiceWorker({
   enabled: swEnabled(location.search),
   base: import.meta.env.BASE_URL,
   reload: () => location.reload(),
-  // M3-T02 replaces this with the update toast and adds the offline-ready indicator.
-  showUpdate: onReload => showMessage(MSG.updateReady, { label: 'Reload', run: onReload }),
+  showUpdate,
   showOfflineReady: () => undefined,
 });
 
-// Mod+Enter compiles now, Mod+S saves now and compiles, Mod+Shift+E exports a PDF (spec §9.6). The
-// listener runs from the start, in the capture phase: before CodeMirror (whose default keymap would
-// insert a blank line) and before the browser's own Save dialog, even while startup is still running.
 let actions: Record<Shortcut, () => void> | null = null;
-document.addEventListener('keydown', e => {
-  const shortcut = shortcutFor(e);
-  if (!shortcut) return;
-  e.preventDefault();
-  e.stopPropagation();
-  actions?.[shortcut]();
-}, true);
-
+listenForShortcuts(document, () => actions);
 
 async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Promise<void> {
   const status = mountStatus(ui.status);
+  const offline = mountOfflineStatus(ui.status, window);
   let explorer: ExplorerApi | null = null;
   // Other tabs hear about project changes and refresh their switcher (spec §8.5).
   let savedElsewhere: () => void = () => undefined;
@@ -115,19 +121,24 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     store,
     engine: client,
     flush: () => autosave.flush(),
+    reopen: files => projectEngine.open(files), unreadable: paths => projectEngine.reportUnreadable(paths),
     view: {
       showDoc: path => tabs?.showText(path),
       showTree(files, folders, main, open, moved) {
         tabs?.sync(files, moved);
         explorer?.show(files, folders, main);
         explorer?.select(tabs?.active() ?? open);
-        scheduler.schedule();
+        compiles.schedule();
       },
     },
   });
   // The engine gets the project before the editor takes keystrokes, so no edit can be overwritten
   // by the files read from storage.
-  client.openProject({ mainFile: session.mainFile(), files: await engineFilesOf(project.files) });
+  const projectEngine = connectProjectEngine({
+    db: opened?.db ?? null, store, projectId: project.projectId, offline, warm: () => compiles.schedule(true), engine: client, session, notify: showMessage,
+    flush: () => autosave.flush(), recompile: () => compiles.schedule(true), guard: run => compiles.guard(run),
+  });
+  await projectEngine.open(project.files);
 
   const autosave = createAutosave(text => {
     if (!store || !project.projectId || !session.openPath()) return Promise.resolve();
@@ -156,7 +167,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
       session.edit(text);
       status.setText(text);
       status.setSave('');
-      scheduler.schedule();
+      compiles.schedule();
       autosave.change(text);
     },
     onCursor: (line, col) => status.setCursor(line, col),
@@ -197,12 +208,13 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   const safety = opened && store && project.projectId && editing ? mountHistoryUi({
     db: opened.db, store, projectId: project.projectId, session, tabs: () => tabs, flush: () => autosave.flush(), notify: showMessage,
   }) : null;
+  const notices = startNotices({ root, db: opened?.db ?? null, store, projectId: project.projectId, editing, notify: showMessage });
   // The Explorer with the file and project actions, import, templates and project export.
   const projectUi = mountProjectUi({
     el: ui.explorer, store, projectId: project.projectId, projectName: project.name, editing, session,
-    base: absolute(import.meta.env.BASE_URL), switchTo, flush: () => autosave.flush(), openFile: path => void openFile(path), notify: showMessage, openStorage,
+    base: absolute(import.meta.env.BASE_URL), switchTo, flush: () => autosave.flush(), openFile: path => void openFile(path), notify: showMessage, copied: notices.copied, openStorage, offline: projectEngine.offline, engine: projectEngine,
     shownPath: () => tabs?.active() ?? session.openPath(),
-    ...(safety ? { openTrash: safety.openTrash } : {}),
+    ...(safety ? { openTrash: safety.openTrash } : {}), busy,
   });
   storage.booted();
   explorer = projectUi.explorer;
@@ -217,22 +229,21 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   // After the first successful compile the service worker stores the rest of the engine and fonts
   // (spec §8.1). M3-T02 shows the progress; e2e tests read it through the test hook.
   let warm: { done: number; total: number } | null = null;
-  const askWarmUp = warmUpOnce('serviceWorker' in navigator ? navigator.serviceWorker : undefined, p => { warm = p; });
+  const askWarmUp = warmUpOnce('serviceWorker' in navigator ? navigator.serviceWorker : undefined, p => { warm = p; offline.setWarm(p); });
   exposeTestHook({ warmProgress: () => warm });
   const diagnostics = summary && list ? mountDiagnostics(summary, list, d => editor.goTo(d.line, d.col)) : null;
-  const scheduler = createCompileScheduler({
-    debounceMs: TIMING.compileDebounceMs,
-    run: () => client.compile(session.mainFile()).catch((err: unknown) => {
-      showMessage(MSG.engineFailed);
-      throw err;
-    }),
+  // Compiles run under the watchdog; a stopped one restarts the engine and opens the project again.
+  const compiles = createCompileControl({
+    engine: client, safeMode: safe.on, busy, notify: showMessage, online: () => navigator.onLine,
+    compile: () => projectEngine.compile(), reopen: () => projectEngine.reopen(), stopped: () => view.holdPages(), restarted: () => engineStart(),
     onResult(result) {
       // Warnings never hide the preview; after errors the last good pages stay (spec §6.6, §6.7).
       view.show(result).then(() => {
+        safe.started();
         if (!firstPreview || result.pages.length === 0) return;
         firstPreview = false;
         performance.mark('mudrak:first-preview');
-      }, () => showMessage(MSG.engineFailed));
+      }, () => showMessage(engineErrorText(navigator.onLine)));
       if (result.ok) askWarmUp();
       diagnostics?.show(result.diagnostics);
       lastDiagnostics = result.diagnostics;
@@ -241,32 +252,28 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     },
   });
 
-  // PDF of the main file, downloaded as <project-slug>.pdf (spec §6.8). A document with errors gives
-  // no PDF, and the message names the first error.
-  const exportPdf = async () => {
-    if (framed) return;
-    try {
-      const bytes = await client.exportPdf(session.mainFile());
-      downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }), `${slugify(project.name)}.pdf`);
-    } catch (err) {
-      showMessage(err instanceof Error ? err.message : MSG.engineFailed);
-    }
-  };
-  const exportDialog = mountExportDialog(ui.dockActions, {
-    onPdf: () => void exportPdf(),
-    ...(exporter ? { onZip: () => void exporter.zip(), onFile: () => void exporter.currentFile() } : {}),
+  const exportPdf = mountPdfExport({
+    dockActions: ui.dockActions, client, mainFile: () => session.mainFile(), projectName: project.name,
+    exporter, framed, notify: showMessage, failure: MSG.engineFailed,
   });
-  if (framed) exportDialog.disable();
 
   status.setText(mainText);
-  client.ready.then(v => status.setTypst(v.typstVersion), () => showMessage(MSG.engineFailed));
-  scheduler.schedule(true);
+  const showTypst = () => void client.ready.then(v => status.setTypst(v.typstVersion), () => safe.started());
+  showTypst();
+  // Offline before the engine was stored: say so, and start it again when the network returns. The
+  // watchdog's restarts are watched the same way (compiles' `restarted`).
+  const engineStart = watchEngineStart({
+    engine: client, target: window, online: () => navigator.onLine, show: showMessage,
+    restarted: () => { view.engineRestarted(); showTypst(); },
+    reopen: () => projectEngine.reopen(),
+  });
+  compiles.schedule(true);
 
   actions = {
-    compile: () => scheduler.schedule(true),
+    compile: compiles.compileNow,
     save: () => {
       void autosave.flush().then(() => safety?.keeper.record(session.openPath(), 'save')).catch(() => undefined);
-      scheduler.schedule(true);
+      compiles.schedule(true);
     },
     exportPdf: () => void exportPdf(),
   };
@@ -283,5 +290,5 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
 }
 
 // e2e tests that open their own documents wait for `booted`, so startup can't replace them.
-const booted = layout && preview ? boot(layout, preview, engine).catch(() => showMessage(MSG.engineFailed)) : Promise.resolve();
+const booted = layout && preview ? boot(layout, preview, engine).catch(() => showMessage(engineErrorText(navigator.onLine))) : Promise.resolve();
 exposeTestHook({ booted });

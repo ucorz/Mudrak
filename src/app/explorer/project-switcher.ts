@@ -6,12 +6,14 @@ import { getSetting } from '../settings';
 // The project switcher at the top of the Explorer (spec §10): a button with the current project's
 // name that opens a menu of every project (newest first, the current one checked), then actions.
 // It follows the ARIA menu-button pattern. Names are user data, so they go in as textContent.
+// `name` is the open project's name, shown at once: reading the list takes a moment, and a button
+// with no text has no accessible name (axe caught it in that moment).
 
 export interface SwitcherAction { id: string; label: string; run(): void }
 
 const CHEVRON = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 
-export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts: { currentId?: ProjectId | null; onSwitch(id: ProjectId): void; actions: SwitcherAction[] }): { refresh(): Promise<void>; addAction(a: SwitcherAction): void } {
+export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts: { currentId?: ProjectId | null; name?: string; onSwitch(id: ProjectId): void; actions: SwitcherAction[]; badge?(p: Project): Promise<string | null> }): { refresh(): Promise<void>; addAction(a: SwitcherAction): void } {
   const actions = [...opts.actions];
   let projects: Project[] = [];
   el.innerHTML =
@@ -24,6 +26,7 @@ export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts:
   const name = el.querySelector<HTMLElement>('.switcher-name');
   const menu = el.querySelector<HTMLElement>('.switcher-menu');
   if (!toggle || !name || !menu) throw new Error('The project switcher could not be built.');
+  name.textContent = opts.name ?? '';
 
   // This page's project: the shared setting names whichever project a tab opened last (review M2-R).
   const current = () => opts.currentId ?? getSetting(SETTINGS_KEYS.currentProject) ?? projects[0]?.id ?? null;
@@ -41,8 +44,21 @@ export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts:
   const build = () => {
     const now = current();
     const rows: HTMLElement[] = projects.map(p => {
-      const row = item('menuitemradio', p.name, { projectId: p.id });
+      const row = item('menuitemradio', '', { projectId: p.id });
+      const label = document.createElement('span');
+      label.textContent = p.name;
+      row.append(label);
       row.setAttribute('aria-checked', String(p.id === now));
+      // A small note beside the name (M3-T06: offline readiness), filled in when it has been worked out.
+      const note = document.createElement('span');
+      note.className = 'switcher-badge';
+      note.dataset.testid = 'project-badge';
+      note.hidden = true;
+      row.append(note);
+      void opts.badge?.(p).then(text => {
+        note.textContent = text ?? '';
+        note.hidden = !text;
+      }, () => undefined);
       return row;
     });
     if (actions.length > 0) {

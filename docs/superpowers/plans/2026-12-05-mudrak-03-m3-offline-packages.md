@@ -103,8 +103,8 @@ export function setupInstallPrompt(btn: InstallButtonTarget | null, win?: Window
 New message: `engineOffline: "The Typst engine isn't downloaded yet. Connect to the internet once to finish setting up."`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `offline-state.test.ts`:
     - `missingPackages: ['@preview/a:1.0.0']` gives `{ kind: 'needs-packages', n: 1 }` whatever the other inputs;
     - `swActive: false` gives `hidden`;
@@ -117,15 +117,15 @@ New message: `engineOffline: "The Typst engine isn't downloaded yet. Connect to 
   - `pwa.spec.ts`:
     - `manifest is valid`: fetch `manifest.webmanifest`; `name` and `short_name` are `Mudrak`; `start_url` and `scope` are `./`; three icons exist and each URL returns 200.
     - `offline before the engine is cached`: open `./?e2e=1&sw=1` and wait for the controller; delete the engine cache with `caches.delete(…)` in `page.evaluate`; go offline; reload; `dock-message` shows `MSG.engineOffline`; typing in the editor works; go online; within 30 s a page SVG appears. Chromium only.
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - The app icon: `scripts/app-icon.svg` and `public/favicon.svg` hold the same mark, `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#34495e"/><path d="M16 46V18l16 16 16-16v28" fill="none" stroke="#ecf0f1" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><path d="M14 52h36" stroke="#ecf0f1" stroke-width="4" stroke-linecap="round"/></svg>`. Port `make-icons.mjs` (it uses Playwright's Chromium, already installed) and run `npm run icons`.
   - `manifest.webmanifest`: `name` and `short_name` `Mudrak`; `description` `Write, preview and export Typst documents in your browser. Works offline.`; `start_url` and `scope` `./`; `display` `standalone`; `background_color` and `theme_color` `#f5f5fa`; the three icons as in gati-chitra. No `file_handlers` yet (M4-T10).
   - Port `install-prompt.ts`, replacing "Gati-chitra" with "Mudrak" in its two messages. In `chrome.ts`, stop rendering `#btn-install` as `hidden`; `main.ts` calls `setupInstallPrompt`.
   - Update flow: `sw-register.ts`'s `showUpdate(onReload)` shows `toast-update` with `MSG.updateReady` and a `Reload` button. The button runs `await busy.whenIdle()`, then `onReload()`. The compile scheduler, the import pipeline and (later) sync wrap their work in `busy.begin(…)`.
   - `status-offline` shows `offlineLabel(offlineState(…))`, hidden when null. It updates on warm progress and on `online`/`offline` events. `missingPackages` is `[]` until M3-T06.
   - Engine offline: if the engine's `ready` rejects while `navigator.onLine` is false, show `MSG.engineOffline` in the dock and keep the editor working. On the next `online` event, create a new engine client and re-open the current project.
-- [ ] Checks (all five). Record, then commit: `feat(app): install prompt, update prompt and offline indicator [M3-T02]`
+- [x] Checks (all five). Record, then commit: `feat(app): install prompt, update prompt and offline indicator [M3-T02]`
 
 **Done when:** the tests pass; the update toast never reloads while `busy.isBusy()` is true.
 
@@ -150,16 +150,16 @@ export function packageUrl(spec: PackageSpec): string;         // PACKAGES.regis
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `scanPackageSpecs('#import "@preview/cetz:0.4.2": canvas\n#import "@preview/cetz:0.4.2"\n#import "@preview/fletcher:0.5.8" as f')` is `['@preview/cetz:0.4.2', '@preview/fletcher:0.5.8']`;
   - it ignores `@local/x:1.0.0`, `@preview/Bad:1.0.0` and `@preview/cetz:0.4`;
   - `parseSpec('@preview/cetz:0.4.2')` is `{ namespace: 'preview', name: 'cetz', version: '0.4.2' }`; `parseSpec('cetz')` is `null`;
   - `specKey` gives `'preview/cetz/0.4.2'`; `specFromKey('preview/cetz/0.4.2')` round-trips; `specString` gives `'@preview/cetz:0.4.2'`;
   - `packageUrl` gives `'https://packages.typst.org/preview/cetz-0.4.2.tar.gz'`.
-- [ ] Implement with the regular expression `/@preview\/([a-z0-9][a-z0-9-]*):(\d+\.\d+\.\d+)/g`. Pure functions; import only `src/core/constants.ts`.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `feat(core): package import scanner [M3-T03]`
+- [x] Implement with the regular expression `/@preview\/([a-z0-9][a-z0-9-]*):(\d+\.\d+\.\d+)/g`. Pure functions; import only `src/core/constants.ts`.
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `feat(core): package import scanner [M3-T03]`
 
 **Done when:** the tests pass.
 
@@ -209,11 +209,11 @@ New messages:
 - `packageLimit: 'This project uses more packages than Mudrak allows (50 packages or 200 MiB).'`
 
 **Steps:**
-- [ ] Brief.
-- [ ] `scripts/make-fixture-package.mjs`: write a deterministic ustar archive of `tests/fixtures/packages/hello/` with entries `typst.toml` and `lib.typ` (mode `0000644`, uid/gid 0, mtime 0, owner names empty, typeflag `0`, magic `ustar\0`, version `00`, checksum over the header with the checksum field as 8 spaces, written as 6 octal digits, NUL, space). Pad each file to 512 bytes, end with two zero blocks, and gzip with `zlib.gzipSync(tar, { level: 9 })` (Node writes a zero timestamp, so the output is the same on every run). Output: `tests/fixtures/packages/preview-hello-0.1.0.tar.gz`. Fixture content:
+- [x] Brief.
+- [x] `scripts/make-fixture-package.mjs`: write a deterministic ustar archive of `tests/fixtures/packages/hello/` with entries `typst.toml` and `lib.typ` (mode `0000644`, uid/gid 0, mtime 0, owner names empty, typeflag `0`, magic `ustar\0`, version `00`, checksum over the header with the checksum field as 8 spaces, written as 6 octal digits, NUL, space). Pad each file to 512 bytes, end with two zero blocks, and gzip with `zlib.gzipSync(tar, { level: 9 })` (Node writes a zero timestamp, so the output is the same on every run). Output: `tests/fixtures/packages/preview-hello-0.1.0.tar.gz`. Fixture content:
   - `typst.toml`: `[package]`, `name = "hello"`, `version = "0.1.0"`, `entrypoint = "lib.typ"`, `authors = ["Mudrak tests"]`, `license = "MIT"`, `description = "Test fixture"`.
   - `lib.typ`: `#let hello(name) = [Hello, #name!]`
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `tar.test.ts` (build archives in memory with a small helper in the test file):
     - the fixture tarball, gunzipped with `fflate.gunzipSync`, reads as `typst.toml` and `lib.typ` with the right bytes;
     - entries named `.`, `./` and directories (typeflag `5`) are skipped, and `./lib.typ` becomes `lib.typ`;
@@ -229,14 +229,14 @@ New messages:
     - `put` then `get` round-trips the blob, `size` and `imports`;
     - `fetchPackage` throws `PackageFetchError` with reason `not-found` on 404, `too-large` when `content-length` is over `LIMITS.packageMaxBytes` (without reading the body), `too-large` when the streamed body passes the limit, and `network` when `fetch` rejects;
     - `rejects a package with an unsafe path`: the stub scan returns `unsafe: ['../x']`, so the result is reason `unsafe` and nothing is stored.
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - `readTar`: read 512-byte headers until a zero block. The name is bytes 0–99, plus the ustar prefix (bytes 345–499) when present. Size is octal at bytes 124–135; the typeflag is byte 156. Handle typeflags `0` and NUL (file), `5` (directory, skip), `L` (GNU long name), `x` (pax, use `path=`) and `g` (skip). Run every path through `normalizeTarPath`.
   - `zip-core.ts` gets `scanPackageBytes(tarGz: Uint8Array): PackageScan`: `gunzipSync`, `readTar`, `scanPackageSpecs` over every `.typ` entry, the sum of entry sizes, and the unsafe list. The zip worker answers a `scanPackage` message with it.
   - `fetchPackage`: GET `packageUrl(spec)`; check `content-length` first, then count bytes while reading the body; scan; reject unsafe packages; return the blob and the scan.
-- [ ] Run `node scripts/make-fixture-package.mjs` once, and commit the generated tarball.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `feat(packages): package cache and fetcher [M3-T04]`
+- [x] Run `node scripts/make-fixture-package.mjs` once, and commit the generated tarball.
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `feat(packages): package cache and fetcher [M3-T04]`
 
 **Done when:** the tests pass; no package with an unsafe path can reach `PackageCache.put`.
 
@@ -277,8 +277,8 @@ export function createPackagesLoop(deps: {
 ```
 
 **Steps:**
-- [ ] Brief and scratch plan (a tier-3 task).
-- [ ] Write the failing tests:
+- [x] Brief and scratch plan (a tier-3 task).
+- [x] Write the failing tests:
   - `registry.test.ts` (a fake access model records `insertFile` calls; a fake context's `untar` calls back with fixed entries):
     - an added package resolves to `/@memory/packages/preview/hello/0.1.0` and inserts `…/lib.typ` and `…/typst.toml`;
     - a second `resolve` of the same spec doesn't untar again;
@@ -294,8 +294,8 @@ export function createPackagesLoop(deps: {
     - `fetches a package on first use`: a document with `#import "@preview/hello:0.1.0": hello` and `#hello("Typst")` compiles with no errors, and the request count to that URL is 1;
     - `reuses the cached package after reload`: reload; the document compiles with no new request to packages.typst.org;
     - `missing package offline shows a clear error`: `context.setOffline(true)`, a document imports `@preview/nope:1.0.0`, and `diagnostics-list` contains `MSG.packageMissing('@preview/nope:1.0.0')`.
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - `compiler.ts`: create one `MemoryAccessModel` and one registry per worker, and add `withAccessModel(accessModel)` and `withPackageRegistry(registry)` to `beforeBuild`. Check the import path of `MemoryAccessModel` in `node_modules` (engine notes, Packages). After each compile, put `registry.takeMisses()` into `missingPackages`.
   - `openProject` adds every `packages` entry to the registry. `addPackage` adds one.
   - The worker's `untar` callback runs each path through `normalizeTarPath` and skips nulls.
@@ -329,23 +329,23 @@ export function openSettings(): void;                                 // opens d
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `project-offline.test.ts`: with `@preview/a:1.0.0` cached (imports `@preview/b:1.0.0`) and `b` not cached, `missingPackagesFor(['#import "@preview/a:1.0.0"'], cache)` is `['@preview/b:1.0.0']`.
   - `prefetch.spec.ts` (fixture tarball routed as in M3-T05):
     - `import prefetches packages`: import a folder whose `main.typ` imports `@preview/hello:0.1.0`; the import report lists `@preview/hello:0.1.0` as cached and says the project is offline-ready.
     - `badge lists missing packages`: offline, import the same folder after clearing the package store; the report and the switcher badge read `MSG.offlineNeedsPackages(1)`.
     - `make available offline fetches everything`: go online, choose "Make available offline" in the project menu; the badge reads `MSG.offlineReady`.
     - `settings toggle stops automatic downloads`: open `dialog-settings`, turn off "Download packages automatically"; a new import makes no request to packages.typst.org.
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - After a successful import, if online and auto-download is on, run `makeAvailableOffline` for the new project.
   - The import report gets a Packages section (each spec with "cached" or "not downloaded") and a verdict line: `MSG.offlineReady`, or `MSG.offlineNeedsPackages(n)`.
   - The switcher shows a small badge per project. Compute it when the menu opens and cache it per project `updatedAt`.
   - `status-offline` now passes the current project's `missingPackages` to `offlineState`.
   - The project menu gets "Make available offline".
   - The Settings dialog (`dialog-settings`, a native `<dialog>` like the others) starts with two sections: Packages (a switch "Download packages automatically", stored under `SETTINGS_KEYS.autoPackages`, on unless the value is `'false'`) and Storage (a button that opens `dialog-storage`). The switcher menu gets "Settings…".
-- [ ] Checks (all five). Record, then commit: `feat(packages): prefetch on import and offline-ready badge [M3-T06]`
+- [x] Checks (all five). Record, then commit: `feat(packages): prefetch on import and offline-ready badge [M3-T06]`
 
 **Done when:** the tests pass; axe is clean with `dialog-settings` open.
 
@@ -389,22 +389,22 @@ Sources for `fetch-fonts.mjs --packs`:
 - Licences: `https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/LICENSE`, `https://raw.githubusercontent.com/notofonts/noto-cjk/Serif2.003/Serif/LICENSE`, `https://raw.githubusercontent.com/googlefonts/noto-emoji/v2.051/fonts/LICENSE`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Run `node scripts/fetch-fonts.mjs --packs --update` after extending the script. It checks that each file's size equals `bytes` and records its SHA-256 in `fonts.lock.json`.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Run `node scripts/fetch-fonts.mjs --packs --update` after extending the script. It checks that each file's size equals `bytes` and records its SHA-256 in `fonts.lock.json`.
+- [x] Write the failing tests:
   - `font-packs.test.ts`: `fontKey([], [])` is `''`; `fontKey([{ id: 'b', sha256: '2' }, { id: 'a', sha256: '1' }], ['emoji'])` is `'a:1,b:2,pack:emoji'`; every pack file exists in `public/font-packs/` with exactly `bytes` bytes.
   - `fonts.test.ts`: `putPackFile` then `listPacks` returns the entry with `projectId: null`; `removePack('emoji')` removes only that pack's files.
   - `fonts.spec.ts`:
     - `project fonts are used`: add `fonts/NotoSansSC-Regular.otf` to the current project through the test hook (bytes fetched from `font-packs/` on the preview server); compile `#text(font: "Noto Sans SC")[中文]`; no diagnostic message contains `unknown font family`.
     - `emoji pack downloads on request`: open `dialog-fonts`; the emoji row shows its size in MB; click Download; compile `#text(font: "Noto Color Emoji")[😀]`; no `unknown font family` diagnostic; reload, and it still compiles that way.
     - `font packs aren't precached`: `font-packs/` appears in none of the SW's three lists (read `sw.js`).
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - `openProject` sends the project's font files (`FONT_EXT`) and the installed pack files as `fonts`, plus `fontKey`.
   - The worker keeps the current `fontKey`. When an `openProject` brings a different key, it creates a new compiler with `createTypstCompiler()` and runs `init` again with the cached module and `loadFonts([...default lazy fonts, ...the new buffers])`, keeping the same access model and registry. The engine notes say why: fonts can only be added at init.
   - Adding, removing or replacing a font file in the project re-opens the project in the engine.
   - The Fonts dialog (`dialog-fonts`) lists the project's fonts and each pack with its total size, plus Download or Remove. A download fetches `${import.meta.env.BASE_URL}font-packs/<file>`, shows progress in the dialog, stores the files, then re-opens the project. Open it from Settings (a "Fonts" section with an "Open fonts…" button) and from the import report's fonts line.
-- [ ] Checks (all five). Record, then commit: `feat(fonts): project fonts and optional font packs [M3-T07]`
+- [x] Checks (all five). Record, then commit: `feat(fonts): project fonts and optional font packs [M3-T07]`
 
 **Done when:** the tests pass; pack files are fetched only when the user asks.
 
@@ -443,8 +443,8 @@ export function e2eNumber(name: string, fallback: number): number;   // reads a 
 New message: `safeMode: 'Safe mode: the last two starts failed, so auto-compile and sync are off. Export your work, then leave safe mode.'` (button: `Leave safe mode`).
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `watchdog.test.ts` (fake timers):
     - a run that never settles is stopped at 20,000 ms: `restart` is called once, `onKill(1)`, and `guard` returns `null`;
     - three stops in a row set `paused` and call `onPause` once;
@@ -455,14 +455,14 @@ New message: `safeMode: 'Safe mode: the last two starts failed, so auto-compile 
   - `watchdog.spec.ts` (open with `?e2e=1&compileTimeoutMs=2000`):
     - `runaway document trips the watchdog`: with the template's pages showing, replace the document with `runaway.typ` through the test hook; `dock-message` shows `MSG.compileTimeout`; the template's page SVGs stay visible; within 20 s `MSG.autoCompilePaused` appears; Mod+Enter starts a compile again.
     - `safe mode after two failed starts`: set `localStorage['mudrak:v1:bootCount'] = '2'` and reload; `banner-safe-mode` is visible; no compile runs until the Compile button is pressed; "Leave safe mode" reloads without the banner.
-- [ ] `runaway.typ`: `#{ let n = 0; for i in range(100000) { for j in range(100000) { n += 1 } }; n }`
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] `runaway.typ`: `#{ let n = 0; for i in range(100000) { for j in range(100000) { n += 1 } }; n }`
+- [x] Run them and see them fail.
+- [x] Implement:
   - The compile path runs through `watchdog.guard`. After a stop, show `MSG.compileTimeout`, keep the preview, `restart()` the engine, re-open the project, and schedule the next automatic compile, unless the watchdog is paused. When paused, show `MSG.autoCompilePaused`; Mod+Enter and the Compile action call `resume()` first.
   - `TIMING.compileTimeoutMs` is read through `e2eNumber('compileTimeoutMs', TIMING.compileTimeoutMs)`.
   - Worker: count successful compiles and call `compiler.evictCache(30)` when `shouldEvict(count)` is true and the method exists.
   - Boot: read `SETTINGS_KEYS.bootCount`, store `next`, and reset it to `'0'` `TIMING.safeModeResetMs` after the first preview (or after the engine fails to start, since that isn't a crash). In safe mode, don't auto-compile and don't auto-sync (M5 checks the same flag), and show `banner-safe-mode` with `MSG.safeMode`.
-- [ ] Checks (all five). Record, then commit: `feat(engine): compile watchdog, auto-compile pause and safe mode [M3-T08]`
+- [x] Checks (all five). Record, then commit: `feat(engine): compile watchdog, auto-compile pause and safe mode [M3-T08]`
 
 **Done when:** the tests pass; a restart reuses the cached module (no second download of the `.wasm` in the network log).
 
@@ -492,8 +492,8 @@ export function getSafeCopy(db: IDBPDatabase<MudrakSchema>, projectId: ProjectId
 New message: `backupReminder: 'This project changed this week but has no recent backup. Export it, or sync it to Drive.'` (button: `Export`).
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `notices.test.ts`:
     - `isSafariUA` is true for `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15` and for an iPhone Safari string; false for Chrome (`… Chrome/131.0.0.0 Safari/537.36`), Edge (`Edg/`), Firefox, `CriOS` and `FxiOS`;
     - `shouldShowSafariNotice`: false when `persisted`; true when never shown; false 6 days after the last showing; true 7 days after;
@@ -502,8 +502,8 @@ New message: `backupReminder: 'This project changed this week but has no recent 
   - `notices.spec.ts`:
     - `safari notice shows once a week`: WebKit only, with `navigator.storage.persist` stubbed to resolve `false` by an init script; `banner-safari` shows `MSG.safariEviction`; "Got it" hides it; after a reload it stays hidden.
     - `backup reminder after a week without a copy`: edit the project, then set its `safeCopy` time to 8 days ago through the test hook and reload; `dock-message` shows `MSG.backupReminder`; its Export button opens `dialog-export`; exporting the project zip clears the reminder.
-- [ ] Run them and see them fail. Implement. The Safari notice records `SETTINGS_KEYS.safariNoticeAt` when dismissed. Project zip export, the all-projects export (M2-T14), backups (M5-T08) and successful syncs (M5-T06) call `markSafeCopy`.
-- [ ] Checks (all five). Record, then commit: `feat(app): Safari storage notice and backup reminder [M3-T09]`
+- [x] Run them and see them fail. Implement. The Safari notice records `SETTINGS_KEYS.safariNoticeAt` when dismissed. Project zip export, the all-projects export (M2-T14), backups (M5-T08) and successful syncs (M5-T06) call `markSafeCopy`.
+- [x] Checks (all five). Record, then commit: `feat(app): Safari storage notice and backup reminder [M3-T09]`
 
 **Done when:** the tests pass.
 
@@ -517,13 +517,13 @@ New message: `backupReminder: 'This project changed this week but has no recent 
 - Modify: `tests/e2e/offline.spec.ts`, `package.json` (version `0.3.0`), `DECISIONS.md`, `handoff.md`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Add to `offline.spec.ts` the test `offline reload compiles a project with a cached package`: route the fixture tarball, open a document that imports `@preview/hello:0.1.0`, wait for warm-up to finish (`status-offline` reads `MSG.offlineReady`), go offline, reload, and expect zero diagnostics and a page SVG.
-- [ ] Run `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix failures with `systematic-debugging`.
-- [ ] Confirm each Review focus item has a passing test, and name the tests in `handoff.md`.
+- [x] Brief.
+- [x] Add to `offline.spec.ts` the test `offline reload compiles a project with a cached package`: route the fixture tarball, open a document that imports `@preview/hello:0.1.0`, wait for warm-up to finish (`status-offline` reads `MSG.offlineReady`), go offline, reload, and expect zero diagnostics and a page SVG.
+- [x] Run `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix failures with `systematic-debugging`.
+- [x] Confirm each Review focus item has a passing test, and name the tests in `handoff.md`.
 - [ ] Get a cross-review of the milestone (index prompt 2.5.1) and fix the findings (2.5.2).
 - [ ] Set the version to `0.3.0`. Commit: `release: v0.3.0 offline and packages [M3-T10]`. Tag it: `git tag v0.3.0`.
-- [ ] Stop and list the owner's manual checks:
+- [x] Stop and list the owner's manual checks:
   - on the deployed site, load once, wait for "Offline ready", turn Wi-Fi off, reload, and compile a document that uses a package you imported before;
   - deploy a small text change and confirm the browser downloads no `.wasm` again (DevTools → Network);
   - merge, push and check the deploy.

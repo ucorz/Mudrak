@@ -1,12 +1,18 @@
-import { SETTINGS_KEYS, TEXT_EXT, TIMING } from '../core/constants';
+import { LIMITS, SETTINGS_KEYS, TEXT_EXT, TIMING } from '../core/constants';
+import { fontKey, installedPacks, isFontPath, packFileId } from '../core/font-packs';
+import { sha256Hex } from '../core/hash';
 import { MSG } from '../core/messages';
+import { withPackageDiagnostics } from '../core/package-diagnostics';
 import type { FileEntry, FileId, HistoryEntry, NewFile, Project, ProjectId } from '../core/types';
+import type { CompileResult, EngineClient } from '../engine/client';
 import type { EngineFile } from '../engine/protocol';
 import { isStorageFull } from '../storage/errors';
 import type { IDBPDatabase } from 'idb';
 import type { MudrakSchema } from '../storage/db';
+import type { FontStore } from '../storage/fonts';
 import { listVersions, saveVersion, shouldSaveInterval } from '../storage/history';
 import type { ProjectStore } from '../storage/project-store';
+import type { PackagesLoop } from './packages-loop';
 import { getSetting, setSetting } from './settings';
 
 // First run and later visits (spec §9.5, §7.1): open the project used last, or create "Academic
@@ -92,8 +98,80 @@ export async function openUnsaved(base: string): Promise<{ name: string; mainFil
   return template ? { name: template.name, mainFile: template.main, files: template.files } : { name: 'Untitled', mainFile: 'main.typ', files: FALLBACK };
 }
 
-export async function engineFilesOf(files: { path: string; text?: string; blob?: Blob }[]): Promise<EngineFile[]> {
-  return Promise.all(files.map(async f => (f.text !== undefined ? { path: f.path, text: f.text } : { path: f.path, bytes: await (f.blob ?? new Blob([])).arrayBuffer() })));
+// The browser can hand back a stored Blob whose file is gone (NotReadableError, after storage damage).
+// Such a file goes to the engine empty rather than not at all, so the engine holds the same files as
+// the store and the Explorer (a later update or removal finds it), and the caller reports its path:
+// one damaged image must not stop the project, or the app, from opening.
+export async function engineFileOf(f: { path: string; text?: string; blob?: Blob }): Promise<{ file: EngineFile; readable: boolean }> {
+  if (f.text !== undefined) return { file: { path: f.path, text: f.text }, readable: true };
+  const bytes = await (f.blob ?? new Blob([])).arrayBuffer().catch(() => null);
+  return { file: { path: f.path, bytes: bytes ?? new ArrayBuffer(0) }, readable: bytes !== null };
+}
+
+export async function engineFilesOf(files: { path: string; text?: string; blob?: Blob }[]): Promise<{ files: EngineFile[]; unreadable: string[] }> {
+  const read = await Promise.all(files.map(engineFileOf));
+  return { files: read.map(r => r.file), unreadable: read.flatMap(r => (r.readable ? [] : [r.file.path])) };
+}
+
+// The fonts the engine registers (spec §6.3): the project's font files, whose bytes are the same
+// buffers as the project files (sent once), and every pack stored whole. A key with the content hashes
+// tells the worker when it needs a new compiler. Packs that can't be read are left out, from the fonts
+// and the key: the browser can hand back a stored Blob whose file is gone (NotReadableError), and this
+// runs before the editor and the Fonts dialog mount, so one bad pack must not stop every project. A
+// project font that can't be read is left out the same way (its empty bytes are no font).
+async function engineFonts(files: { path: string; sha256?: string }[], engineFiles: EngineFile[], packs: Pick<FontStore, 'listPacks'> | null, unreadable: string[]) {
+  const own: { id: string; sha256: string; bytes: ArrayBuffer }[] = [];
+  for (const [i, f] of engineFiles.entries()) {
+    if (!f.bytes || !isFontPath(f.path) || unreadable.includes(f.path)) continue;
+    own.push({ id: f.path, bytes: f.bytes, sha256: files[i]?.sha256 ?? (await sha256Hex(new Uint8Array(f.bytes))) });
+  }
+  const stored = packs ? await packs.listPacks().catch(() => []) : [];
+  const byId = new Map(stored.map(e => [e.id, e]));
+  const read = await Promise.all(installedPacks(stored).map(async pack => {
+    try {
+      const data = await Promise.all(pack.files.flatMap(f => byId.get(packFileId(pack.id, f.file)) ?? []).map(e => e.blob.arrayBuffer()));
+      return [{ id: pack.id, data }];
+    } catch {
+      return [];
+    }
+  }));
+  const usable = read.flat();
+  return { fonts: [...own.map(f => f.bytes), ...usable.flatMap(p => p.data)], fontKey: fontKey(own, usable.map(p => p.id)) };
+}
+
+// The project goes to the engine with the cached packages its texts import (spec §6.4) and its fonts.
+// The package cache is only a cache: if it can't be read, the project opens without packages, and the
+// first compile's misses fetch or send them again. The files that couldn't be read are returned.
+export async function openInEngine(
+  engine: Pick<EngineClient, 'openProject'>, packages: Pick<PackagesLoop, 'blobsFor'> | null, mainFile: string,
+  files: { path: string; text?: string; blob?: Blob; sha256?: string }[], packs: Pick<FontStore, 'listPacks'> | null = null,
+): Promise<{ unreadable: string[] }> {
+  const { files: engineFiles, unreadable } = await engineFilesOf(files);
+  const texts = files.flatMap(f => (f.text === undefined ? [] : [f.text]));
+  const blobs = packages ? await packages.blobsFor(texts).catch(() => []) : [];
+  engine.openProject({ mainFile, files: engineFiles, packages: blobs, ...(await engineFonts(files, engineFiles, packs, unreadable)) });
+  return { unreadable };
+}
+
+// One compile as the user sees it: while the packages loop fetched or sent something the engine was
+// missing, the engine compiles again, at most LIMITS.packagesPerProject more times. A package still
+// missing then gets the clear message in place of the engine's own. Each engine compile is timed on
+// its own by the watchdog (M3-T08), which gives null for one it stopped: that ends the rounds, and
+// the downloads in between are never timed.
+export async function compileWithPackages<R extends CompileResult | null>(
+  compile: () => Promise<R>, packages: Pick<PackagesLoop, 'onCompiled'> | null,
+  sources: () => { mainFile: string; files: { path: string; text: string }[] },
+): Promise<R> {
+  let result = await compile();
+  for (let round = 0; result && packages && round < LIMITS.packagesPerProject; round += 1) {
+    // A failure inside the loop (storage, say) ends it; the compile itself still counts.
+    const next = await packages.onCompiled(result).catch(() => 'done' as const);
+    if (next !== 'recompile') break;
+    result = await compile();
+  }
+  if (!result || result.missingPackages.length === 0) return result;
+  const { mainFile, files } = sources();
+  return { ...result, diagnostics: withPackageDiagnostics(result.diagnostics, result.missingPackages, files, mainFile) };
 }
 
 export interface Autosave { change(text: string): void; flush(): Promise<void>; pending(): boolean }

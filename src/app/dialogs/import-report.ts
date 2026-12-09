@@ -2,9 +2,10 @@ import { LIMITS } from '../../core/constants';
 import { MSG } from '../../core/messages';
 import type { SkipReason } from '../../import/plan';
 import type { ImportReport } from '../../import/run';
+import type { ImportPackages } from '../project-offline';
 
 // The import report (spec §7.2 step 10): what was imported, the main file, fonts, and every skipped
-// file with its reason. Packages and the offline verdict join it in M3. Paths come from the imported
+// file with its reason, then (M3-T06) the packages with whether each is stored and the offline verdict. Paths come from the imported
 // files, so they go in as textContent.
 
 const MiB = 1024 * 1024;
@@ -19,7 +20,10 @@ const REASON: Record<SkipReason, string> = {
 
 // `mainChoices` are the project's .typ files: with two or more, the report offers to change the main
 // file (spec §7.2 step 10), and `onChangeMain` stores the choice.
-export function showImportReport(report: ImportReport, opts: { onOpen?(): void; mainChoices?: string[]; onChangeMain?(path: string): void }): void {
+// `onFonts` opens the Fonts dialog from the fonts line (M3-T07).
+export function showImportReport(report: ImportReport, opts: {
+  onOpen?(): void; mainChoices?: string[]; onChangeMain?(path: string): void; packages?: ImportPackages; onFonts?(): void;
+}): void {
   const dialog = document.createElement('dialog');
   dialog.dataset.testid = 'dialog-import-report';
   dialog.setAttribute('aria-labelledby', 'import-report-title');
@@ -27,7 +31,8 @@ export function showImportReport(report: ImportReport, opts: { onOpen?(): void; 
     '<div class="dialog-header"><h2 id="import-report-title">Import report</h2></div>' +
     '<div class="dialog-body"><p class="import-summary"></p><p>Main file: <strong data-testid="import-main"></strong></p>' +
     '<p class="import-change-main" hidden><label>Change <select aria-label="Change the main file"></select></label></p>' +
-    '<p class="import-fonts" hidden></p><div class="import-skipped" hidden><p class="import-skipped-title"></p><ul></ul></div></div>' +
+    '<p class="import-fonts" hidden></p><div class="import-skipped" hidden><p class="import-skipped-title"></p><ul></ul></div>' +
+    '<div class="import-packages" hidden><p>Packages:</p><ul></ul><p data-testid="import-offline"></p></div></div>' +
     '<div class="dialog-footer"></div>';
   const set = (selector: string, text: string) => {
     const el = dialog.querySelector<HTMLElement>(selector);
@@ -50,8 +55,16 @@ export function showImportReport(report: ImportReport, opts: { onOpen?(): void; 
     if (row) row.hidden = false;
   }
   if (report.fonts.length > 0) {
-    const fonts = set('.import-fonts', `Fonts: ${report.fonts.join(', ')}`);
+    const fonts = set('.import-fonts', `Fonts: ${report.fonts.join(', ')} `);
     if (fonts) fonts.hidden = false;
+    if (fonts && opts.onFonts) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'btn-secondary';
+      more.textContent = 'Open fonts…';
+      more.addEventListener('click', () => { close(); opts.onFonts?.(); });
+      fonts.append(more);
+    }
   }
   if (report.skipped.length > 0) {
     const box = dialog.querySelector<HTMLElement>('.import-skipped');
@@ -64,6 +77,19 @@ export function showImportReport(report: ImportReport, opts: { onOpen?(): void; 
       row.textContent = `${s.path}: ${REASON[s.reason]}${numbers}`;
       return row;
     }));
+  }
+  if (opts.packages && opts.packages.specs.length > 0) {
+    const box = dialog.querySelector<HTMLElement>('.import-packages');
+    if (box) box.hidden = false;
+    box?.querySelector('ul')?.append(...opts.packages.specs.map(spec => {
+      const row = document.createElement('li');
+      row.textContent = `${spec}: ${opts.packages?.missing.includes(spec) ? 'not downloaded' : 'cached'}`;
+      return row;
+    }));
+    // The verdict agrees with the status bar (project-offline's offlineVerdict); none while the app
+    // itself can't work offline yet.
+    const verdict = set('[data-testid="import-offline"]', opts.packages.verdict ?? '');
+    if (verdict) verdict.hidden = opts.packages.verdict === null;
   }
   const close = () => {
     dialog.close();

@@ -16,6 +16,7 @@ const MANIFEST = '.typst-manifest.json';
 export function createProjectExporter(deps: {
   store: ProjectStore; projectId: ProjectId; flush(): Promise<void>; openPath(): string;
   download(blob: Blob, filename: string): void; notify(text: string): void;
+  copied?(): void;   // the project zip was handed to the browser: a copy now exists outside it (M3-T09)
 }): ProjectExporter {
   const { store, projectId } = deps;
   let zip: ZipClient | null = null;
@@ -36,6 +37,7 @@ export function createProjectExporter(deps: {
       zip ??= createZipClient();
       const bytes = await zip.create(entries);
       deps.download(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/zip' }), `${slugify(project.name)}.zip`);
+      deps.copied?.();
     }),
 
     // A user file downloads as application/octet-stream (spec §12.2 item 3).

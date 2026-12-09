@@ -1,6 +1,8 @@
 // fflate's synchronous streaming reader, renamed so it can't be mistaken for its async unzip function.
-import { Unzip as ZipStream, UnzipInflate, unzipSync, zipSync } from 'fflate';
+import { Gunzip, Unzip as ZipStream, UnzipInflate, unzipSync, zipSync } from 'fflate';
 import { LIMITS } from '../core/constants';
+import { scanPackageSpecs } from '../core/packages-scan';
+import { type PackageScan, readTar } from '../core/tar';
 import { checkZipEntries, type ZipLimits, type ZipVerdict } from './zip-guard';
 
 // Zip reading and writing for zip.worker.ts, with fflate's synchronous API only (spec D8): its async
@@ -73,13 +75,38 @@ export function createZip(files: { path: string; bytes: Uint8Array }[]): Uint8Ar
   return zipSync(Object.fromEntries(files.map(f => [f.path, f.bytes])));
 }
 
+// A package's tarball (spec §6.4): inflated with a cap, because a small download can hold gigabytes,
+// then read as tar. The imports of every .typ file are collected; the unsafe paths are reported so
+// the caller can refuse the package.
+export function scanPackageBytes(tarGz: Uint8Array): PackageScan {
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  const gunzip = new Gunzip(chunk => {
+    size += chunk.byteLength;
+    if (size > LIMITS.packageBytesPerProject) throw new TooLarge('The package is larger than it says');
+    chunks.push(chunk);
+  });
+  for (let at = 0; at < tarGz.byteLength; at += PUSH_BYTES) gunzip.push(tarGz.subarray(at, at + PUSH_BYTES), at + PUSH_BYTES >= tarGz.byteLength);
+  const { entries, unsafe } = readTar(concat(chunks, size));
+  const decoder = new TextDecoder();
+  const imports = new Set<string>();
+  let unpackedBytes = 0;
+  for (const entry of entries) {
+    unpackedBytes += entry.bytes.byteLength;
+    if (entry.path.endsWith('.typ')) for (const spec of scanPackageSpecs(decoder.decode(entry.bytes))) imports.add(spec);
+  }
+  return { imports: [...imports], unpackedBytes, unsafe };
+}
+
 // The worker's messages (zip.worker.ts and zip-client.ts). Buffers travel as transfers, not copies.
 export type ZipRequest =
   | { id: number; t: 'extract'; bytes: ArrayBuffer }
-  | { id: number; t: 'create'; files: { path: string; bytes: Uint8Array }[] };
+  | { id: number; t: 'create'; files: { path: string; bytes: Uint8Array }[] }
+  | { id: number; t: 'scanPackage'; bytes: ArrayBuffer };
 export type ZipReply =
   | { id: number; t: 'extracted'; result: ReturnType<typeof extractZip> }
   | { id: number; t: 'created'; bytes: Uint8Array }
+  | { id: number; t: 'scanned'; scan: PackageScan }
   | { id: number; t: 'error'; message: string };
 
 export function answerZipRequest(request: ZipRequest): { reply: ZipReply; transfer: ArrayBuffer[] } {
@@ -89,6 +116,7 @@ export function answerZipRequest(request: ZipRequest): { reply: ZipReply; transf
       // Each extracted file has a buffer of its own (concat), so all of them can move.
       return { reply: { id: request.id, t: 'extracted', result }, transfer: result.files.map(f => f.bytes.buffer as ArrayBuffer) };
     }
+    if (request.t === 'scanPackage') return { reply: { id: request.id, t: 'scanned', scan: scanPackageBytes(new Uint8Array(request.bytes)) }, transfer: [] };
     const bytes = createZip(request.files);
     return { reply: { id: request.id, t: 'created', bytes }, transfer: [bytes.buffer as ArrayBuffer] };
   } catch (err) {

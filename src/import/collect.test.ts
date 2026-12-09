@@ -52,6 +52,7 @@ describe('collectFromZip', () => {
         return reply.result;
       }) as ZipClient['extract'],
       create: async () => new Uint8Array(),
+      scanPackage: async () => ({ imports: [], unpackedBytes: 0, unsafe: [] }),
       dispose: () => undefined,
     };
     const zip = createZip([{ path: 'p/main.typ', bytes: text('= Hi') }, { path: 'p/img/x.svg', bytes: text('<svg/>') }]);

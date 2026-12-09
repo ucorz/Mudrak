@@ -61,6 +61,18 @@ dialog::backdrop { background: #00000066; }
 .dialog-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 .dialog-header h2 { margin: 0; font-size: var(--font-size-md); }
 .dialog-body { display: flex; flex-direction: column; gap: 8px; font-size: var(--font-size-sm); }
+.settings-body section { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
+.settings-body h3 { margin: 0; font-size: var(--font-size-sm); font-weight: 700; }
+.settings-switch { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.settings-hint { margin: 0; color: var(--text-body); }
+.fonts-heading { margin: 8px 0 0; font-size: var(--font-size-sm); font-weight: 700; }
+.fonts-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fonts-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fonts-name { flex: 1 1 12rem; overflow-wrap: anywhere; }
+.fonts-size, .fonts-state { color: var(--text-body); }
+/* The status line stays in the layout while empty: a live region that appears with its text may go unannounced. */
+.fonts-status { margin: 0; }
+.fonts-progress { width: 100%; }
 .dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 /* A hidden button stays hidden, whatever its .btn-* display (review M2-R). */
 .dialog-footer [hidden] { display: none; }
@@ -81,3 +93,20 @@ dialog::backdrop { background: #00000066; }
 @media (prefers-reduced-motion: reduce) {
   .action-btn, .action-label, .switch-track, .switch-track::after { transition: none; }
 }
+
+/* The update toast sits above everything, including the preview's text layer (WebKit gave that layer
+   the clicks on the dock's Reload button). */
+.toast {
+  position: fixed; right: 16px; bottom: 16px; z-index: 1000; pointer-events: auto;
+  display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+  background: var(--card-background); color: var(--text-body);
+  border: 1px solid var(--border); border-radius: var(--radius-control); box-shadow: var(--shadow-l2);
+  font-size: var(--font-size-xs);
+}
+/* The dock's and the toast's action buttons take their colours from the theme, like .btn-secondary:
+   Linux WebKit's default grey button failed the contrast check in CI. */
+#dock-message button, .toast button {
+  padding: 2px 10px; border: 1px solid var(--border); border-radius: var(--radius-control);
+  background: var(--card-background); color: var(--text-main); font: inherit; font-weight: 600; cursor: pointer;
+}
+#dock-message button:hover, .toast button:hover { border-color: var(--border-strong); background: var(--card-background-muted); }
