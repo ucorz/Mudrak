@@ -96,8 +96,8 @@ export function joinPath(dir: string, name: string): string;
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing table tests:
+- [x] Brief.
+- [x] Write the failing table tests:
 
   | Input | `normalizePath` | `checkPath` of the result |
   |---|---|---|
@@ -119,9 +119,9 @@ export function joinPath(dir: string, name: string): string;
   - `stripCommonRoot(['p/main.typ', 'p/a/b.typ'])` is `{ root: 'p', paths: ['main.typ', 'a/b.typ'] }`; `stripCommonRoot(['main.typ', 'p/x'])` returns `root: null` and the paths unchanged.
   - `findCaseDuplicates(['A.typ', 'a.typ', 'b.typ'])` is `[['A.typ', 'a.typ']]`.
   - `extname('X.PNG')` is `'png'`; `dirname('a.typ')` is `''`; `joinPath('', 'a.typ')` is `'a.typ'`.
-- [ ] Run them and see them fail. Implement them as pure functions with no imports except `src/core/constants.ts`.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `feat(core): path rules for imports [M2-T02]`
+- [x] Run them and see them fail. Implement them as pure functions with no imports except `src/core/constants.ts`.
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `feat(core): path rules for imports [M2-T02]`
 
 **Done when:** every table row passes.
 

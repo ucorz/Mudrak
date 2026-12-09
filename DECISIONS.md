@@ -168,3 +168,6 @@ One line per decision, in the form `<task-id>: chose X because Y`. Add new lines
 - M2-T01: a missing project, file or path throws `NotFoundError` (M1 threw a plain Error); moving a folder inside itself throws a plain Error.
 - M2-T01: added `isStorageFull` to `errors.ts`, with `errors.test.ts`, and used it in `main.ts`, because the store now turns `QuotaExceededError` into `StorageFullError` and `main.ts` only recognised the raw DOMException, so M1's storage-full message would have stopped appearing.
 - M2-T01: `idb-store.test.ts` is at 296 lines; a later task that adds store tests should start a new test file.
+- M2-T02: `checkPath` runs its checks in the order absolute, control-char, dot-segment, empty-segment, too-long, too-deep, name-too-long, because some card rows break two rules (`/etc/passwd` also has an empty first segment; 241 × `a` is also too long as a name) and the table gives one answer each.
+- M2-T02: lengths count Unicode code points; `extname` treats a leading dot as part of the name (`.gitignore` has no extension); `findCaseDuplicates` compares with `toLowerCase()`; control characters are found by code point, because oxlint's `no-control-regex` rejects the regular expression.
+- M2-T02: the store's minimal `assertPath` (M1-T10) stays as a last guard; the import pipeline (M2-T05) applies `checkPath` before anything is written.
