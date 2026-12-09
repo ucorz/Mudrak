@@ -299,8 +299,8 @@ export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts:
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `tree-model.test.ts`:
     - `buildTree(['b.typ', 'A.typ', 'ch/x.typ'], ['ch', 'empty'], 'A.typ')` gives `ch` and `empty` (folders) first, then `A.typ` with `isMain`, then `b.typ`;
     - `visibleRows` hides the children of collapsed folders;
@@ -310,11 +310,11 @@ export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts:
     - `keyboard navigation`: Down, Right (expands), Enter (opens the file in the editor).
     - `main file shows the main tag`.
     - `project switcher switches projects`.
-- [ ] Implement:
+- [x] Implement:
   - The switcher (`project-switcher`) is a button with the current project's name that opens a menu: every project (newest first, the current one checked), then the actions. This task adds one action, "New project": a project named "Untitled" (then "Untitled 2" and so on) with `main.typ` holding `= Untitled` and origin `'new'`. Later tasks add "Trash…" (M2-T13), "Storage…" (M2-T14) and "Settings…" (M3-T06) with `addAction`.
   - The segmented toggle `Files | Outline | Sync` uses gati-chitra's pill style; Outline and Sync show empty states until M4 and M5.
   - The header icons (`btn-new-file`, `btn-new-folder`, `btn-import`, `btn-templates`) are added in M2-T07, M2-T08 and M2-T10.
-- [ ] Checks (all five). Record, then commit: `feat(explorer): project switcher and accessible file tree [M2-T06]`
+- [x] Checks (all five). Record, then commit: `feat(explorer): project switcher and accessible file tree [M2-T06]`
 
 **Done when:** the tests pass; axe is clean on the Explorer.
 

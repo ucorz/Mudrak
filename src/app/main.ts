@@ -6,8 +6,9 @@ import './style.css';
 import './shell.css';
 import compilerWasmUrl from '@myriaddreamin/typst-ts-web-compiler/wasm?url';
 import rendererWasmUrl from '@myriaddreamin/typst-ts-renderer/wasm?url';
-import { TIMING } from '../core/constants';
+import { SETTINGS_KEYS, TIMING } from '../core/constants';
 import { MSG } from '../core/messages';
+import type { Diagnostic, ProjectId } from '../core/types';
 import { createEngineClient, type EngineClient } from '../engine/client';
 import { createCompileScheduler } from '../engine/scheduler';
 import { openMudrakDb } from '../storage/db';
@@ -18,13 +19,14 @@ import { mountChrome } from './chrome';
 import { mountDiagnostics } from './diagnostics-view';
 import { mountExportDialog } from './dialogs/export';
 import { downloadBlob, slugify } from './download';
+import { mountExplorer } from './explorer/explorer';
 import { isFramed, showFramedBanner } from './frame-guard';
 import { createEditor } from './editor/editor';
 import { type LayoutApi, mountLayout } from './layout';
 import { setMessageElement, showMessage } from './message';
 import { type PreviewApi, mountPreview } from './preview/preview';
-import { createAutosave, engineFilesOf, openStartupProject, openUnsaved } from './project-loader';
-import { safeStore } from './settings';
+import { createAutosave, createUntitled, engineFilesOf, openStartupProject, openUnsaved } from './project-loader';
+import { safeStore, setSetting } from './settings';
 import { shortcutFor, type Shortcut } from './shortcuts';
 import { requestWarmOffline } from './offline-warm';
 import { mountStatus } from './status';
@@ -84,10 +86,13 @@ async function openProject(store: ProjectStore | null, base: string) {
       failure = err;
       return null;
     });
-    if (opened) return { projectId: opened.project.id, name: opened.project.name, mainFile: opened.project.mainFile, files: opened.files };
+    if (opened) {
+      const { project } = opened;
+      return { projectId: project.id, name: project.name, mainFile: project.mainFile, files: opened.files, folders: await store.listFolders(project.id) };
+    }
   }
   showMessage(isStorageFull(failure) ? MSG.storageFull : MSG.storageBlocked);
-  return { projectId: null, ...(await openUnsaved(base)) };
+  return { projectId: null, folders: [] as string[], ...(await openUnsaved(base)) };
 }
 
 async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Promise<void> {
@@ -96,14 +101,19 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   exposeTestHook({ store });
   const project = await openProject(store, absolute(import.meta.env.BASE_URL));
   const mainFile = project.mainFile;
-  const mainText = project.files.find(f => f.path === mainFile)?.text ?? '';
+  // The file in the editor: edits, saves and inline diagnostics go to it. The latest text of every
+  // text file is kept here, so switching files needs no read (and works without storage).
+  let openPath = mainFile;
+  const texts = new Map(project.files.flatMap(f => (f.text === undefined ? [] : [[f.path, f.text] as const])));
+  const mainText = texts.get(mainFile) ?? '';
+  let lastDiagnostics: Diagnostic[] = [];
   // The engine gets the project before the editor takes keystrokes, so no edit can be overwritten
   // by the files read from storage.
   client.openProject({ mainFile, files: await engineFilesOf(project.files) });
 
   const autosave = createAutosave(text => {
     if (!store || !project.projectId) return Promise.resolve();
-    return store.writeText(project.projectId, mainFile, text);
+    return store.writeText(project.projectId, openPath, text);
   }, {
     saved: () => status.setSave(store && project.projectId ? MSG.savedLocally : ''),
     failed: err => showMessage(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked),
@@ -115,7 +125,8 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     // Each edit reaches the engine at once; the compile waits for the debounce (spec §6.5), and the
     // save for TIMING.autosaveMs (spec §7.1).
     onChange(text) {
-      client.updateFile({ path: mainFile, text });
+      texts.set(openPath, text);
+      client.updateFile({ path: openPath, text });
       status.setText(text);
       status.setSave('');
       scheduler.schedule();
@@ -125,6 +136,41 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   });
   // Spec §13's timing budgets are measured from navigation to these marks (perf.spec.ts).
   performance.mark('mudrak:editor-ready');
+
+  // A different project is opened by reloading into it, after the last edit is saved: every part of
+  // the page (engine files, preview, undo history) then starts clean for it.
+  const switchTo = async (id: ProjectId) => {
+    await autosave.flush();
+    setSetting(SETTINGS_KEYS.currentProject, id);
+    location.reload();
+  };
+  const explorer = mountExplorer(ui.explorer, {
+    projectName: project.name,
+    store,
+    onOpen: path => void openFile(path),
+    onSwitch: id => void switchTo(id),
+    actions: store ? [{
+      id: 'new-project',
+      label: 'New project',
+      run: () => void createUntitled(store).then(p => switchTo(p.id), (err: unknown) => showMessage(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked)),
+    }] : [],
+  });
+  explorer.show(project.files.map(f => f.path), project.folders, mainFile);
+  explorer.select(openPath);
+  // A text file opens in the editor; images and other binaries get viewers in M2-T09.
+  async function openFile(path: string): Promise<void> {
+    const text = texts.get(path);
+    if (text === undefined) return;
+    if (path !== openPath) {
+      await autosave.flush();
+      openPath = path;
+      editor.setDoc(text);
+      status.setText(text);
+      editor.setDiagnostics(lastDiagnostics.filter(d => !d.package && d.path === path));
+      explorer.select(path);
+    }
+    editor.focus();
+  }
   let firstPreview = true;
   // After the first successful compile the service worker stores the rest of the engine and fonts
   // (spec §8.1). On a first visit it may take control of the page a moment later. M3-T02 shows the
@@ -156,7 +202,8 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
       }, () => showMessage(MSG.engineFailed));
       if (result.ok) askWarmUp();
       diagnostics?.show(result.diagnostics);
-      editor.setDiagnostics(result.diagnostics.filter(d => !d.package && d.path === mainFile));
+      lastDiagnostics = result.diagnostics;
+      editor.setDiagnostics(result.diagnostics.filter(d => !d.package && d.path === openPath));
       status.setCompileMs(result.ms);
     },
   });

@@ -48,6 +48,20 @@ export async function openStartupProject(store: ProjectStore, base: string): Pro
   return { project: created, files: await store.listFiles(created.id) };
 }
 
+// The switcher's "New project" (M2-T06): the first free name of "Untitled", "Untitled 2", …
+export function untitledName(names: string[]): string {
+  const taken = new Set(names);
+  if (!taken.has('Untitled')) return 'Untitled';
+  let n = 2;
+  while (taken.has(`Untitled ${n}`)) n += 1;
+  return `Untitled ${n}`;
+}
+
+export async function createUntitled(store: ProjectStore): Promise<Project> {
+  const name = untitledName((await store.listProjects()).map(p => p.name));
+  return store.createProject({ name, origin: 'new', mainFile: 'main.typ', files: [{ path: 'main.typ', text: '= Untitled' }] });
+}
+
 // Without storage (a browser that blocks IndexedDB) the template is opened unsaved.
 export async function openUnsaved(base: string): Promise<{ name: string; mainFile: string; files: NewFile[] }> {
   const template = await fetchTemplate(base).catch(() => null);

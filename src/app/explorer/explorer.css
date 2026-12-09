@@ -1,0 +1,77 @@
+/* The Explorer card (spec §10): switcher, view toggle and file tree. */
+.explorer { display: flex; flex-direction: column; min-height: 100%; }
+
+/* ---- Project switcher ---- */
+.explorer-switcher { position: relative; padding: 8px 8px 4px; }
+.switcher { position: relative; }
+.switcher-toggle, .switcher-static {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
+  min-height: 34px; margin: 0; padding: 4px 8px; border: 1px solid transparent; border-radius: var(--radius-control);
+  background: transparent; color: var(--text-main); font: inherit; font-size: var(--font-size-sm); font-weight: 700; text-align: left;
+}
+.switcher-toggle { cursor: pointer; }
+.switcher-toggle:hover, .switcher-toggle[aria-expanded="true"] { background: var(--card-background-muted); border-color: var(--line); }
+.switcher-toggle:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.switcher-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.switcher-toggle svg { flex: none; color: var(--text-body); }
+.switcher-menu {
+  position: absolute; z-index: 20; top: calc(100% + 4px); left: 0; right: 0; max-height: 50vh; overflow-y: auto;
+  padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-control);
+  background: var(--card-background); box-shadow: 0 12px 32px #0000002e;
+}
+[data-scheme="dark"] .switcher-menu { box-shadow: 0 12px 32px #00000080; }
+.switcher-menu[hidden] { display: none; }
+.switcher-item {
+  display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; padding: 4px 8px 4px 28px;
+  border: 0; border-radius: 6px; background: transparent; color: var(--text-main); font: inherit; font-size: var(--font-size-sm);
+  text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.switcher-item:hover, .switcher-item:focus-visible { background: var(--card-background-muted); }
+.switcher-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.switcher-item[aria-checked="true"] { position: relative; font-weight: 700; }
+.switcher-item[aria-checked="true"]::before { content: "✓"; position: absolute; left: 10px; color: var(--accent); }
+[data-scheme="dark"] .switcher-item[aria-checked="true"]::before { color: var(--text-main); }
+.switcher-separator { height: 1px; margin: 4px 2px; background: var(--line); }
+
+/* ---- Files | Outline | Sync: gati-chitra's segmented pill (the active option shows its label) ---- */
+.explorer-modes {
+  display: inline-flex; align-items: center; align-self: flex-start; gap: 2px; height: 32px; margin: 4px 8px 6px; padding: 2px;
+  border: 1px solid var(--border); border-radius: 16px; background: var(--card-background-muted); box-sizing: border-box;
+}
+.explorer-mode {
+  display: inline-flex; align-items: center; justify-content: center; gap: 0; height: 26px; min-width: 28px; padding: 0 8px;
+  border: 0; border-radius: 13px; background: transparent; color: var(--text-muted); font: inherit; cursor: pointer;
+  transition: color .25s ease, background-color .25s ease, box-shadow .25s ease, gap .25s ease, padding .25s ease;
+}
+.explorer-mode svg { flex-shrink: 0; }
+.explorer-mode-label {
+  max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; font-size: 12px; font-weight: 600; line-height: 1;
+  transition: max-width .2s ease, opacity .15s ease;
+}
+.explorer-mode[aria-selected="true"] { gap: 6px; padding: 0 10px 0 8px; color: var(--text-main); background: var(--card-background); box-shadow: var(--shadow-l1); }
+.explorer-mode[aria-selected="true"] .explorer-mode-label { max-width: 120px; opacity: 1; }
+.explorer-mode:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 1px; }
+.explorer-pane { flex: 1; min-height: 0; }
+.explorer-pane[hidden] { display: none; }
+.explorer-later { margin: 12px; color: var(--text-muted); font-size: var(--font-size-sm); }
+
+/* ---- File tree ---- */
+.file-tree { padding: 2px 4px 12px; }
+.tree-row {
+  display: flex; align-items: center; gap: 4px; min-height: 28px; padding: 0 8px 0 calc(4px + var(--depth, 0) * 14px);
+  border-radius: 6px; color: var(--text-body); font-size: var(--font-size-sm); cursor: pointer; user-select: none;
+}
+.tree-row:hover { background: var(--card-background-muted); }
+.tree-row[aria-selected="true"] { background: color-mix(in srgb, var(--focus-ring) 14%, transparent); color: var(--text-main); }
+.tree-row:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+.tree-twisty { display: inline-flex; flex: none; width: 16px; color: var(--text-muted); transition: transform .15s ease; }
+.tree-row[aria-expanded="true"] .tree-twisty { transform: rotate(90deg); }
+.tree-icon { display: inline-flex; flex: none; color: var(--text-muted); }
+.tree-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tree-tag {
+  flex: none; padding: 0 6px; border: 1px solid var(--line); border-radius: var(--radius-tag);
+  color: var(--text-body); font-size: 11px; font-weight: 700; line-height: 16px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .explorer-mode, .explorer-mode-label, .tree-twisty { transition: none; }
+}

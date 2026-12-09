@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TIMING } from '../core/constants';
 import { openMudrakDb } from '../storage/db';
 import { createIdbStore } from '../storage/idb-store';
-import { createAutosave, openStartupProject } from './project-loader';
+import { createAutosave, createUntitled, openStartupProject, untitledName } from './project-loader';
 
 describe('autosave', () => {
   beforeEach(() => { vi.useFakeTimers(); });
@@ -60,5 +60,23 @@ describe('startup project', () => {
     expect(opened.project.id).toBe(existing.id);
     expect(fetched).toEqual([]);
     expect((await store.listProjects()).length).toBe(1);
+  });
+});
+
+// The switcher's "New project" (M2-T06): "Untitled", then "Untitled 2" and so on.
+describe('new project', () => {
+  it('names a new project after the first free "Untitled"', () => {
+    expect(untitledName([])).toBe('Untitled');
+    expect(untitledName(['Paper', 'Untitled'])).toBe('Untitled 2');
+    expect(untitledName(['Untitled', 'Untitled 2', 'Untitled 4'])).toBe('Untitled 3');
+  });
+
+  it('creates it with main.typ holding "= Untitled"', async () => {
+    const store = createIdbStore(await openMudrakDb(`mudrak-untitled-${Math.random()}`));
+    const first = await createUntitled(store);
+    const second = await createUntitled(store);
+    expect([first.name, second.name]).toEqual(['Untitled', 'Untitled 2']);
+    expect(first).toMatchObject({ origin: 'new', mainFile: 'main.typ' });
+    expect((await store.readFile(first.id, 'main.typ'))?.text).toBe('= Untitled');
   });
 });
