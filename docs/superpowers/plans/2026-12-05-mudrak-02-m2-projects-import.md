@@ -181,8 +181,8 @@ export function createZipClient(createWorker?: () => Worker): ZipClient;
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `zip-guard.test.ts`:
     - 5,001 entries fail with `too-many-entries`;
     - a total over 500 MiB fails with `too-large`;
@@ -193,14 +193,14 @@ export function createZipClient(createWorker?: () => Worker): ZipClient;
     - `createZip` then `extractZip` round-trips three files;
     - directories are skipped;
     - with test limits `{ zipMaxTotalBytes: 1 MiB, zipMaxRatio: 10, zipRatioMinBytes: 1024, zipMaxEntries: 10, maxFileBytes: 1 MiB }`, a zip of 2 MiB of zeros is rejected and no file bytes are returned.
-- [ ] Implement `extractZip`:
+- [x] Implement `extractZip`:
   1. **First pass:** `unzipSync(bytes, { filter: f => { collect({ name: f.name, originalSize: f.originalSize, compressedSize: f.size }); return false } })`, then `checkZipEntries`.
   2. **Second pass:** only if the verdict is OK, use fflate's streaming `Unzip` with `UnzipInflate` (synchronous). Count the output bytes per entry and in total, and stop with `too-large` if the real sizes pass the limits; declared sizes can lie.
 
   Never use fflate's async APIs (`unzip`, `zip`, `AsyncUnzipInflate`): they spawn `blob:` workers, which the CSP forbids.
-- [ ] `zip.worker.ts` handles `extract` and `create` messages and transfers buffers. `zip-client.ts` routes replies by request id, like `EngineClient`.
-- [ ] Checks: `npm run lint && npm test && npm run build && npm run check:dist`
-- [ ] Record, then commit: `feat(import): zip guard and zip worker [M2-T04]`
+- [x] `zip.worker.ts` handles `extract` and `create` messages and transfers buffers. `zip-client.ts` routes replies by request id, like `EngineClient`.
+- [x] Checks: `npm run lint && npm test && npm run build && npm run check:dist`
+- [x] Record, then commit: `feat(import): zip guard and zip worker [M2-T04]`
 
 **Done when:** the tests pass; `grep -rn "AsyncUnzipInflate\|unzip(\|zip(" src/import` finds no async fflate calls.
 
