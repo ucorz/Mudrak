@@ -10,7 +10,7 @@ import type { ProjectStore } from '../storage/project-store';
 type StoredFile = { path: string; text?: string; blob?: Blob; sha256?: string };
 export interface SessionView {
   showDoc(path: string, text: string): void;   // another file is now in the editor
-  showTree(files: string[], folders: string[], mainFile: string, openPath: string): void;
+  showTree(files: string[], folders: string[], mainFile: string, openPath: string, moved?: { from: string; to: string }): void;
 }
 export interface Session {
   readonly projectId: ProjectId | null;
@@ -74,7 +74,7 @@ export function createSession(
         openPath = texts.has(mainFile) ? mainFile : [...texts.keys()].sort(az)[0] ?? '';
         view.showDoc(openPath, texts.get(openPath) ?? '');
       }
-      view.showTree(files.map(f => f.path), folders, mainFile, openPath);
+      view.showTree(files.map(f => f.path), folders, mainFile, openPath, moved);
       return { mainMissing: mainFile !== '' && !next.has(mainFile) };
     },
   };

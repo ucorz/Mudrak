@@ -1,7 +1,7 @@
 import './editor.css';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import type { Diagnostic as LintDiagnostic } from '@codemirror/lint';
-import { Compartment, type EditorState, type TransactionSpec } from '@codemirror/state';
+import { Compartment, EditorState, type Extension, type TransactionSpec } from '@codemirror/state';
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
 import { SETTINGS_KEYS } from '../../core/constants';
 import type { Diagnostic } from '../../core/types';
@@ -12,7 +12,12 @@ import { positionToOffset, toLintDiagnostics } from './lint';
 // language and everything that needs it come in a separate chunk (typst-lang.ts), so typing works
 // at once, before that chunk or the engine has arrived.
 
-export interface EditorApi { setDoc(text: string): void; getDoc(): string; setDiagnostics(d: Diagnostic[]): void; goTo(line: number, col: number): void; focus(): void; setWrap(on: boolean): void }
+// Each open file keeps its own EditorState, so its undo history survives tab switches (spec §7.1).
+// `show` swaps the state in; `forget` drops a closed file's state; `rename` follows a moved file.
+export interface EditorApi {
+  setDoc(text: string): void; getDoc(): string; setDiagnostics(d: Diagnostic[]): void; goTo(line: number, col: number): void; focus(): void; setWrap(on: boolean): void;
+  show(path: string, text: string): void; forget(path: string): void; rename(from: string, to: string): void;
+}
 
 type SetLint = (state: EditorState, diagnostics: readonly LintDiagnostic[]) => TransactionSpec;
 
@@ -56,44 +61,44 @@ function wrapToggle(el: HTMLElement, onToggle: (on: boolean) => void): HTMLInput
 
 // `onImage` saves an image pasted or dropped into the editor and returns the text to insert (spec
 // §7.2), or null when the file isn't an image it takes.
-export function createEditor(el: HTMLElement, opts: { doc: string; onChange(text: string): void; onCursor(line: number, col: number): void; onImage?(file: File): Promise<string | null> }): EditorApi {
+export function createEditor(el: HTMLElement, opts: { doc: string; path?: string; onChange(text: string): void; onCursor(line: number, col: number): void; onImage?(file: File): Promise<string | null> }): EditorApi {
   const wrap = new Compartment();
   const language = new Compartment();
   let programmatic = false;
   let setLint: SetLint | null = null;
   let diagnostics: Diagnostic[] = [];
 
-  const wrapOn = getJsonSetting<unknown>(SETTINGS_KEYS.wrap, true) !== false;
+  let wrapOn = getJsonSetting<unknown>(SETTINGS_KEYS.wrap, true) !== false;
+  let typstLanguage: Extension = [];
+  const states = new Map<string, EditorState>();
+  let current = opts.path ?? '';
   el.replaceChildren();
-  const view = new EditorView({
-    parent: el,
-    doc: opts.doc,
-    extensions: [
-      lineNumbers(),
-      highlightActiveLineGutter(),
-      history(),
-      drawSelection(),
-      highlightActiveLine(),
-      keymap.of([...defaultKeymap, ...historyKeymap]),
-      wrap.of(wrapOn ? EditorView.lineWrapping : []),
-      language.of([]),
-      theme,
-      // An explicit tabindex: axe doesn't count a contenteditable as focusable, so without it the
-      // scrolling editor is reported as a scroll region keyboard users can't reach.
-      EditorView.contentAttributes.of({ 'aria-label': 'Typst source', 'data-testid': 'editor', tabindex: '0' }),
-      EditorView.domEventHandlers({
-        paste: (e, v) => insertImage(e.clipboardData?.files, () => v.state.selection.main.head, e),
-        drop: (e, v) => insertImage(e.dataTransfer?.files, () => v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? v.state.selection.main.head, e),
-      }),
-      EditorView.updateListener.of(update => {
-        if (update.docChanged && !programmatic) opts.onChange(update.state.doc.toString());
-        if (update.docChanged || update.selectionSet) {
-          const { line, col } = cursorOf(update.state);
-          opts.onCursor(line, col);
-        }
-      }),
-    ],
-  });
+  const extensions: Extension[] = [
+    lineNumbers(),
+    highlightActiveLineGutter(),
+    history(),
+    drawSelection(),
+    highlightActiveLine(),
+    keymap.of([...defaultKeymap, ...historyKeymap]),
+    wrap.of(wrapOn ? EditorView.lineWrapping : []),
+    language.of([]),
+    theme,
+    // An explicit tabindex: axe doesn't count a contenteditable as focusable, so without it the
+    // scrolling editor is reported as a scroll region keyboard users can't reach.
+    EditorView.contentAttributes.of({ 'aria-label': 'Typst source', 'data-testid': 'editor', tabindex: '0' }),
+    EditorView.domEventHandlers({
+      paste: (e, v) => insertImage(e.clipboardData?.files, () => v.state.selection.main.head, e),
+      drop: (e, v) => insertImage(e.dataTransfer?.files, () => v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? v.state.selection.main.head, e),
+    }),
+    EditorView.updateListener.of(update => {
+      if (update.docChanged && !programmatic) opts.onChange(update.state.doc.toString());
+      if (update.docChanged || update.selectionSet) {
+        const { line, col } = cursorOf(update.state);
+        opts.onCursor(line, col);
+      }
+    }),
+  ];
+  const view = new EditorView({ parent: el, state: EditorState.create({ doc: opts.doc, extensions }) });
 
   // The first image file is saved and its #image(…) goes where it was pasted or dropped; other
   // pastes and drops are CodeMirror's.
@@ -113,7 +118,8 @@ export function createEditor(el: HTMLElement, opts: { doc: string; onChange(text
   };
   // If the chunk can't load (offline before it was ever cached), the editor stays plain text.
   import('./typst-lang').then(m => {
-    view.dispatch({ effects: language.reconfigure(m.typstExtensions()) });
+    typstLanguage = m.typstExtensions();
+    view.dispatch({ effects: language.reconfigure(typstLanguage) });
     setLint = m.setDiagnostics;
     applyLint();
   }, () => undefined);
@@ -142,9 +148,34 @@ export function createEditor(el: HTMLElement, opts: { doc: string; onChange(text
     },
     focus: () => view.focus(),
     setWrap(on) {
+      wrapOn = on;
       view.dispatch({ effects: wrap.reconfigure(on ? EditorView.lineWrapping : []) });
       toggle.checked = on;
       setJsonSetting(SETTINGS_KEYS.wrap, on);
+    },
+    show(path, text) {
+      if (path !== current) {
+        states.set(current, view.state);
+        const kept = states.get(path);
+        states.delete(path);
+        view.setState(kept ?? EditorState.create({ doc: text, extensions }));
+        current = path;
+        // A state made or kept while another file was shown catches up with the wrap setting and the
+        // language, which may have loaded since.
+        view.dispatch({ effects: [wrap.reconfigure(wrapOn ? EditorView.lineWrapping : []), language.reconfigure(typstLanguage)] });
+        const { line, col } = cursorOf(view.state);
+        opts.onCursor(line, col);
+      }
+      // The file changed while its tab was in the background (an import replaced it, say).
+      if (view.state.doc.toString() !== text) api.setDoc(text);
+    },
+    forget: path => { states.delete(path); },
+    rename(from, to) {
+      if (current === from) current = to;
+      const kept = states.get(from);
+      if (!kept) return;
+      states.delete(from);
+      states.set(to, kept);
     },
   };
   const { line, col } = cursorOf(view.state);

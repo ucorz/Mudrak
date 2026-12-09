@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-08 M2-T09 — Claude Code / Opus 5.5
+- Done: editor tabs with one CodeMirror state per open file (undo survives switches), the image viewer (`<img src=blob:>`, URL revoked when it goes; SVGs offer "Edit source"), the binary info panel with Download, middle-click, × and Delete to close, arrow keys between tabs. **Not committed.** Patch `12-M2-T09.patch`, message `feat(editor): tabs with per-file undo and binary viewers [M2-T09]`.
+- Files: src/app/editor/{tabs-model.ts,tabs-model.test.ts,tabs.ts,viewers.ts,editor.ts,editor.css}, src/app/{main.ts,session.ts}, tests/e2e/tabs.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (314 passed), lint ok, build ok, check:dist ok. e2e all five: 236 passed, 6 skipped, 8 failed: 2 axe failures, fixed after the run (tabs, layout and explorer specs in chromium, firefox and webkit then: 53 passed, 1 failed); the other 6 are the WebKit Blob tests (5 from M2-T08, plus `tabs.spec.ts` › `other binaries show info and Download`).
+- Decisions: six M2-T09 lines in DECISIONS.md.
+- Open / next: M2-T09's last checkbox waits on the WebKit Blob decision. Next: M2-T10, M2-T12, M2-T13, M2-T14.
+
 ## 2026-12-08 M2-T11 — Claude Code / Opus 5.5
 - Done: project export as `<project-slug>.zip` with `.typst-manifest.json` (Export dialog `export-zip`, and "Download project" in the project menu) and current-file export (`export-file`). Both save first. User files now download as `application/octet-stream` (spec §12.2 item 3), which also fixes M2-T07's Download action. **Not committed.** Patch `11-M2-T11.patch`, message `feat(export): project zip and current-file export [M2-T11]`.
 - Files: src/core/{manifest.ts,manifest.test.ts}, src/app/{export-project.ts,dialogs/export.ts,main.ts,explorer/explorer.ts,explorer/actions.ts}, tests/e2e/{export-project.spec.ts,file-actions.spec.ts}, tests/support/projects.ts; plan checkboxes, DECISIONS.md, handoff.md.

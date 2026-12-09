@@ -21,3 +21,24 @@ button.diagnostic-entry:focus-visible { outline: 2px solid var(--focus-ring); ou
 .diagnostic-message { min-width: 0; overflow-wrap: anywhere; color: var(--text-main); }
 .diagnostic-entry.error .diagnostic-icon { color: var(--danger); }
 .diagnostic-entry.warning .diagnostic-icon { color: var(--text-muted); }
+
+/* ---- Tabs and viewers (M2-T09) ---- */
+.editor-host[hidden] { display: none; }
+.editor-tab-item { display: flex; flex: none; align-items: center; border-radius: 8px; }
+.editor-tab-item:has(.editor-tab[aria-selected="true"]) { background: var(--card-background-muted); }
+.editor-tab {
+  max-width: 14em; overflow: hidden; padding: 4px 2px 4px 10px; border: 0; background: transparent;
+  color: var(--text-muted); font: inherit; text-overflow: ellipsis; white-space: nowrap; cursor: pointer;
+}
+.editor-tab[aria-selected="true"] { color: var(--text-main); font-weight: 700; }
+.editor-tab-close {
+  width: 22px; height: 22px; margin-right: 4px; border: 0; border-radius: 6px; background: transparent;
+  color: var(--text-muted); font: inherit; line-height: 1; cursor: pointer;
+}
+.editor-tab-close:hover { background: color-mix(in srgb, var(--text-main) 10%, transparent); color: var(--text-main); }
+.editor-tab:focus-visible, .editor-tab-close:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; border-radius: 6px; }
+.viewer-host { overflow: auto; color: var(--text-muted); padding: 16px; }
+.viewer { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+.image-viewer img { max-width: 100%; height: auto; border: 1px solid var(--line); border-radius: 8px; }
+.binary-info p { margin: 0; color: var(--text-main); }
+.binary-info .binary-name { font-weight: 700; overflow-wrap: anywhere; }

@@ -23,6 +23,7 @@ import { createFileActions } from './explorer/actions';
 import { type ExplorerApi, mountExplorer } from './explorer/explorer';
 import { isFramed, showFramedBanner } from './frame-guard';
 import { createEditor } from './editor/editor';
+import { mountTabs, type TabsApi } from './editor/tabs';
 import { type LayoutApi, mountLayout } from './layout';
 import { setMessageElement, showMessage } from './message';
 import { type PreviewApi, mountPreview } from './preview/preview';
@@ -97,10 +98,11 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     store,
     engine: client,
     view: {
-      showDoc: (path, text) => showDoc(path, text),
-      showTree(files, folders, main, open) {
+      showDoc: path => tabs?.showText(path),
+      showTree(files, folders, main, open, moved) {
+        tabs?.sync(files, moved);
         explorer?.show(files, folders, main);
-        explorer?.select(open);
+        explorer?.select(tabs?.active() ?? open);
         scheduler.schedule();
       },
     },
@@ -121,6 +123,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   const mainText = session.text(session.mainFile()) ?? '';
   const editor = createEditor(ui.editor, {
     doc: mainText,
+    path: session.openPath(),
     // Each edit reaches the engine at once; the compile waits for the debounce (spec §6.5), and the
     // save for TIMING.autosaveMs (spec §7.1).
     onChange(text) {
@@ -143,11 +146,17 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   });
   // Spec §13's timing budgets are measured from navigation to these marks (perf.spec.ts).
   performance.mark('mudrak:editor-ready');
-  function showDoc(path: string, text: string): void {
-    editor.setDoc(text);
-    status.setText(text);
-    editor.setDiagnostics(diagnosticsFor(path));
-  }
+  // Tabs (M2-T09): the status bar, inline diagnostics and the tree follow the file shown.
+  const tabsStrip = document.getElementById('editor-tabs');
+  const tabs: TabsApi | null = tabsStrip ? mountTabs(tabsStrip, ui.editor, {
+    editor, session, flush: () => autosave.flush(), download: downloadBlob,
+    readBinary: async path => (store && project.projectId ? (await store.readFile(project.projectId, path))?.blob ?? null : null),
+    shown(path, text) {
+      if (text !== null) status.setText(text);
+      editor.setDiagnostics(text === null ? [] : diagnosticsFor(path));
+      explorer?.select(path);
+    },
+  }) : null;
 
   // A different project is opened by reloading into it, after the last edit is saved: every part of
   // the page (engine files, preview, undo history) then starts clean for it.
@@ -185,15 +194,9 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   });
   explorer.show(project.files.map(f => f.path), project.folders, session.mainFile());
   explorer.select(session.openPath());
-  // A text file opens in the editor; images and other binaries get viewers in M2-T09.
   async function openFile(path: string): Promise<void> {
-    if (path !== session.openPath() && session.text(path) !== undefined) {
-      await autosave.flush();
-      session.open(path);
-      showDoc(path, session.text(path) ?? '');
-      explorer?.select(path);
-    }
-    editor.focus();
+    await tabs?.open(path);
+    if (tabs?.active() === session.openPath()) editor.focus();
   }
   let firstPreview = true;
   // After the first successful compile the service worker stores the rest of the engine and fonts

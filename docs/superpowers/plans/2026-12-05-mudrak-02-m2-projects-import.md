@@ -406,15 +406,15 @@ export function renameTab(s: TabsState, from: string, to: string): TabsState;
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `tabs-model.test.ts`: open, close (the neighbour rule), and rename keeps the order.
   - `tabs.spec.ts`:
     - `undo survives tab switches`: edit `a.typ`, switch to `b.typ`, switch back, and Mod+Z undoes the edit in `a.typ`.
     - `images open in the image viewer`: `image-viewer` contains an `img` and no inline `svg`; opening the hostile `images/x.svg` from `tests/support/hostile.ts` leaves `window.__pwned` undefined.
     - `other binaries show info and Download`.
     - `middle-click closes a tab`.
-- [ ] Implement. Keep one CodeMirror `EditorState` per open text file in a `Map`, and switch with `view.setState`. Revoke image object URLs when a tab closes.
+- [x] Implement. Keep one CodeMirror `EditorState` per open text file in a `Map`, and switch with `view.setState`. Revoke image object URLs when a tab closes.
 - [ ] Checks (all five). Record, then commit: `feat(editor): tabs with per-file undo and binary viewers [M2-T09]`
 
 **Done when:** the tests pass.
