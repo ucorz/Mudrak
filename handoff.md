@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-09 M4-D1 — Claude Code / Opus 5.5
+- Done (owner: "Do what you feel is necessary" on the open questions): reworded `MSG.diagnosticCopied` and `MSG.openFailed`, kept `MSG.copyFailed`, and kept both M4-T01 departures from its card. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/12-M4-D1.patch`, message `chore: settle M4 message wording and the M4-T01 card questions [M4-D1]`.
+- Files: src/core/messages.ts; DECISIONS.md, handoff.md.
+- Checks: npm test (656 passed), lint ok, build ok.
+- Decisions: two `M4-D1` lines.
+- Open / next: M4-C1 (the tools cache for the formatter's WASM), then M4-T05.
+
 ## 2026-12-09 M4-H2 — Claude Code / Opus 5.5
 - Done: Backspace between an auto-closed pair (`()`, `[]`, …) now deletes both halves; before, it left the closing one (since M1-T09: the default keys outranked the bracket keys). **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/11-M4-H2.patch` (after 10), message `fix(editor): Backspace deletes both halves of an auto-closed pair [M4-H2]`.
 - Files: src/app/editor/typst-lang.ts, tests/e2e/editor.spec.ts; DECISIONS.md, handoff.md.

@@ -35,9 +35,9 @@ export const MSG = {
     ? `Couldn't read ${path} and ${more} more file(s) from this browser's storage. Replace or delete them.`
     : `Couldn't read ${path} from this browser's storage. Replace or delete it.`),
   movedToTrash: (name: string) => `${name} moved to Trash.`,
-  diagnosticCopied: 'Diagnostic info copied. Paste it into a GitHub issue.',
+  diagnosticCopied: 'Diagnostic info copied. Paste it into your bug report.',
   copyFailed: "Couldn't copy to the clipboard. Your browser may have blocked it.",
-  openFailed: "That couldn't be opened. Check the connection and try again.",
+  openFailed: "Couldn't load that part of Mudrak. Check your connection and try again.",
   shareCopied: 'Share link copied.',
   shareTooLong: 'This document is too long for a share link. Export it as a zip instead.',
   shareMultiFile: 'Share links work for single-file projects. Export this project as a zip instead.',
