@@ -6,17 +6,16 @@ import './style.css';
 import './shell.css';
 import compilerWasmUrl from '@myriaddreamin/typst-ts-web-compiler/wasm?url';
 import rendererWasmUrl from '@myriaddreamin/typst-ts-renderer/wasm?url';
-import { SETTINGS_KEYS, TIMING } from '../core/constants';
+import { SETTINGS_KEYS } from '../core/constants';
 import { MSG } from '../core/messages';
 import { engineErrorText } from '../core/offline-state';
 import type { Diagnostic, ProjectId } from '../core/types';
-import { createEngineClient } from '../engine/client';
-import { createRestartableEngine, type RestartableEngine } from '../engine/restartable';
-import { createCompileScheduler } from '../engine/scheduler';
+import { createEngineClient, type EngineClient } from '../engine/client';
 import { isStorageFull } from '../storage/errors';
 import { createChannel } from '../storage/locks';
 import { createBusyTracker } from './busy';
 import { mountChrome } from './chrome';
+import { createCompileControl } from './compile-control';
 import { watchEngineStart } from './engine-offline';
 import { setupInstallPrompt } from './install-prompt';
 import { mountOfflineStatus } from './offline-status';
@@ -41,6 +40,7 @@ import { mountProjectUi } from './project-ui';
 import { showOtherTabBanner, stealIfAsked, takeProjectLock } from './read-only';
 import { mountHistoryUi } from './history-ui';
 import { createSession } from './session';
+import { startSafeMode } from './safe-mode-ui';
 import { openProjectStorage } from './storage-banners';
 import { mountStatus } from './status';
 import { registerServiceWorker, swEnabled } from './sw-register';
@@ -55,14 +55,16 @@ const busy = createBusyTracker();
 const root = document.getElementById('app');
 const layout = root ? mountLayout(root) : null;
 if (layout) setMessageElement(layout.dockMessage);
+// Counted before anything else can crash; in safe mode nothing compiles or syncs by itself (spec §9.3).
+const safe = startSafeMode({ root, compile: () => actions?.compile() });
 
 // The worker resolves font URLs against the manifest URL, so every URL it gets is absolute.
 const absolute = (path: string) => new URL(path, document.baseURI).href;
-const engine = createRestartableEngine(() => createEngineClient({
+const engine = createEngineClient({
   compilerWasmUrl: absolute(compilerWasmUrl),
   rendererWasmUrl: absolute(rendererWasmUrl),
   fontManifestUrl: absolute(`${import.meta.env.BASE_URL}fonts/manifest.json`),
-}));
+});
 const preview = layout ? mountPreview(layout.preview, engine, { onMessage: text => showMessage(text) }) : null;
 exposeTestHook({ engine, preview });
 
@@ -83,7 +85,7 @@ void registerServiceWorker({
 let actions: Record<Shortcut, () => void> | null = null;
 listenForShortcuts(document, () => actions);
 
-async function boot(ui: LayoutApi, view: PreviewApi, client: RestartableEngine): Promise<void> {
+async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Promise<void> {
   const status = mountStatus(ui.status);
   const offline = mountOfflineStatus(ui.status, window);
   let explorer: ExplorerApi | null = null;
@@ -124,15 +126,15 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: RestartableEngine):
         tabs?.sync(files, moved);
         explorer?.show(files, folders, main);
         explorer?.select(tabs?.active() ?? open);
-        scheduler.schedule();
+        compiles.schedule();
       },
     },
   });
   // The engine gets the project before the editor takes keystrokes, so no edit can be overwritten
   // by the files read from storage.
   const projectEngine = connectProjectEngine({
-    db: opened?.db ?? null, store, projectId: project.projectId, offline, warm: () => scheduler.schedule(true), engine: client, session, notify: showMessage,
-    flush: () => autosave.flush(), recompile: () => scheduler.schedule(true),
+    db: opened?.db ?? null, store, projectId: project.projectId, offline, warm: () => compiles.schedule(true), engine: client, session, notify: showMessage,
+    flush: () => autosave.flush(), recompile: () => compiles.schedule(true), guard: run => compiles.guard(run),
   });
   await projectEngine.open(project.files);
 
@@ -163,7 +165,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: RestartableEngine):
       session.edit(text);
       status.setText(text);
       status.setSave('');
-      scheduler.schedule();
+      compiles.schedule();
       autosave.change(text);
     },
     onCursor: (line, col) => status.setCursor(line, col),
@@ -227,18 +229,14 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: RestartableEngine):
   const askWarmUp = warmUpOnce('serviceWorker' in navigator ? navigator.serviceWorker : undefined, p => { warm = p; offline.setWarm(p); });
   exposeTestHook({ warmProgress: () => warm });
   const diagnostics = summary && list ? mountDiagnostics(summary, list, d => editor.goTo(d.line, d.col)) : null;
-  const scheduler = createCompileScheduler({
-    debounceMs: TIMING.compileDebounceMs,
-    run: () => {
-      const end = busy.begin('compile');
-      return projectEngine.compile().catch((err: unknown) => {
-        showMessage(engineErrorText(navigator.onLine));
-        throw err;
-      }).finally(end);
-    },
+  // Compiles run under the watchdog; a stopped one restarts the engine and opens the project again.
+  const compiles = createCompileControl({
+    engine: client, safeMode: safe.on, busy, notify: showMessage, online: () => navigator.onLine,
+    compile: () => projectEngine.compile(), reopen: () => projectEngine.reopen(), stopped: () => view.holdPages(),
     onResult(result) {
       // Warnings never hide the preview; after errors the last good pages stay (spec §6.6, §6.7).
       view.show(result).then(() => {
+        safe.started();
         if (!firstPreview || result.pages.length === 0) return;
         firstPreview = false;
         performance.mark('mudrak:first-preview');
@@ -257,7 +255,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: RestartableEngine):
   });
 
   status.setText(mainText);
-  const showTypst = () => void client.ready.then(v => status.setTypst(v.typstVersion), () => undefined);
+  const showTypst = () => void client.ready.then(v => status.setTypst(v.typstVersion), () => safe.started());
   showTypst();
   // Offline before the engine was stored: say so, and start it again when the network returns.
   watchEngineStart({
@@ -265,13 +263,13 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: RestartableEngine):
     restarted: () => { view.engineRestarted(); showTypst(); },
     reopen: () => projectEngine.reopen(),
   });
-  scheduler.schedule(true);
+  compiles.schedule(true);
 
   actions = {
-    compile: () => scheduler.schedule(true),
+    compile: compiles.compileNow,
     save: () => {
       void autosave.flush().then(() => safety?.keeper.record(session.openPath(), 'save')).catch(() => undefined);
-      scheduler.schedule(true);
+      compiles.schedule(true);
     },
     exportPdf: () => void exportPdf(),
   };

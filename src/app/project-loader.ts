@@ -142,19 +142,21 @@ export async function openInEngine(
 
 // One compile as the user sees it: while the packages loop fetched or sent something the engine was
 // missing, the engine compiles again, at most LIMITS.packagesPerProject more times. A package still
-// missing then gets the clear message in place of the engine's own.
-export async function compileWithPackages(
-  compile: () => Promise<CompileResult>, packages: Pick<PackagesLoop, 'onCompiled'> | null,
+// missing then gets the clear message in place of the engine's own. Each engine compile is timed on
+// its own by the watchdog (M3-T08), which gives null for one it stopped: that ends the rounds, and
+// the downloads in between are never timed.
+export async function compileWithPackages<R extends CompileResult | null>(
+  compile: () => Promise<R>, packages: Pick<PackagesLoop, 'onCompiled'> | null,
   sources: () => { mainFile: string; files: { path: string; text: string }[] },
-): Promise<CompileResult> {
+): Promise<R> {
   let result = await compile();
-  for (let round = 0; packages && round < LIMITS.packagesPerProject; round += 1) {
+  for (let round = 0; result && packages && round < LIMITS.packagesPerProject; round += 1) {
     // A failure inside the loop (storage, say) ends it; the compile itself still counts.
     const next = await packages.onCompiled(result).catch(() => 'done' as const);
     if (next !== 'recompile') break;
     result = await compile();
   }
-  if (result.missingPackages.length === 0) return result;
+  if (!result || result.missingPackages.length === 0) return result;
   const { mainFile, files } = sources();
   return { ...result, diagnostics: withPackageDiagnostics(result.diagnostics, result.missingPackages, files, mainFile) };
 }

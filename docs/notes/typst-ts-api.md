@@ -31,6 +31,7 @@ M1-T05 checked every line on 2026-12-05 against the installed 0.8.0-rc4 packages
 - [ok esm/compiler.d.mts:290, 99] `query({ mainFilePath, selector, field? }): Promise<T>`
 - [ok esm/compiler.d.mts:338, 325] `getSemanticTokens({ mainFilePath, resultId? })` and `getSemanticTokenLegend()`. Not used in v1 (Could).
 - [ok esm/compiler.d.mts:269] `evictCache(maxAge: number)`. New in 0.8.x; 0.7.0 doesn't have it.
+- [ok esm/compiler.d.mts:255–269, esm/compiler.mjs:235–237; M3-T08 probe with the real 0.8.0-rc4 WASM in Node] `evictCache(maxAge)` returns a `Promise<void>` and calls the WASM `evict_cache`. It drops memoized results whose age is at least `maxAge`; each eviction adds one to every result's age and a cache hit sets it back to 0. A remembered package miss counts as such a result: after `evictCache(30)` the compiler still doesn't ask the registry again, and it asks once the miss has gone unused for 30 evictions. Mudrak calls `evictCache(30)` after every 20th compile that produced a document (spec §6.5), skipped when the method is missing; its registry answers a repeated question from its cache, so the miss bookkeeping above stays right (`src/engine/registry.test.ts`).
 - [ok esm/compiler.d.mts:279, 352] `runWithWorld(...)` and `withIncrementalServer(...)`. Not used in v1.
 
 ## Fonts
@@ -59,6 +60,7 @@ M1-T05 checked every line on 2026-12-05 against the installed 0.8.0-rc4 packages
 ## Renderer (`dist/esm/renderer.d.mts`, `options.render.d.mts`)
 
 - [ok esm/renderer.d.mts:356, 163] `createTypstRenderer()`, then `renderer.init({ getModule })`.
+- [ok M3-T08, e2e in Chromium, Firefox and WebKit] `worker.terminate()` stops a worker in the middle of a compile (a 10¹⁰-step loop in `tests/fixtures/docs/runaway.typ`), and a new worker starts from the `WebAssembly.Module` the page compiled, without fetching the compiler `.wasm` again. The renderer is initialised from its URL (`getModule: () => wasmUrl`), so every new worker fetches `typst_ts_renderer_bg-*.wasm` again (from the HTTP or service-worker cache once it has been loaded).
 - [ok esm/renderer.d.mts:331–332] `renderer.runWithSession(fn)` or `renderer.runWithSession({ format: 'vector', artifactContent }, fn)`. The session lives as long as `fn`'s promise is pending. To keep one session per open project, return a promise that resolves only when the project closes (the "StackedSession" pattern in the d.ts comments).
 - [ok esm/renderer.d.mts:271, esm/options.render.d.mts:111] `renderer.manipulateData({ renderSession, action: 'reset' | 'merge', data: Uint8Array })` loads a new vector artifact into the session. (`action` is optional and defaults to `'reset'`.)
 - [ok esm/renderer.d.mts:77, esm/internal.types.d.mts:8, esm/renderer.mjs:105–117] `session.retrievePagesInfo(): PageInfo[]`, where `PageInfo = { pageOffset: number; width: number; height: number }` in points.

@@ -3,7 +3,9 @@ import type { EngineFile, EngineProgress, FromEngine, PackageBlob, RenderedPage,
 
 // The page's side of the engine. typst.ts itself runs only in engine.worker.ts (spec §6.1); this
 // module compiles the compiler WASM on the page (so a restart can reuse it), posts it to the worker,
-// and turns the worker's replies back into promises by reqId.
+// and turns the worker's replies back into promises by reqId. restart() replaces the worker: the
+// watchdog's way to stop a runaway compile (spec §6.5), and the way to start an engine whose download
+// failed offline (M3-T02).
 
 export interface CompileResult { ok: boolean; ms: number; pages: PageSize[]; diagnostics: Diagnostic[]; missingPackages: string[] }
 export interface EngineClientOptions {
@@ -22,6 +24,7 @@ export interface EngineClient {
   renderPages(pages: number[]): Promise<RenderedPage[]>;
   exportPdf(mainFile: string): Promise<Uint8Array>;
   query(mainFile: string, selector: string, field?: string): Promise<unknown>;
+  restart(): Promise<void>;   // terminates the worker, starts a new one with the cached module; pending requests reject with EngineRestartedError
   dispose(): void;
 }
 
@@ -46,25 +49,34 @@ async function compileWithProgress(url: string, onBytes: (loaded: number, total:
 
 const toError = (err: unknown) => (err instanceof Error ? err : new Error(String(err)));
 
+// Pending requests fail with this when the engine is restarted (the watchdog, spec §6.5).
+export class EngineRestartedError extends Error {
+  constructor() {
+    super('The engine was restarted.');
+    this.name = 'EngineRestartedError';
+  }
+}
+
 export function createEngineClient(opts: EngineClientOptions): EngineClient {
-  const worker = opts.createWorker?.() ?? new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' });
+  const makeWorker = opts.createWorker ?? (() => new Worker(new URL('./engine.worker.ts', import.meta.url), { type: 'module' }));
   const compileModule = opts.compileModule ?? compileWithProgress;
   const listeners = new Set<(p: EngineProgress) => void>();
   const pending = new Map<number, { resolve(value: unknown): void; reject(err: Error): void }>();
   let nextId = 1;
   let disposed = false;
-
-  let settleReady: { resolve(v: { typstVersion: string }): void; reject(err: Error): void } | null = null;
-  let isReady = false;
-  const ready = new Promise<{ typstVersion: string }>((resolve, reject) => { settleReady = { resolve, reject }; });
-  // Callers that never await `ready` shouldn't see an unhandled rejection; callers that do still get it.
-  ready.catch(() => undefined);
   // The latest progress is replayed to new subscribers, so a progress bar mounted late still shows it.
   let lastProgress: EngineProgress | null = null;
   const emit = (p: EngineProgress) => {
     lastProgress = p;
     for (const cb of listeners) cb(p);
   };
+  // The compiled module, kept so a restart posts it again instead of downloading and compiling 30 MB
+  // (spec §6.1 item 3). A failed download isn't kept, so the next start downloads again.
+  let compiled: Promise<WebAssembly.Module> | null = null;
+  const loadModule = () => (compiled ??= compileModule(opts.compilerWasmUrl, (loaded, total) => emit({ phase: 'engine', loaded, total })).catch((err: unknown) => {
+    compiled = null;
+    throw err;
+  }));
 
   const settle = (reqId: number, value: unknown) => {
     pending.get(reqId)?.resolve(value);
@@ -77,6 +89,13 @@ export function createEngineClient(opts: EngineClientOptions): EngineClient {
   const failPending = (err: Error) => {
     for (const id of pending.keys()) fail(id, err);
   };
+
+  // Everything below belongs to the current worker; a restart starts it all again.
+  let worker: Worker;
+  let started: Promise<void>;
+  let settleReady: { resolve(v: { typstVersion: string }): void; reject(err: Error): void } | null = null;
+  let isReady = false;
+  let ready: Promise<{ typstVersion: string }>;
   // After a failed download, a failed init or a crashed worker nothing will ever answer, so every
   // request from then on is rejected at once instead of waiting forever.
   let fatal: Error | null = null;
@@ -93,8 +112,7 @@ export function createEngineClient(opts: EngineClientOptions): EngineClient {
     else carried = err;
   };
 
-  worker.onmessage = (e: MessageEvent<FromEngine>) => {
-    const msg = e.data;
+  const onMessage = (msg: FromEngine) => {
     switch (msg.t) {
       case 'ready':
         isReady = true;
@@ -116,26 +134,43 @@ export function createEngineClient(opts: EngineClientOptions): EngineClient {
         break;
     }
   };
-  worker.onerror = (e: ErrorEvent) => die(new Error(e.message || 'The engine worker stopped.'));
 
-  // Everything waits for init to be posted, so the worker always sees it first.
-  const started = (async () => {
-    const module = await compileModule(opts.compilerWasmUrl, (loaded, total) => emit({ phase: 'engine', loaded, total }));
-    if (disposed) return;
-    worker.postMessage({ t: 'init', module, rendererUrl: opts.rendererWasmUrl, fontManifestUrl: opts.fontManifestUrl } satisfies ToEngine);
-  })();
-  started.catch(err => die(toError(err)));
-  const post = (msg: ToEngine, transfer: Transferable[]) => {
-    if (disposed || fatal) return;
+  // A new worker gets init first, so it always sees it before anything else. A terminated worker's
+  // late messages are ignored.
+  const start = () => {
+    const w = makeWorker();
+    worker = w;
+    isReady = false;
+    fatal = null;
+    carried = null;
+    ready = new Promise((resolve, reject) => { settleReady = { resolve, reject }; });
+    // Callers that never await `ready` shouldn't see an unhandled rejection; callers that do still get it.
+    ready.catch(() => undefined);
+    w.onmessage = (e: MessageEvent<FromEngine>) => { if (w === worker) onMessage(e.data); };
+    w.onerror = (e: ErrorEvent) => { if (w === worker) die(new Error(e.message || 'The engine worker stopped.')); };
+    started = (async () => {
+      const module = await loadModule();
+      if (disposed || w !== worker) return;
+      w.postMessage({ t: 'init', module, rendererUrl: opts.rendererWasmUrl, fontManifestUrl: opts.fontManifestUrl } satisfies ToEngine);
+    })();
+    started.catch(err => { if (w === worker) die(toError(err)); });
+  };
+  start();
+
+  const post = (w: Worker, msg: ToEngine, transfer: Transferable[]) => {
+    if (disposed || fatal || w !== worker) return;
     try {
-      worker.postMessage(msg, transfer);
+      w.postMessage(msg, transfer);
     } catch (err) {
       if ('reqId' in msg) fail(msg.reqId, toError(err));
       else failUnanswered(toError(err));
     }
   };
+  // A message waits for its worker's init; if that worker is replaced first, the message is dropped
+  // (its request has already failed, and the page opens the project in the new engine).
   const send = (msg: ToEngine, transfer: Transferable[] = []) => {
-    started.then(() => post(msg, transfer), () => undefined);
+    const w = worker;
+    started.then(() => post(w, msg, transfer), () => undefined);
   };
   const request = <T>(build: (reqId: number) => ToEngine): Promise<T> => {
     if (disposed) return Promise.reject(new Error('The engine was closed.'));
@@ -155,7 +190,7 @@ export function createEngineClient(opts: EngineClientOptions): EngineClient {
   const transferOf = (buffers: (ArrayBuffer | undefined)[]) => [...new Set(buffers.filter((b): b is ArrayBuffer => b !== undefined))];
 
   return {
-    ready,
+    get ready() { return ready; },
     onProgress(cb) {
       listeners.add(cb);
       if (lastProgress) cb(lastProgress);
@@ -185,6 +220,17 @@ export function createEngineClient(opts: EngineClientOptions): EngineClient {
     },
     query(mainFile, selector, field) {
       return request<unknown>(reqId => ({ t: 'query', reqId, mainFile, selector, field }));
+    },
+    restart() {
+      if (disposed) return Promise.reject(new Error('The engine was closed.'));
+      worker.terminate();
+      failPending(new EngineRestartedError());
+      // Anyone still waiting for the old worker to be ready hears about the new one instead.
+      const waiting = settleReady;
+      lastProgress = null;
+      start();
+      ready.then(v => waiting?.resolve(v), (err: Error) => waiting?.reject(err));
+      return ready.then(() => undefined);
     },
     dispose() {
       if (disposed) return;

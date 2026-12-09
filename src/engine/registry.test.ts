@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'fflate';
+import { createTypstCompiler } from '@myriaddreamin/typst.ts/compiler';
 import { loadFonts } from '@myriaddreamin/typst.ts/options.init';
 import { describe, expect, it, vi } from 'vitest';
 import { createEngineCompiler } from './compiler';
@@ -141,4 +142,30 @@ describe('the registry in the real compiler', () => {
     compiler.updateFile({ path: 'main.typ', text: '= Fine\n' });
     expect((await compiler.compile('main.typ')).missingPackages).toEqual([]);
   }, 30_000);
+
+  // M3-T08: the engine evicts its cache (maxAge 30) every 20 good compiles. A compile after that may
+  // ask the registry again; either way the miss is still reported, and the package loads once it
+  // arrives. The driver class is reached through createTypstCompiler._impl (esm/compiler.mjs).
+  it('a miss is still reported after a cache eviction, and the package loads when it arrives', async () => {
+    const driver = (createTypstCompiler as unknown as { _impl: { prototype: { evictCache(maxAge: number): Promise<void> } } })._impl;
+    const evict = vi.spyOn(driver.prototype, 'evictCache');
+    try {
+      const compiler = await make();
+      compiler.openProject([doc]);
+      expect((await compiler.compile('main.typ')).missingPackages).toEqual(['@preview/hello:0.1.0']);
+      compiler.updateFile({ path: 'main.typ', text: '= Fine\n' });
+      for (let i = 0; i < 20; i++) expect((await compiler.compile('main.typ')).result).toBeDefined();
+      expect(evict.mock.calls).toEqual([[30]]);
+
+      compiler.updateFile(doc);
+      expect((await compiler.compile('main.typ')).missingPackages).toEqual(['@preview/hello:0.1.0']);
+      compiler.addPackage({ spec: 'preview/hello/0.1.0', tarGz: fixture() });
+      const after = await compiler.compile('main.typ');
+      expect(after.diagnostics).toEqual([]);
+      expect(after.missingPackages).toEqual([]);
+      expect(after.result?.byteLength).toBeGreaterThan(0);
+    } finally {
+      evict.mockRestore();
+    }
+  }, 60_000);
 });

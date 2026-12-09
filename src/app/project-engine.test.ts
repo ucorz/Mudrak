@@ -48,4 +48,27 @@ describe('connectProjectEngine', () => {
     await projectEngine.reopen();
     expect(opened.map(p => p.files)).toEqual([[{ path: 'main.typ', text: '= Unsaved' }], [{ path: 'main.typ', text: '= Unsaved' }]]);
   });
+
+  // M3-T08: each engine compile runs under the watchdog's guard, which gives null for a stopped one.
+  it('compiles through the guard, and a stopped compile gives null', async () => {
+    const compiled = { ok: true, ms: 1, pages: [], diagnostics: [], missingPackages: [] };
+    const guarded: string[] = [];
+    let stop = false;
+    const projectEngine = connectProjectEngine({
+      db: null, store: null, projectId: null, notify: () => undefined, warm: () => undefined,
+      engine: { openProject: () => undefined, addPackage: () => undefined, compile: async main => { guarded.push(`compile ${main}`); return compiled; } },
+      offline: { setMissingPackages: () => undefined },
+      session: { mainFile: () => 'main.typ', openPath: () => 'main.typ', text: () => undefined },
+      flush: async () => undefined, recompile: () => undefined,
+      guard: async run => {
+        guarded.push('guard');
+        const out = await run();
+        return stop ? null : out;
+      },
+    });
+    expect(await projectEngine.compile()).toEqual(compiled);
+    stop = true;
+    expect(await projectEngine.compile()).toBeNull();
+    expect(guarded).toEqual(['guard', 'compile main.typ', 'guard', 'compile main.typ']);
+  });
 });

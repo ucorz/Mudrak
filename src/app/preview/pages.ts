@@ -9,7 +9,8 @@ import type { RenderedPage } from '../../engine/protocol';
 
 export interface PageView {
   readonly list: HTMLElement;
-  setDocument(sizes: PageSize[]): void;   // a new document: rendered pages become stale
+  setDocument(sizes: PageSize[]): void;   // a new document: rendered pages become stale, and a hold ends
+  hold(): void;                            // the engine lost the document: keep what is rendered, ask for nothing
   setZoom(zoom: number): void;
   pageCount(): number;
   pageSize(index: number): PageSize | undefined;
@@ -56,6 +57,10 @@ export function createPageView(
   // A render that failed isn't retried, and isn't reported again, until the next document: every
   // scroll frame would otherwise render the whole document again and repeat the message.
   let failedGeneration = -1;
+  // After a watchdog restart the engine holds no document (spec §6.5), so a page dropped now could
+  // never be rendered again, and asking for one gets nothing. Until the next document the view keeps
+  // the pages it has, at most PREVIEW.maxRenderedPages, and asks for none; the rest stay placeholders.
+  let held = false;
   const pages: HTMLElement[] = [];
   const shown = new Map<number, Shown>();
   const inflight = new Set<number>();
@@ -124,7 +129,7 @@ export function createPageView(
   // Pages leave as soon as they are no longer wanted, and arrive only while they still are, so no
   // more than PREVIEW.maxRenderedPages are ever rendered at once.
   const refresh = async () => {
-    if (failedGeneration === generation) return;
+    if (held || failedGeneration === generation) return;
     wanted = pickWanted();
     // Deleting the entry being visited is safe while iterating a Map.
     for (const index of shown.keys()) if (!wanted.has(index)) unrender(index);
@@ -161,6 +166,7 @@ export function createPageView(
   return {
     list,
     setDocument(next) {
+      held = false;
       generation += 1;
       inflight.clear();
       sizes = next;
@@ -188,6 +194,9 @@ export function createPageView(
       zoom = next;
       pages.forEach((_, i) => sizePage(i));
       schedule();
+    },
+    hold() {
+      held = true;
     },
     pageCount: () => pages.length,
     pageSize: index => sizes[index],

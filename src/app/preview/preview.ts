@@ -2,14 +2,17 @@ import './preview.css';
 import { PREVIEW, SETTINGS_KEYS } from '../../core/constants';
 import { MSG } from '../../core/messages';
 import { engineErrorText } from '../../core/offline-state';
-import type { CompileResult, EngineClient } from '../../engine/client';
+import { type CompileResult, type EngineClient, EngineRestartedError } from '../../engine/client';
 import engineSizes from '../../../scripts/engine-sizes.json';
 import { getJsonSetting, setJsonSetting } from '../settings';
 import { installLinkGuard, LOCATION_EVENT, type PreviewLocation } from './links';
 import { createPageView } from './pages';
 import { fitPageZoom, fitWidthZoom, nextZoom } from './zoom';
 
-export interface PreviewApi { show(result: CompileResult): Promise<void>; setZoom(z: number | 'fit-width' | 'fit-page'): void; goToPage(i: number): void; currentPage(): number; engineRestarted(): void }
+export interface PreviewApi {
+  show(result: CompileResult): Promise<void>; setZoom(z: number | 'fit-width' | 'fit-page'): void; goToPage(i: number): void; currentPage(): number; engineRestarted(): void;
+  holdPages(): void;   // a watchdog stop: the pages shown stay until the next good document (M3-T08)
+}
 type ZoomMode = number | 'fit-width' | 'fit-page';
 
 // Room kept free around the pages: the floating controls sit in the top and bottom corners
@@ -61,7 +64,10 @@ export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMe
   const fitWidth = find<HTMLButtonElement>('btn-fit-width');
   const fitPage = find<HTMLButtonElement>('btn-fit-page');
 
-  const view = createPageView(scroller, pages => engine.renderPages(pages), () => opts.onMessage(engineErrorText(navigator.onLine)));
+  // A render cut short by a watchdog restart isn't an engine failure: the dock keeps saying why.
+  const view = createPageView(scroller, pages => engine.renderPages(pages), err => {
+    if (!(err instanceof EngineRestartedError)) opts.onMessage(engineErrorText(navigator.onLine));
+  });
   const saved = getJsonSetting<unknown>(SETTINGS_KEYS.zoom, 'fit-width');
   let mode: ZoomMode = isZoomMode(saved) ? saved : 'fit-width';
   let zoom = 1;
@@ -231,5 +237,6 @@ export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMe
     goToPage: index => scrollToPage(index),
     currentPage: () => current,
     engineRestarted: watchEngine,
+    holdPages: () => view.hold(),
   };
 }

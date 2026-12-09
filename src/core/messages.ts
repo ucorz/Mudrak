@@ -7,6 +7,7 @@ export const MSG = {
   engineOffline: "The Typst engine isn't downloaded yet. Connect to the internet once to finish setting up.",
   compileTimeout: 'Compilation took longer than 20 s and was stopped.',
   autoCompilePaused: 'Auto-compile is paused after 3 stopped compilations. Press Compile to try again.',
+  safeMode: 'Safe mode: the last two starts failed, so auto-compile and sync are off. Export your work, then leave safe mode.',
   packageMissing: (spec: string) => `${spec} isn't downloaded yet. Connect to the internet once to fetch it.`,
   packageDownloading: (spec: string) => `Downloading ${spec}…`,
   packageTooLarge: (spec: string) => `${spec} is larger than 30 MiB and wasn't downloaded.`,

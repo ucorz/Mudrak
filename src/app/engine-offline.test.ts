@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MSG } from '../core/messages';
-import type { RestartableEngine } from '../engine/restartable';
+import type { EngineClient } from '../engine/client';
 import { watchEngineStart } from './engine-offline';
 
 describe('engine offline start', () => {
@@ -8,8 +8,8 @@ describe('engine offline start', () => {
     let fail: (e: Error) => void = () => undefined;
     const engine = {
       ready: new Promise<{ typstVersion: string }>((_, reject) => { fail = reject; }),
-      restart: vi.fn(() => { Object.defineProperty(engine, 'ready', { value: Promise.resolve({ typstVersion: 'x' }) }); }),
-    } as unknown as RestartableEngine;
+      restart: vi.fn(async () => { Object.defineProperty(engine, 'ready', { value: Promise.resolve({ typstVersion: 'x' }) }); }),
+    } as unknown as Pick<EngineClient, 'ready' | 'restart'>;
     const online = { fn: () => undefined as void };
     const events: string[] = [];
     const shown: string[] = [];
@@ -36,7 +36,7 @@ describe('engine offline start', () => {
   it('says the engine failed when online', async () => {
     const shown: string[] = [];
     watchEngineStart({
-      engine: { ready: Promise.reject(new Error('x')), restart: vi.fn() } as unknown as RestartableEngine,
+      engine: { ready: Promise.reject(new Error('x')), restart: vi.fn(async () => undefined) } as unknown as Pick<EngineClient, 'ready' | 'restart'>,
       target: { addEventListener: vi.fn() } as unknown as Pick<Window, 'addEventListener'>,
       online: () => true, show: t => shown.push(t), reopen: async () => undefined, restarted: () => undefined,
     });

@@ -39,6 +39,10 @@ describe('messages', () => {
     expect(MSG.packageLimit).toBe('This project uses more packages than Mudrak allows (50 packages or 200 MiB).');
   });
 
+  it('safeMode says why auto-compile and sync are off (M3-T08)', () => {
+    expect(MSG.safeMode).toBe('Safe mode: the last two starts failed, so auto-compile and sync are off. Export your work, then leave safe mode.');
+  });
+
   it('movedToTrash names what was moved (M2-T07)', () => {
     expect(MSG.movedToTrash('intro.typ')).toBe('intro.typ moved to Trash.');
   });

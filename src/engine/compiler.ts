@@ -6,6 +6,7 @@ import type { RawDiagnostic } from '../core/diagnostics';
 import { specFromKey, specString } from '../core/packages-scan';
 import type { EngineFile, PackageBlob } from './protocol';
 import { createCachedRegistry } from './registry';
+import { shouldEvict } from './watchdog';
 
 // The fonts a project brings (its own font files and the installed packs) and the key naming them.
 export interface ProjectFonts { key: string; data: ArrayBuffer[] }
@@ -104,6 +105,21 @@ export async function createEngineCompiler(module: WebAssembly.Module | string, 
     if (spec && missed.has(specString(spec))) restart();
   };
 
+  // Memoized results of every compiled version stay in WASM memory until evicted, so every 20th
+  // successful compile evicts what 30 evictions haven't used (spec §6.5). 0.7.0 has no evictCache. A
+  // compile after an eviction may ask the registry about a missed package again; it answers from its
+  // cache and the miss is recorded again, so `missed` stays right (registry.test.ts, engine notes).
+  let succeeded = 0;
+  const evictNow = async () => {
+    const c = compiler;
+    if (!c || typeof c.evictCache !== 'function') return;
+    try {
+      await c.evictCache(30);
+    } catch {
+      // Eviction only gives memory back; if it fails, the cache stays as it was.
+    }
+  };
+
   // `inputs: undefined` would keep the previous sys.inputs (engine notes), so `{}` is always passed.
   const snapshot = (mainFile: string, inputs: Record<string, string> = {}) => ({ mainFilePath: vfsPath(mainFile), root: '/', inputs });
   // runWithWorld frees the world only when its callback returns (no try/finally in 0.8.0-rc4), so a
@@ -152,6 +168,10 @@ export async function createEngineCompiler(module: WebAssembly.Module | string, 
         const vector = await world.vector({ diagnostics: 'full' });
         return { result: vector.result, diagnostics: [...diagnostics, ...(vector.diagnostics ?? [])] };
       });
+      if (out.result) {
+        succeeded += 1;
+        if (shouldEvict(succeeded)) await evictNow();
+      }
       // A miss from an earlier compile is never asked again, so it counts while an error still names it.
       const named = (spec: string) => out.diagnostics.some(d => d.message.includes(spec));
       return { ...out, missingPackages: [...missed].filter(spec => !before.has(spec) || named(spec)) };

@@ -443,8 +443,8 @@ export function e2eNumber(name: string, fallback: number): number;   // reads a 
 New message: `safeMode: 'Safe mode: the last two starts failed, so auto-compile and sync are off. Export your work, then leave safe mode.'` (button: `Leave safe mode`).
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `watchdog.test.ts` (fake timers):
     - a run that never settles is stopped at 20,000 ms: `restart` is called once, `onKill(1)`, and `guard` returns `null`;
     - three stops in a row set `paused` and call `onPause` once;
@@ -455,14 +455,14 @@ New message: `safeMode: 'Safe mode: the last two starts failed, so auto-compile 
   - `watchdog.spec.ts` (open with `?e2e=1&compileTimeoutMs=2000`):
     - `runaway document trips the watchdog`: with the template's pages showing, replace the document with `runaway.typ` through the test hook; `dock-message` shows `MSG.compileTimeout`; the template's page SVGs stay visible; within 20 s `MSG.autoCompilePaused` appears; Mod+Enter starts a compile again.
     - `safe mode after two failed starts`: set `localStorage['mudrak:v1:bootCount'] = '2'` and reload; `banner-safe-mode` is visible; no compile runs until the Compile button is pressed; "Leave safe mode" reloads without the banner.
-- [ ] `runaway.typ`: `#{ let n = 0; for i in range(100000) { for j in range(100000) { n += 1 } }; n }`
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] `runaway.typ`: `#{ let n = 0; for i in range(100000) { for j in range(100000) { n += 1 } }; n }`
+- [x] Run them and see them fail.
+- [x] Implement:
   - The compile path runs through `watchdog.guard`. After a stop, show `MSG.compileTimeout`, keep the preview, `restart()` the engine, re-open the project, and schedule the next automatic compile, unless the watchdog is paused. When paused, show `MSG.autoCompilePaused`; Mod+Enter and the Compile action call `resume()` first.
   - `TIMING.compileTimeoutMs` is read through `e2eNumber('compileTimeoutMs', TIMING.compileTimeoutMs)`.
   - Worker: count successful compiles and call `compiler.evictCache(30)` when `shouldEvict(count)` is true and the method exists.
   - Boot: read `SETTINGS_KEYS.bootCount`, store `next`, and reset it to `'0'` `TIMING.safeModeResetMs` after the first preview (or after the engine fails to start, since that isn't a crash). In safe mode, don't auto-compile and don't auto-sync (M5 checks the same flag), and show `banner-safe-mode` with `MSG.safeMode`.
-- [ ] Checks (all five). Record, then commit: `feat(engine): compile watchdog, auto-compile pause and safe mode [M3-T08]`
+- [x] Checks (all five). Record, then commit: `feat(engine): compile watchdog, auto-compile pause and safe mode [M3-T08]`
 
 **Done when:** the tests pass; a restart reuses the cached module (no second download of the `.wasm` in the network log).
 

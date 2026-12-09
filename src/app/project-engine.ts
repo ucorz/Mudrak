@@ -20,7 +20,7 @@ type OpenFile = { path: string; text?: string; blob?: Blob; sha256?: string };
 export interface ProjectEngine {
   open(files: OpenFile[]): Promise<void>;
   reopen(): Promise<void>;          // saves, reads the project again, opens it and compiles
-  compile(): Promise<CompileResult>;
+  compile(): Promise<CompileResult | null>;   // null: the watchdog stopped it
   offline: ProjectOffline | null;   // packages and offline use of the open project (M3-T06)
   fontPacks: FontStore | null;      // the downloaded font packs (M3-T07)
 }
@@ -30,8 +30,10 @@ export function connectProjectEngine(deps: {
   offline: { setMissingPackages(specs: string[]): void }; warm(): void; engine: Pick<EngineClient, 'openProject' | 'addPackage' | 'compile'>;
   session: Pick<Session, 'mainFile' | 'openPath' | 'text'>; notify(text: string): void;
   flush(): Promise<void>; recompile(): void;   // save the last keystrokes; compile now
+  guard?(run: () => Promise<CompileResult>): Promise<CompileResult | null>;   // the watchdog (M3-T08): null when stopped
 }): ProjectEngine {
   const { engine, session } = deps;
+  const guard = deps.guard ?? (run => run());
   let zip: ZipClient | null = null;
   // Without any database (not even the in-memory one) packages can't be kept, so none are fetched.
   const autoDownload = () => getSetting(SETTINGS_KEYS.autoPackages) !== 'false';
@@ -77,8 +79,9 @@ export function connectProjectEngine(deps: {
       await open(deps.store && deps.projectId ? await deps.store.listFiles(deps.projectId) : opened);
       deps.recompile();
     },
-    // A compile may have fetched packages, so the status bar is worked out again after it.
-    compile: () => compileWithPackages(() => engine.compile(session.mainFile()), loop, sources)
+    // Each engine compile runs under the watchdog, the package downloads between them don't. A
+    // compile may have fetched packages, so the status bar is worked out again after it.
+    compile: () => compileWithPackages(() => guard(() => engine.compile(session.mainFile())), loop, sources)
       .finally(() => void offline?.refresh().catch(() => undefined)),
     offline,
     fontPacks,

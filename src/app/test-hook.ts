@@ -6,3 +6,14 @@ export function exposeTestHook(api: Record<string, unknown>): void {
   const w = window as Window & { __mudrak?: Record<string, unknown> };
   w.__mudrak = { ...w.__mudrak, ...api };
 }
+
+// A number from the URL, such as ?compileTimeoutMs=2000, read only in e2e mode (index §5), so a
+// shared link can't change how the app behaves. Anything but a positive number keeps the fallback.
+export function e2eNumber(name: string, fallback: number): number {
+  if (typeof window === 'undefined') return fallback;
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('e2e') !== '1') return fallback;
+  const raw = params.get(name)?.trim() ?? '';
+  const value = raw === '' ? NaN : Number(raw);
+  return Number.isFinite(value) && value > 0 ? value : fallback;
+}

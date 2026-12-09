@@ -13,6 +13,8 @@ const state = vi.hoisted(() => ({
   vectorThrows: false,
   initFailures: 0,
   made: [] as Made[],
+  // evictCache is new in 0.8.x; null makes a compiler without it (0.7.0).
+  evicted: [] as number[] | null,
 }));
 
 vi.mock('@myriaddreamin/typst.ts/compiler', () => ({
@@ -20,6 +22,7 @@ vi.mock('@myriaddreamin/typst.ts/compiler', () => ({
     const made: Made = { fonts: [], files: [], freed: 0 };
     state.made.push(made);
     return {
+      ...(state.evicted ? { evictCache: async (maxAge: number) => { state.evicted?.push(maxAge); } } : {}),
       compiler: { free: () => { made.freed += 1; } },
       async init(opts: { beforeBuild?: ((mark: undefined, ctx: unknown) => Promise<void>)[] }) {
         if (state.initFailures > 0) {
@@ -68,6 +71,7 @@ describe('engine compiler', () => {
     state.vectorThrows = false;
     state.initFailures = 0;
     state.made = [];
+    state.evicted = [];
   });
 
   it('a query on a document with errors frees the world', async () => {
@@ -88,6 +92,26 @@ describe('engine compiler', () => {
     const compiler = await createEngineCompiler('module.wasm', async () => undefined);
     await expect(compiler.query('main.typ', '<v>', 'value')).resolves.toEqual(['0.15.1']);
     expect(state.freed).toBe(1);
+  });
+
+  // M3-T08 (spec §6.5): memoized results stay in WASM memory until evicted.
+  it('evicts the cache (maxAge 30) after every 20th successful compile', async () => {
+    const compiler = await createEngineCompiler('module.wasm', async () => undefined);
+    state.compileResult = { hasError: true, diagnostics: [error] };
+    for (let i = 0; i < 5; i++) await compiler.compile('main.typ');
+    state.compileResult = { hasError: false, diagnostics: [] };
+    for (let i = 0; i < 19; i++) await compiler.compile('main.typ');
+    expect(state.evicted).toEqual([]);
+    await compiler.compile('main.typ');
+    expect(state.evicted).toEqual([30]);
+    for (let i = 0; i < 20; i++) await compiler.compile('main.typ');
+    expect(state.evicted).toEqual([30, 30]);
+  });
+
+  it('compiles without evicting when the engine has no evictCache', async () => {
+    state.evicted = null;
+    const compiler = await createEngineCompiler('module.wasm', async () => undefined);
+    for (let i = 0; i < 20; i++) await expect(compiler.compile('main.typ')).resolves.toMatchObject({ missingPackages: [] });
   });
 });
 

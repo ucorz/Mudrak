@@ -198,4 +198,18 @@ describe('packages in the engine', () => {
     const plain = await compileWithPackages(async () => result([], [raw]), null, sources);
     expect(plain.diagnostics).toEqual([raw]);
   });
+
+  // M3-T08: the watchdog times each engine compile on its own and gives null for one it stopped;
+  // the package downloads in between aren't timed, and a stopped compile ends the rounds.
+  it('ends at a compile the watchdog stopped, in the first round or a later one', async () => {
+    const onCompiled = vi.fn(async () => 'recompile' as const);
+    expect(await compileWithPackages(async () => null, { onCompiled }, sources)).toBeNull();
+    expect(onCompiled).not.toHaveBeenCalled();
+
+    const answers = [result(['@preview/a:1.0.0']), null];
+    const compile = vi.fn(async () => answers.shift() ?? null);
+    expect(await compileWithPackages(compile, { onCompiled }, sources)).toBeNull();
+    expect(compile).toHaveBeenCalledTimes(2);
+    expect(onCompiled).toHaveBeenCalledTimes(1);
+  });
 });

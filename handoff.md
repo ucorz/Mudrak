@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-09 M3-T08 — Claude Code / Opus 5.5 (implemented and reviewed by Opus subagents)
+- Done: a compile that runs past 20 s is stopped, the engine worker restarts (reusing the compiled compiler module: one `.wasm` download across restarts) and the project re-opens with its packages and fonts; the last good pages stay, even when scrolled; after three stops in a row auto-compile pauses until Compile or Mod+Enter; the worker evicts its cache every 20 good compiles; two failed starts in a row open safe mode (no auto-compile; `SafeMode.on` for M5's sync) with a "Leave safe mode" banner. M3-T02's `RestartableEngine` wrapper was removed: the client's own `restart()` now serves the offline first start too. **Not committed.** Patch `26-M3-T08.patch`, message `feat(engine): compile watchdog, auto-compile pause and safe mode [M3-T08]`.
+- **For the owner:** each restart requests the renderer `.wasm` again (0.49 MB gzip, usually from cache). Spec §6.1 item 3 names only the compiler module; avoiding this would change the worker protocol (spec §5).
+- Review: one fix round (the last good pages no longer blank when the preview scrolls after a stop).
+- Checks: npm test (519 passed), lint ok, build ok, check:dist ok (initial JS 144.4 of 150 KB); implementer: e2e all five 397 passed, 8 skipped, 1 flaky (`layout.spec.ts` axe on the empty shell: the project switcher button has no name for about 10 ms; also on the pre-task build); controller: watchdog, offline and PWA e2e in three browsers 18 passed.
+- Open / next: M3-T09 (notices), then M3-T10 (release).
+
 ## 2026-12-09 M3-T07 — Claude Code / Opus 5.5 (implemented and reviewed by Opus subagents)
 - Done: font files in a project (`.ttf`, `.otf`, `.ttc`) are used by the engine; optional font packs (Chinese Simplified: Noto Sans SC and Noto Serif SC; colour emoji: Noto Color Emoji) download only when asked, from the Fonts dialog (`dialog-fonts`, opened from Settings), are stored in IndexedDB, and stay offline. The worker rebuilds its compiler when the font set changes, on the same path as M3-T05's package rebuild; that path now frees the old compiler and keeps a miss until the rebuild succeeds. **Not committed.** Patch `25-M3-T07.patch` (large: it carries the three pack files, about 30 MB, in `public/font-packs/`), message `feat(fonts): project fonts and optional font packs [M3-T07]`.
 - Review: one fix round (an unreadable stored pack no longer stops every project from starting; it is left out).
