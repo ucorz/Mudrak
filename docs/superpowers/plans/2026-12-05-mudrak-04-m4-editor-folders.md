@@ -461,13 +461,13 @@ export function setupFileLaunch(env: { launchQueue?: LaunchQueue; onFiles(files:
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests (`file-launch.test.ts`, with a fake `launchQueue` whose handles return `File` objects):
+- [x] Brief.
+- [x] Write the failing tests (`file-launch.test.ts`, with a fake `launchQueue` whose handles return `File` objects):
   - `routeLaunchedFile('paper.typ')` is `'typ'`; `'Project.ZIP'` is `'zip'`; `'notes.txt'` is `'ignore'`;
   - `setupFileLaunch` passes the launched files to `onFiles`, and does nothing without a `launchQueue`.
-- [ ] Run them and see them fail. Implement. A `.typ` file opens as a new project named after the file (without the extension), with that file as the main file. A `.zip` goes through the zip import as a new project.
-- [ ] Add to the manifest: `"file_handlers": [{ "action": "./", "accept": { "text/plain": [".typ"], "application/zip": [".zip"] } }]`. `check-dist.mjs` checks both extensions are present.
-- [ ] Checks (all five). Record, then commit: `feat(app): open .typ and .zip files from the OS [M4-T10]`
+- [x] Run them and see them fail. Implement. A `.typ` file opens as a new project named after the file (without the extension), with that file as the main file. A `.zip` goes through the zip import as a new project.
+- [x] Add to the manifest: `"file_handlers": [{ "action": "./", "accept": { "text/plain": [".typ"], "application/zip": [".zip"] } }]`. `check-dist.mjs` checks both extensions are present.
+- [x] Checks (all five). Record, then commit: `feat(app): open .typ and .zip files from the OS [M4-T10]`
 
 **Done when:** the tests pass.
 

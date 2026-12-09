@@ -10,6 +10,7 @@ import { mountTemplatesDialog } from './dialogs/templates';
 import { downloadBlob } from './download';
 import { createProjectExporter, type ProjectExporter } from './export-project';
 import { createFileActions } from './explorer/actions';
+import { type LaunchQueue, setupFileLaunch } from './file-launch';
 import { type ExplorerApi, mountExplorer } from './explorer/explorer';
 import { mountImport } from './import-ui';
 import type { ProjectEngine } from './project-engine';
@@ -97,6 +98,8 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
     ...(deps.openStorage ? [{ id: 'storage', label: 'Storage…', run: deps.openStorage }] : []),
     { id: 'settings', label: 'Settings…', run: openSettings }] : [],
   });
+  // Files opened from the OS (M4-T10) are imported like any other, in a tab that can edit.
+  if (importer) setupFileLaunch({ launchQueue: (window as { launchQueue?: LaunchQueue }).launchQueue, onFiles: importer.launched });
   // The palette's commands (M4-T04) for what this module mounts, under the same conditions.
   for (const item of importer?.menu ?? []) registerCommand({ id: `import-${item.label.replace('…', '').toLowerCase()}`, title: `Import ${item.label.toLowerCase()}`, run: item.run });
   if (openTemplates) registerCommand({ id: 'templates', title: 'Templates…', run: openTemplates });

@@ -2,6 +2,19 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-09 M4 session summary (owner away) — Claude Code / Opus 5.5
+- Done and packaged, **none committed**: M4-T01, T02, T03, T04, T06, T07, the fix M4-H1, T08 and T10, as nine patches in `docs/superpowers/plans/scratch/patches-m4/` (README there: order, commit messages, how to commit one task at a time). The working tree holds all nine applied, on `m4-editor-folders`. The chain applies to `7cdab06` with plain `git apply` and rebuilds every changed file (checked after each patch).
+- Last full check: npm test (654 passed), lint ok, build ok, check:dist ok (initial JS 149.3 of 150 KB); `BASE_PATH=/Mudrak/` e2e all five: 513 passed, 16 skipped, 0 failed.
+- **Owner's decisions needed:** (1) M4-T05 is blocked on where the service worker caches the formatter's `.wasm` (DECISIONS `M4-T05: blocked`, recommendation there). (2) The initial-JS budget: 0.7 KB is left for M4-T05, T09 and T11; raise it, or say which eager code should go lazy. (3) Wording of the new messages `MSG.diagnosticCopied` and `MSG.copyFailed` (M4-T04). (4) Two deviations from cards: the table snippet's `${1:2}` and snippets only at a line start (M4-T01).
+- Not started: M4-T09 (live folders, tier 3: needs the strongest model and a cross-family review; `main.ts` is at 298 lines, so its wiring needs a module of its own), M4-T11 (release, after T05 and T09). Cross-family reviews are still owed for M1-T07, M1-T08, M1, M3-T01, M2 and M3, and now for M4.
+- Manual checks for the owner when convenient: on the deployed site after merging, Safari's clipboard for "Copy share link" and "Copy diagnostic info" (the e2e reads the clipboard only in Chromium), and opening a `.typ` file from Finder with the installed app in Chrome (the e2e stands in for the OS).
+
+## 2026-12-09 M4-T10 — Claude Code / Opus 5.5
+- Done: the installed app opens `.typ` and `.zip` files from the OS (manifest `file_handlers`, the File Handling API's `launchQueue`): a `.typ` becomes a project named after it and opens; a `.zip` is imported as a new project with its report; other files are ignored. Both pass the import checks. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/09-M4-T10.patch` (after 08), message `feat(app): open .typ and .zip files from the OS [M4-T10]`.
+- Files: src/app/{file-launch.ts,file-launch.test.ts,import-ui.ts,project-ui.ts}, public/manifest.webmanifest, scripts/check-dist.mjs, tests/e2e/file-launch.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (654 passed), lint ok, build ok, check:dist ok (initial JS 149.3 of 150 KB); `BASE_PATH=/Mudrak/` e2e all five: 513 passed, 16 skipped, 0 failed.
+- Decisions: two `M4-T10` lines.
+
 ## 2026-12-09 M4-T08 — Claude Code / Opus 5.5
 - Done: share links. The dock's Share button (`btn-share`, palette "Copy share link") copies a `#share=…` link for a one-file project (deflate-raw, base64url, at most 32,000 characters); a project with more files is told to export a zip. Opening a link creates "Shared document" (origin `link`, never synced) and takes the hash off the address; a damaged or oversized link opens the last project with a message, and inflation stops at 1 MiB. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/08-M4-T08.patch` (after 07), message `feat(share): share links for single-file documents [M4-T08]`.
 - Files: src/core/{share.ts,share.test.ts,messages.ts}, src/app/{share-ui.ts,project-loader.ts,project-loader.test.ts,pdf-export.ts,main.ts}, tests/e2e/share.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.

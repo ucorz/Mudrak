@@ -12,6 +12,7 @@ import { askNameConflict } from './dialogs/name-conflict';
 import { showImportReport } from './dialogs/import-report';
 import { imageExtension, pastedImageName } from './editor/paste-image';
 import type { MenuItem } from './explorer/context-menu';
+import { routeLaunchedFile } from './file-launch';
 import type { ProjectOffline } from './project-offline';
 
 // Importing (spec §7.2): the Import menu's three pickers, a drop anywhere on the window, and images
@@ -51,7 +52,7 @@ function picker(accept: string, folder: boolean, onFiles: (input: HTMLInputEleme
 // own reason.
 export const failureText = (err: unknown): string => (isStorageFull(err) ? MSG.storageFull : err instanceof Error ? err.message : MSG.storageBlocked);
 
-export function mountImport(deps: ImportDeps): { menu: MenuItem[]; drop(dt: DataTransfer): void } {
+export function mountImport(deps: ImportDeps): { menu: MenuItem[]; drop(dt: DataTransfer): void; launched(files: File[]): void } {
   let zip: ZipClient | null = null;
   const failed = (err: unknown) => deps.notify(failureText(err));
 
@@ -70,9 +71,14 @@ export function mountImport(deps: ImportDeps): { menu: MenuItem[]; drop(dt: Data
     // The fonts line opens the Fonts dialog, which shows the open project: so only for an import into it.
     showImportReport(report, { ...(await mainChoices(report, () => deps.imported(report))), ...(packages ? { packages } : {}), ...(deps.openFonts ? { onFonts: deps.openFonts } : {}) });
   }
-  async function asProject(entries: ImportEntry[], fallbackName: string): Promise<void> {
+  // `open` (a file launched from the OS, M4-T10) opens the new project at once when it imported.
+  async function asProject(entries: ImportEntry[], fallbackName: string, open = false): Promise<void> {
     const plan = planImport(entries);
     const report = await runImport(plan, { kind: 'new', name: plan.projectName ?? fallbackName }, { store: deps.store });
+    if (open && report.imported > 0) {
+      deps.openProject(report.projectId);
+      return;
+    }
     const packages = report.imported > 0 ? await deps.offline?.afterImport(report.projectId) : undefined;
     showImportReport(report, { onOpen: () => deps.openProject(report.projectId), ...(await mainChoices(report, async () => undefined)), ...(packages ? { packages } : {}) });
   }
@@ -140,6 +146,15 @@ export function mountImport(deps: ImportDeps): { menu: MenuItem[]; drop(dt: Data
 
   return {
     drop: dropped,
+    // Files opened from the OS (M4-T10): a .typ becomes a project named after it and opens; a .zip
+    // goes through the zip import, report included. Each passes the same checks as any import.
+    launched(launchedFiles) {
+      for (const file of launchedFiles) {
+        const route = routeLaunchedFile(file.name);
+        if (route === 'zip') run(() => importZip(file));
+        if (route === 'typ') run(() => asProject(collectFromFiles([file]), file.name.replace(/\.typ$/i, ''), true));
+      }
+    },
     menu: [
       { label: 'Files…', testid: 'menu-import-files', run: () => files.click() },
       ...(SUPPORTS_FOLDERS ? [{ label: 'Folder…', testid: 'menu-import-folder', run: () => folderInput.click() }] : []),

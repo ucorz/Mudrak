@@ -168,6 +168,11 @@ if (!listsJson) {
   }
 }
 
+// The OS file handlers (spec §7.2, M4-T10): the installed app opens .typ and .zip files.
+const appManifest = JSON.parse(readFileSync(join(DIST, 'manifest.webmanifest'), 'utf8'));
+const handled = (appManifest.file_handlers ?? []).flatMap(handler => Object.values(handler.accept ?? {}).flat());
+for (const ext of ['.typ', '.zip']) if (!handled.includes(ext)) fail(`manifest: file_handlers don't accept ${ext}`);
+
 console.log(`initial JS ${kb(initialSize)} · worker JS ${kb(workerSize)} · largest lazy chunk ${kb(largestLazy)} · CSS ${kb(cssSize)} · sw.js ${kb(swSize)} (gzip)`);
 if (problems.length > 0) {
   for (const problem of problems) console.error(`check-dist: ${problem}`);
