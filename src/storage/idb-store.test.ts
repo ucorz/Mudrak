@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ENGINE } from '../core/constants';
 import { sha256Hex } from '../core/hash';
 import { openMudrakDb } from './db';
+import { PathExistsError, StorageFullError } from './errors';
 import { createIdbStore } from './idb-store';
+import type { ProjectStore } from './project-store';
 
 let n = 0;
 const fresh = async () => {
@@ -12,6 +14,10 @@ const fresh = async () => {
   return { db, store: createIdbStore(db) };
 };
 const at = (ms: number) => vi.spyOn(Date, 'now').mockReturnValue(ms);
+const DAY = 86_400_000;
+const make = (store: ProjectStore, paths: string[], name = 'P') =>
+  store.createProject({ name, origin: 'new', mainFile: paths[0], files: paths.map(path => ({ path, text: path })) });
+const pathsOf = async (store: ProjectStore, id: string) => (await store.listFiles(id)).map(f => f.path).sort();
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -123,5 +129,168 @@ describe('IndexedDB project store', () => {
       handles: { keyPath: 'key', indexes: {} },
       kv: { keyPath: 'key', indexes: {} },
     });
+  });
+});
+
+describe('IndexedDB project store: folders, rename, duplicate and trash', () => {
+  it('writeMany is atomic', async () => {
+    const { store } = await fresh();
+    const project = await make(store, ['main.typ']);
+    await expect(store.writeMany(project.id, [{ path: 'a.typ', text: 'a' }, { path: 'b.typ', text: 'b' }, { path: '', text: 'c' }])).rejects.toThrow();
+    expect(await pathsOf(store, project.id)).toEqual(['main.typ']);
+    const written = await store.writeMany(project.id, [{ path: 'a.typ', text: 'a', id: 'given' }, { path: 'main.typ', text: 'new' }]);
+    expect(written.map(f => f.path)).toEqual(['a.typ', 'main.typ']);
+    expect(await store.readFile(project.id, 'a.typ')).toMatchObject({ id: 'given', text: 'a' });
+    expect(await store.readFile(project.id, 'main.typ')).toMatchObject({ text: 'new' });
+  });
+
+  it('renames a folder with its children', async () => {
+    const { store } = await fresh();
+    const project = await make(store, ['main.typ', 'ch/a.typ', 'ch/b.typ', 'chx.typ']);
+    const before = await store.listFiles(project.id);
+    await store.renamePath(project.id, 'ch', 'chapters');
+    const after = await store.listFiles(project.id);
+    expect(after.map(f => f.path).sort()).toEqual(['chapters/a.typ', 'chapters/b.typ', 'chx.typ', 'main.typ']);
+    const idOf = (files: typeof after, path: string) => files.find(f => f.path === path)?.id;
+    expect(idOf(after, 'chapters/a.typ')).toBe(idOf(before, 'ch/a.typ'));
+    expect(idOf(after, 'chapters/b.typ')).toBe(idOf(before, 'ch/b.typ'));
+  });
+
+  it('renames by case only', async () => {
+    const { store } = await fresh();
+    const project = await make(store, ['main.typ', 'Fig.png']);
+    const id = (await store.readFile(project.id, 'Fig.png'))?.id;
+    await store.renamePath(project.id, 'Fig.png', 'fig.png');
+    expect(await pathsOf(store, project.id)).toEqual(['fig.png', 'main.typ']);
+    expect((await store.readFile(project.id, 'fig.png'))?.id).toBe(id);
+  });
+
+  it('refuses to overwrite', async () => {
+    const { store } = await fresh();
+    const project = await make(store, ['main.typ', 'a.typ', 'b.typ', 'd/x.typ']);
+    await expect(store.renamePath(project.id, 'a.typ', 'b.typ')).rejects.toBeInstanceOf(PathExistsError);
+    await expect(store.renamePath(project.id, 'a.typ', 'd')).rejects.toBeInstanceOf(PathExistsError);
+    await expect(store.renamePath(project.id, 'd', 'd/inner')).rejects.toThrow();
+    expect(await pathsOf(store, project.id)).toEqual(['a.typ', 'b.typ', 'd/x.typ', 'main.typ']);
+  });
+
+  it('renaming the main file, or its folder, moves the main file with it', async () => {
+    const { store } = await fresh();
+    const project = await make(store, ['src/main.typ', 'x.typ']);
+    await store.renamePath(project.id, 'src', 'doc');
+    expect((await store.getProject(project.id))?.mainFile).toBe('doc/main.typ');
+    await store.renamePath(project.id, 'doc/main.typ', 'doc/paper.typ');
+    expect((await store.getProject(project.id))?.mainFile).toBe('doc/paper.typ');
+  });
+
+  it('trash and restore a file', async () => {
+    const { store } = await fresh();
+    const project = await make(store, ['main.typ', 'a.typ']);
+    const id = (await store.readFile(project.id, 'a.typ'))?.id ?? '';
+    await store.trashPath(project.id, 'a.typ');
+    expect(await pathsOf(store, project.id)).toEqual(['main.typ']);
+    expect((await store.listTrashedFiles(project.id)).map(f => f.id)).toEqual([id]);
+    expect(await store.restorePath(project.id, id)).toBe('a.typ');
+    expect(await pathsOf(store, project.id)).toEqual(['a.typ', 'main.typ']);
+    expect(await store.listTrashedFiles(project.id)).toEqual([]);
+  });
+
+  it('trashing a folder trashes its files and drops its folders', async () => {
+    const { store } = await fresh();
+    const project = await store.createProject({ name: 'P', origin: 'new', mainFile: 'main.typ', files: [{ path: 'main.typ', text: '' }, { path: 'd/a.typ', text: '' }], folders: ['d/empty'] });
+    await store.trashPath(project.id, 'd');
+    expect(await pathsOf(store, project.id)).toEqual(['main.typ']);
+    expect(await store.listFolders(project.id)).toEqual([]);
+    expect((await store.listTrashedFiles(project.id)).map(f => f.path)).toEqual(['d/a.typ']);
+  });
+
+  it('restore next to a new file of the same name', async () => {
+    const { store } = await fresh();
+    const project = await make(store, ['main.typ', 'a.typ']);
+    const old = (await store.readFile(project.id, 'a.typ'))?.id ?? '';
+    await store.trashPath(project.id, 'a.typ');
+    await store.writeText(project.id, 'a.typ', 'new');
+    expect(await store.restorePath(project.id, old)).toBe('a (2).typ');
+    expect(await pathsOf(store, project.id)).toEqual(['a (2).typ', 'a.typ', 'main.typ']);
+  });
+
+  it('path checks ignore trashed files', async () => {
+    const { store } = await fresh();
+    const project = await make(store, ['main.typ', 'a.typ']);
+    const old = (await store.readFile(project.id, 'a.typ'))?.id;
+    await store.trashPath(project.id, 'a.typ');
+    const created = await store.writeText(project.id, 'a.typ', 'again');
+    expect(created.id).not.toBe(old);
+    await store.renamePath(project.id, 'main.typ', 'b.typ');
+    await store.writeText(project.id, 'main.typ', '');
+    await store.renamePath(project.id, 'b.typ', 'c.typ');
+    expect(await pathsOf(store, project.id)).toEqual(['a.typ', 'c.typ', 'main.typ']);
+  });
+
+  it('creates and lists empty folders, and refuses a path in use', async () => {
+    const { store } = await fresh();
+    const project = await make(store, ['main.typ', 'ch/a.typ']);
+    await store.createFolder(project.id, 'figures');
+    await store.createFolder(project.id, 'ch/sub');
+    expect(await store.listFolders(project.id)).toEqual(['ch/sub', 'figures']);
+    await expect(store.createFolder(project.id, 'figures')).rejects.toBeInstanceOf(PathExistsError);
+    await expect(store.createFolder(project.id, 'main.typ')).rejects.toBeInstanceOf(PathExistsError);
+    await expect(store.createFolder(project.id, 'ch')).rejects.toBeInstanceOf(PathExistsError);
+  });
+
+  it('trash, restore and purge a project', async () => {
+    const { store } = await fresh();
+    const project = await make(store, ['main.typ']);
+    await store.trashProject(project.id);
+    expect(await store.listProjects()).toEqual([]);
+    expect((await store.listTrashedProjects()).map(p => p.id)).toEqual([project.id]);
+    await store.restoreProject(project.id);
+    expect((await store.listProjects()).map(p => p.id)).toEqual([project.id]);
+    await store.purgeProject(project.id);
+    expect(await store.getProject(project.id)).toBeUndefined();
+    expect(await store.listFiles(project.id)).toEqual([]);
+  });
+
+  it('purgeExpired removes old trash', async () => {
+    const { store } = await fresh();
+    const now = 100 * DAY;
+    const project = await make(store, ['main.typ', 'old.typ', 'new.typ']);
+    const gone = await make(store, ['main.typ'], 'Gone');
+    at(now - 31 * DAY);
+    await store.trashPath(project.id, 'old.typ');
+    await store.trashProject(gone.id);
+    at(now - DAY);
+    await store.trashPath(project.id, 'new.typ');
+    expect(await store.purgeExpired(now)).toBe(2);
+    expect((await store.listTrashedFiles(project.id)).map(f => f.path)).toEqual(['new.typ']);
+    expect(await store.getProject(gone.id)).toBeUndefined();
+  });
+
+  it('duplicateProject copies with new ids', async () => {
+    const { store } = await fresh();
+    const project = await store.createProject({ name: 'P', origin: 'import', mainFile: 'main.typ', files: [{ path: 'main.typ', text: 'm' }, { path: 'a.png', blob: new Blob(['x']) }], folders: ['empty'] });
+    await store.writeText(project.id, 'gone.typ', '');
+    await store.trashPath(project.id, 'gone.typ');
+    const copy = await store.duplicateProject(project.id, 'P (copy)');
+    expect(copy).toMatchObject({ name: 'P (copy)', mainFile: 'main.typ', origin: 'import', sync: { enabled: false } });
+    expect(copy.id).not.toBe(project.id);
+    const [a, b] = [await store.listFiles(project.id), await store.listFiles(copy.id)];
+    expect(b.map(f => [f.path, f.sha256]).sort()).toEqual(a.map(f => [f.path, f.sha256]).sort());
+    expect(b.some(f => a.some(g => g.id === f.id))).toBe(false);
+    expect(await store.listFolders(copy.id)).toEqual(['empty']);
+  });
+
+  it('QuotaExceededError becomes StorageFullError', async () => {
+    const { db } = await fresh();
+    const full = new Proxy(db, {
+      get(target, key, receiver) {
+        if (key === 'transaction') return () => { throw new DOMException('The quota has been exceeded.', 'QuotaExceededError'); };
+        const value: unknown = Reflect.get(target, key, receiver);
+        return typeof value === 'function' ? value.bind(target) : value;
+      },
+    });
+    const store = createIdbStore(full);
+    await expect(make(store, ['main.typ'])).rejects.toBeInstanceOf(StorageFullError);
+    await expect(store.writeText('p', 'a.typ', 'x')).rejects.toBeInstanceOf(StorageFullError);
   });
 });

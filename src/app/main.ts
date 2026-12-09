@@ -11,6 +11,7 @@ import { MSG } from '../core/messages';
 import { createEngineClient, type EngineClient } from '../engine/client';
 import { createCompileScheduler } from '../engine/scheduler';
 import { openMudrakDb } from '../storage/db';
+import { isStorageFull } from '../storage/errors';
 import { createIdbStore } from '../storage/idb-store';
 import type { ProjectStore } from '../storage/project-store';
 import { mountChrome } from './chrome';
@@ -73,7 +74,6 @@ document.addEventListener('keydown', e => {
   actions?.[shortcut]();
 }, true);
 
-const isQuotaError = (err: unknown) => err instanceof DOMException && err.name === 'QuotaExceededError';
 
 // The project used last, or "Academic Paper" on a first visit (spec §9.5). A browser that blocks
 // IndexedDB still gets the template, unsaved, with a warning.
@@ -86,7 +86,7 @@ async function openProject(store: ProjectStore | null, base: string) {
     });
     if (opened) return { projectId: opened.project.id, name: opened.project.name, mainFile: opened.project.mainFile, files: opened.files };
   }
-  showMessage(isQuotaError(failure) ? MSG.storageFull : MSG.storageBlocked);
+  showMessage(isStorageFull(failure) ? MSG.storageFull : MSG.storageBlocked);
   return { projectId: null, ...(await openUnsaved(base)) };
 }
 
@@ -106,7 +106,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     return store.writeText(project.projectId, mainFile, text);
   }, {
     saved: () => status.setSave(store && project.projectId ? MSG.savedLocally : ''),
-    failed: err => showMessage(isQuotaError(err) ? MSG.storageFull : MSG.storageBlocked),
+    failed: err => showMessage(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked),
   });
   const summary = document.getElementById('diagnostics-summary');
   const list = document.getElementById('diagnostics');

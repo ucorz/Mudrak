@@ -54,8 +54,8 @@ export class PathExistsError extends Error {}  export class NotFoundError extend
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests (fake-indexeddb, a fresh database per test):
+- [x] Brief.
+- [x] Write the failing tests (fake-indexeddb, a fresh database per test):
   - `writeMany is atomic`: the third of three files has an empty path, it throws, and none of the three exist afterwards.
   - `renames a folder with its children`: `ch/a.typ` and `ch/b.typ` become `chapters/a.typ` and `chapters/b.typ` with the same file ids.
   - `renames by case only`: `Fig.png` becomes `fig.png` and the file id is kept.
@@ -66,9 +66,9 @@ export class PathExistsError extends Error {}  export class NotFoundError extend
   - `purgeExpired removes old trash`: something trashed 31 days before `now` is purged, and something trashed 1 day before is kept.
   - `duplicateProject copies with new ids`.
   - `QuotaExceededError becomes StorageFullError`: inject a database that throws `DOMException('…', 'QuotaExceededError')`.
-- [ ] Run them and see them fail. Implement each method in one `readwrite` transaction. A rename moves the record to the new path key and keeps `id`.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `feat(storage): folders, rename, duplicate and trash in the project store [M2-T01]`
+- [x] Run them and see them fail. Implement each method in one `readwrite` transaction. A rename moves the record to the new path key and keeps `id`.
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `feat(storage): folders, rename, duplicate and trash in the project store [M2-T01]`
 
 **Done when:** the tests pass; every method that changes data runs in exactly one transaction.
 
