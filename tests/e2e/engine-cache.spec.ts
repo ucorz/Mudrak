@@ -46,17 +46,20 @@ test('cached files are served from the cache', async ({ page }) => {
   expect(marked).toBe('cached');
 });
 
-test('a cached engine loads without showing the download', async ({ page }) => {
+// The progress waits 1 s before it shows (PROGRESS_DELAY_MS), so a quick cached start shows nothing.
+// A start slower than that may show it, as designed: on a busy CI runner Firefox, which compiles
+// the 30 MB module again on each load, took longer than 1 s. So this checks the first second only.
+test('a cached engine shows no download in its first second', async ({ page }) => {
   await openWarm(page);
   await page.addInitScript(() => {
-    const flags = window as unknown as { mudrakProgressShown?: boolean };
-    flags.mudrakProgressShown = false;
+    const flags = window as unknown as { mudrakProgressShownAt?: number };
     new MutationObserver(() => {
       const progress = document.querySelector<HTMLElement>('[data-testid="engine-progress"]');
-      if (progress && !progress.hidden) flags.mudrakProgressShown = true;
+      if (progress && !progress.hidden) flags.mudrakProgressShownAt ??= performance.now();
     }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
   });
   await page.reload();
   await expect(pageSvgs(page).first()).toBeVisible({ timeout: 60_000 });
-  expect(await page.evaluate(() => (window as unknown as { mudrakProgressShown?: boolean }).mudrakProgressShown)).toBe(false);
+  const shownAt = await page.evaluate(() => (window as unknown as { mudrakProgressShownAt?: number }).mudrakProgressShownAt);
+  expect(shownAt ?? Infinity).toBeGreaterThanOrEqual(1000);
 });

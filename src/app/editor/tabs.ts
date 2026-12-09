@@ -60,9 +60,14 @@ export function mountTabs(strip: HTMLElement, editorHost: HTMLElement, deps: Tab
       tab.title = path;
       tab.textContent = basename(path);
       tab.addEventListener('click', () => void api.open(path));
-      // Middle-click closes; preventing its mousedown stops the browser's autoscroll.
+      // Middle-click closes; preventing its mousedown stops the browser's autoscroll, and preventing
+      // its mouseup stops Linux browsers pasting the primary selection into the editor.
       tab.addEventListener('mousedown', e => { if (e.button === 1) e.preventDefault(); });
-      tab.addEventListener('mouseup', e => { if (e.button === 1) void api.close(path); });
+      tab.addEventListener('mouseup', e => {
+        if (e.button !== 1) return;
+        e.preventDefault();
+        void api.close(path);
+      });
       tab.addEventListener('keydown', e => {
         const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
         if (step === 0 && e.key !== 'Delete') return;

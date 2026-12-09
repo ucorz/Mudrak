@@ -18,6 +18,7 @@ interface WorkerWithEvents {
 }
 
 interface RegistrationLike {
+  active?: object | null;
   waiting?: { state?: string; postMessage(message: unknown): void } | null;
   installing?: WorkerWithEvents | null;
   addEventListener?(type: string, listener: () => void): void;
@@ -59,12 +60,19 @@ export async function registerServiceWorker(deps: SwDeps): Promise<void> {
       worker.postMessage({ type: 'skipWaiting' });
     });
   };
-  if (registration.waiting) promptUpdate(registration.waiting);
+  // A new worker is an update only if an older one was active when it appeared. Whether the page is
+  // controlled says nothing: a first install claims the page, and Firefox and WebKit can make it the
+  // controller before its "installed" event reaches the page (M3-CI).
+  if (registration.waiting) {
+    if (registration.active) promptUpdate(registration.waiting);
+    else showOfflineReady();
+  }
 
   const track = (worker: WorkerWithEvents) => {
+    const update = Boolean(registration.active);
     worker.addEventListener('statechange', () => {
       if (worker.state !== 'installed') return;
-      if (container.controller) promptUpdate(worker);
+      if (update) promptUpdate(worker);
       else showOfflineReady();
     });
   };

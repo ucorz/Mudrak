@@ -69,10 +69,17 @@ test('middle-click closes a tab', async ({ page }) => {
   await item(page, 'a.typ').click();
   await item(page, 'b.typ').click();
   await expect(page.getByTestId('editor-tab')).toHaveCount(3);
+  // On Linux an uncancelled middle mouse-up pastes the primary selection into the focused editor
+  // (CI got "Testalpha"). macOS has no such paste, so this checks the cancel itself.
+  await page.evaluate(() => {
+    const seen = window as unknown as { middleUpCancelled?: boolean };
+    window.addEventListener('mouseup', e => { if (e.button === 1) seen.middleUpCancelled = e.defaultPrevented; });
+  });
   await tab(page, 'b.typ').click({ button: 'middle' });
   await expect(tab(page, 'b.typ')).toHaveCount(0);
   await expect(tab(page, 'a.typ')).toHaveAttribute('aria-selected', 'true');
   await expect(editor(page)).toHaveText('alpha');
+  expect(await page.evaluate(() => (window as unknown as { middleUpCancelled?: boolean }).middleUpCancelled)).toBe(true);
 });
 
 test('the close button and Delete close a tab, and renaming keeps it open', async ({ page }) => {

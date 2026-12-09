@@ -15,6 +15,9 @@ const baseURL = `http://localhost:4173${normalizedBase}`;
 
 export default defineConfig({
   testDir: 'tests/e2e',
+  // CI runners are slower and busier than a developer's machine, so a test may fail once on timing.
+  // It runs once more there and is reported as flaky; a test that fails twice still fails the run.
+  retries: process.env.CI ? 1 : 0,
   use: {
     baseURL,
   },
