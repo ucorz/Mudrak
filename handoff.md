@@ -2,6 +2,12 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-08 M3-T03 — Claude Code / Opus 5.5 (implemented by a Haiku subagent, reviewed by a Sonnet one)
+- Done: `src/core/packages-scan.ts`: `scanPackageSpecs`, `parseSpec`, `specKey`, `specFromKey`, `specString`, `packageUrl`, with the card's tests. Only the `@preview` namespace is accepted (spec §6.4). **Not committed.** Patch `21-M3-T03.patch`, message `feat(core): package import scanner [M3-T03]`.
+- Checks: npm test (367 passed), lint ok, build ok (implementer); unit tests, lint and type check re-run by the controller.
+- Review: Approved; minor test gaps deferred to the M3 final review (SDD ledger).
+- Open / next: M3-T04 (package cache and fetcher).
+
 ## 2026-12-08 M3-T02 — Claude Code / Opus 5.5 (implemented by a Sonnet subagent, reviewed by another)
 - Done: the install prompt (`#btn-install`, ported from gati-chitra), the web app manifest and icons, the offline indicator, the "engine isn't downloaded yet" state that waits for the network and then restarts the engine client (`src/engine/restartable.ts`, `src/app/engine-offline.ts`), and the update toast that reloads only when no compile or import is busy. PDF export and the shortcut listener moved out of `main.ts` (291 lines). **Not committed.** Patch `20-M3-T02.patch`, message `feat(app): install prompt, update prompt and offline indicator [M3-T02]`.
 - Checks (implementer's report): npm test (359 passed), lint ok, build ok, check:dist ok, e2e all five: 344 passed (the new offline test failed once under load, then passed 8 of 8 and in two more full runs).

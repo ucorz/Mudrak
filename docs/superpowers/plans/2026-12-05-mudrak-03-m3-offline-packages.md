@@ -150,16 +150,16 @@ export function packageUrl(spec: PackageSpec): string;         // PACKAGES.regis
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `scanPackageSpecs('#import "@preview/cetz:0.4.2": canvas\n#import "@preview/cetz:0.4.2"\n#import "@preview/fletcher:0.5.8" as f')` is `['@preview/cetz:0.4.2', '@preview/fletcher:0.5.8']`;
   - it ignores `@local/x:1.0.0`, `@preview/Bad:1.0.0` and `@preview/cetz:0.4`;
   - `parseSpec('@preview/cetz:0.4.2')` is `{ namespace: 'preview', name: 'cetz', version: '0.4.2' }`; `parseSpec('cetz')` is `null`;
   - `specKey` gives `'preview/cetz/0.4.2'`; `specFromKey('preview/cetz/0.4.2')` round-trips; `specString` gives `'@preview/cetz:0.4.2'`;
   - `packageUrl` gives `'https://packages.typst.org/preview/cetz-0.4.2.tar.gz'`.
-- [ ] Implement with the regular expression `/@preview\/([a-z0-9][a-z0-9-]*):(\d+\.\d+\.\d+)/g`. Pure functions; import only `src/core/constants.ts`.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `feat(core): package import scanner [M3-T03]`
+- [x] Implement with the regular expression `/@preview\/([a-z0-9][a-z0-9-]*):(\d+\.\d+\.\d+)/g`. Pure functions; import only `src/core/constants.ts`.
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `feat(core): package import scanner [M3-T03]`
 
 **Done when:** the tests pass.
 
