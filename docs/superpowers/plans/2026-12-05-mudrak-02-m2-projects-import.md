@@ -137,8 +137,8 @@ export function joinPath(dir: string, name: string): string;
 **Interfaces:** `classifyFile(path: string, bytes: Uint8Array): 'text' | 'binary'`.
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `a.typ` holding "= Hi" is text;
   - `a.png` starting with the PNG signature is binary;
   - `notes` (no extension) holding "hello" is text;
@@ -146,15 +146,15 @@ export function joinPath(dir: string, name: string): string;
   - `big.typ` of 6 MiB is binary;
   - `bad.typ` containing byte `0xff` (invalid UTF-8) is binary;
   - `x.unknown` of 2 MiB of ASCII is binary (over `LIMITS.textSniffMaxBytes`).
-- [ ] Implement. Text needs all of these:
+- [x] Implement. Text needs all of these:
   - the extension is in `TEXT_EXT`, or the extension is unknown and the file is at most `LIMITS.textSniffMaxBytes`;
   - the size is at most `LIMITS.maxEditableTextBytes`;
   - no NUL byte;
   - `new TextDecoder('utf-8', { fatal: true })` doesn't throw.
 
   Anything else is binary.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `feat(import): text and binary classification [M2-T03]`
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `feat(import): text and binary classification [M2-T03]`
 
 **Done when:** the tests pass.
 
