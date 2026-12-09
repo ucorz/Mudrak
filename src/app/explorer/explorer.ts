@@ -31,7 +31,7 @@ const LATER: Record<string, string> = { outline: 'The outline arrives in a later
 const button = (id: string, label: string, icon: string) =>
   `<button type="button" class="icon-btn action-btn" data-testid="${id}">${SVG(icon)}<span class="action-label">${label}</span></button>`;
 
-export function mountExplorer(el: HTMLElement, opts: { projectName: string; store: ProjectStore | null; onOpen(path: string): void; onSwitch(id: ProjectId): void; actions: SwitcherAction[]; fileActions: FileActions | null; importMenu: MenuItem[] }): ExplorerApi {
+export function mountExplorer(el: HTMLElement, opts: { projectName: string; store: ProjectStore | null; onOpen(path: string): void; onSwitch(id: ProjectId): void; actions: SwitcherAction[]; fileActions: FileActions | null; importMenu: MenuItem[]; projectMenu: MenuItem[] }): ExplorerApi {
   const fileOps = opts.fileActions;
   el.innerHTML =
     '<div class="explorer">' +
@@ -174,6 +174,7 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; stor
     openMenu({ x: box.left, y: box.bottom + 4 }, [
       { label: 'Rename project', run: renameProject },
       { label: 'Duplicate project', run: () => void fileOps.duplicateProject() },
+      ...opts.projectMenu,
       { label: 'Delete project', run: () => void fileOps.deleteProject() },
     ], { label: 'Project actions', returnFocus: projectMore });
   });

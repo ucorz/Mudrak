@@ -17,6 +17,7 @@ import { createIdbStore } from '../storage/idb-store';
 import { mountChrome } from './chrome';
 import { mountDiagnostics } from './diagnostics-view';
 import { mountExportDialog } from './dialogs/export';
+import { createProjectExporter } from './export-project';
 import { downloadBlob, slugify } from './download';
 import { createFileActions } from './explorer/actions';
 import { type ExplorerApi, mountExplorer } from './explorer/explorer';
@@ -165,11 +166,15 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     imported: async () => { await session.resync(); },
     openProject: id => void switchTo(id),
   }) : null;
+  const exporter = store && project.projectId ? createProjectExporter({
+    store, projectId: project.projectId, flush: () => autosave.flush(), openPath: () => session.openPath(), download: downloadBlob, notify: showMessage,
+  }) : null;
   explorer = mountExplorer(ui.explorer, {
     projectName: project.name,
     store,
     fileActions,
     importMenu: importer?.menu ?? [],
+    projectMenu: exporter ? [{ label: 'Download project', run: () => void exporter.zip() }] : [],
     onOpen: path => void openFile(path),
     onSwitch: id => void switchTo(id),
     actions: store ? [{
@@ -229,7 +234,10 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
       showMessage(err instanceof Error ? err.message : MSG.engineFailed);
     }
   };
-  const exportDialog = mountExportDialog(ui.dockActions, { onPdf: () => void exportPdf() });
+  const exportDialog = mountExportDialog(ui.dockActions, {
+    onPdf: () => void exportPdf(),
+    ...(exporter ? { onZip: () => void exporter.zip(), onFile: () => void exporter.currentFile() } : {}),
+  });
   if (framed) exportDialog.disable();
 
   status.setText(mainText);

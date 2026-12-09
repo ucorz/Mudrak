@@ -122,7 +122,9 @@ export function createFileActions(deps: {
     download: path => act(async () => {
       const file = await store.readFile(id, path);
       if (!file) return;
-      deps.download(file.text !== undefined ? new Blob([file.text], { type: 'text/plain' }) : (file.blob ?? new Blob([])), basename(path));
+      // A user file goes out as application/octet-stream (spec §12.2 item 3).
+      const content = file.text !== undefined ? new Blob([file.text]) : (file.blob ?? new Blob([]));
+      deps.download(new Blob([content], { type: 'application/octet-stream' }), basename(path));
     }, undefined),
 
     renameProject: name => act(async () => {

@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-08 M2-T11 — Claude Code / Opus 5.5
+- Done: project export as `<project-slug>.zip` with `.typst-manifest.json` (Export dialog `export-zip`, and "Download project" in the project menu) and current-file export (`export-file`). Both save first. User files now download as `application/octet-stream` (spec §12.2 item 3), which also fixes M2-T07's Download action. **Not committed.** Patch `11-M2-T11.patch`, message `feat(export): project zip and current-file export [M2-T11]`.
+- Files: src/core/{manifest.ts,manifest.test.ts}, src/app/{export-project.ts,dialogs/export.ts,main.ts,explorer/explorer.ts,explorer/actions.ts}, tests/e2e/{export-project.spec.ts,file-actions.spec.ts}, tests/support/projects.ts; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (305 passed), lint ok, build ok, check:dist ok. e2e all five: 224 passed, 6 skipped, 5 failed (the M2-T08 WebKit Blob tests, unchanged); after the download-type fix, file-actions and export-project specs in chromium, firefox and webkit: 42 passed. Mobile projects run only `mobile.spec.ts`.
+- Decisions: four M2-T11 lines in DECISIONS.md.
+- Open / next: M2-T09 (editor tabs), M2-T10, M2-T12, M2-T13, M2-T14; the WebKit Blob decision from M2-T08.
+
 ## 2026-12-08 M2-T08 (blocked in WebKit) — Claude Code / Opus 5.5
 - Done: the Import menu (files, folder, zip), a window-wide drop target, images pasted or dropped into the editor, the import report (with a "Change" select for the main file, spec §7.2 step 10) and the name-conflict dialog. Fixed on the way: a dropped file in WebKit (read through `getAsFile()`, `collect.ts`), a refused zip dropped on the window (it gave no report), a failed image save (it said nothing), and the 500-file test (it hung on a click the modal report blocked). **Not committed.** Patch `10-M2-T08.patch`, message `feat(import): import menu, drag and drop, paste and report dialog [M2-T08]`.
 - Files: src/app/{import-ui.ts,dialogs/import-report.ts,dialogs/name-conflict.ts,editor/paste-image.ts,editor/paste-image.test.ts,editor/editor.ts,explorer/explorer.ts,explorer/context-menu.ts,explorer/explorer.css,main.ts,project-loader.ts,project-loader.test.ts,offline-warm.ts,offline-warm.test.ts}, src/import/{collect.ts,collect.test.ts}, tests/e2e/import.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.

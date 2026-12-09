@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { MSG } from '../../src/core/messages';
 import { expect, test } from '../support/csp';
-import { item, openWith, storedFiles } from '../support/projects';
+import { item, openWith, recordDownloadTypes, storedFiles } from '../support/projects';
 
 // File, folder and project actions in the Explorer (spec §7.1, M2-T07).
 test.describe.configure({ timeout: 120_000 });
@@ -95,11 +95,13 @@ test('set as main file', async ({ page }) => {
 
 test('download a file', async ({ page }) => {
   await openWith(page, FILES);
+  const types = await recordDownloadTypes(page);
   const downloading = page.waitForEvent('download');
   await contextAction(page, 'other.typ', 'Download');
   const download = await downloading;
   expect(download.suggestedFilename()).toBe('other.typ');
   expect(readFileSync(await download.path(), 'utf8')).toBe('= Other doc');
+  expect(await types()).toEqual(['application/octet-stream']);
 });
 
 test('drag a file into a folder', async ({ page }) => {

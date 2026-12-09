@@ -456,14 +456,14 @@ export function renameTab(s: TabsState, from: string, to: string): TabsState;
 **Interfaces:** `buildManifest(project: Project, files: FileEntry[], appVersion: string): TypstManifest`, where `TypstManifest = { schema: 1; projectId: string; name: string; mainFile: string; typstVersion: string; appVersion: string; updatedAt: number; files: { fileId: string; path: string; sha256: string; size: number; modifiedAt: number }[] }`.
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `manifest.test.ts`: the files are sorted by path, and every field is copied.
   - `export-project.spec.ts`:
     - `exports the project as zip`: the download is `<slug>.zip`; unzip it in the test with fflate; it contains `main.typ` and `.typst-manifest.json` with a matching `sha256`.
     - `exports the current file`.
-- [ ] Implement with `createZipClient().create(...)` and `downloadBlob`. `appVersion` is `__APP_VERSION__`. Add "Download project" (the same zip) to the project menu from M2-T07.
-- [ ] Checks (all five). Record, then commit: `feat(export): project zip and current-file export [M2-T11]`
+- [x] Implement with `createZipClient().create(...)` and `downloadBlob`. `appVersion` is `__APP_VERSION__`. Add "Download project" (the same zip) to the project menu from M2-T07.
+- [x] Checks (all five). Record, then commit: `feat(export): project zip and current-file export [M2-T11]`
 
 **Done when:** the tests pass.
 

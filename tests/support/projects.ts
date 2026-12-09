@@ -36,3 +36,18 @@ export async function storedFiles(page: Page): Promise<Record<string, string>> {
     return Object.fromEntries(files.map(f => [f.path, f.text ?? '']));
   }, SETTINGS_KEYS.currentProject);
 }
+
+// The types of the Blobs the page downloads, in order: a user file must go out as
+// application/octet-stream (spec §12.2 item 3).
+export async function recordDownloadTypes(page: Page): Promise<() => Promise<string[]>> {
+  await page.evaluate(() => {
+    const types: string[] = [];
+    (window as unknown as { __downloadTypes: string[] }).__downloadTypes = types;
+    const create = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (obj: Blob | MediaSource) => {
+      if (obj instanceof Blob) types.push(obj.type);
+      return create(obj);
+    };
+  });
+  return () => page.evaluate(() => (window as unknown as { __downloadTypes: string[] }).__downloadTypes);
+}
