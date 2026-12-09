@@ -1,0 +1,141 @@
+import { MSG } from '../core/messages';
+import { extname } from '../core/paths';
+import type { ProjectId } from '../core/types';
+import { collectFromDataTransfer, collectFromFiles, collectFromZip, type ImportEntry } from '../import/collect';
+import { planImport } from '../import/plan';
+import { runImport, type ImportReport } from '../import/run';
+import { createZipClient, type ZipClient } from '../import/zip-client';
+import { isStorageFull } from '../storage/errors';
+import type { ProjectStore } from '../storage/project-store';
+import { askNameConflict } from './dialogs/name-conflict';
+import { showImportReport } from './dialogs/import-report';
+import { imageExtension, pastedImageName } from './editor/paste-image';
+import type { MenuItem } from './explorer/context-menu';
+
+// Importing (spec §7.2): the Import menu's three pickers, a drop anywhere on the window, and images
+// pasted into the editor. A folder or a zip becomes a new project; plain files go into the open
+// project, in the folder chosen. Each import ends with the report.
+
+export interface ImportDeps {
+  store: ProjectStore;
+  projectId: ProjectId;
+  folder(): string;                                  // where plain files go
+  imported(report: ImportReport): Promise<void>;     // after an import into the open project
+  openProject(id: ProjectId): void;
+  notify(text: string): void;
+}
+
+const SUPPORTS_FOLDERS = typeof HTMLInputElement !== 'undefined' && 'webkitdirectory' in HTMLInputElement.prototype;
+
+function picker(accept: string, folder: boolean, onFiles: (input: HTMLInputElement) => void): HTMLInputElement {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.hidden = true;
+  input.multiple = !accept;
+  if (accept) input.accept = accept;
+  if (folder) input.webkitdirectory = true;
+  input.addEventListener('change', () => {
+    if (input.files?.length) onFiles(input);
+  });
+  document.body.append(input);
+  return input;
+}
+
+// What the dock says when an import or a pasted image can't be saved: a full disk, or the browser's
+// own reason.
+export const failureText = (err: unknown): string => (isStorageFull(err) ? MSG.storageFull : err instanceof Error ? err.message : MSG.storageBlocked);
+
+export function mountImport(deps: ImportDeps): { menu: MenuItem[] } {
+  let zip: ZipClient | null = null;
+  const failed = (err: unknown) => deps.notify(failureText(err));
+
+  async function intoProject(entries: ImportEntry[]): Promise<void> {
+    const folder = deps.folder();
+    const files = await deps.store.listFiles(deps.projectId);
+    const inside = files.filter(f => folder === '' || f.path.startsWith(`${folder}/`));
+    const plan = planImport(entries, {
+      existingPaths: inside.map(f => (folder === '' ? f.path : f.path.slice(folder.length + 1))),
+      existingBytes: files.reduce((sum, f) => sum + f.size, 0),
+    });
+    const report = await runImport(plan, { kind: 'existing', projectId: deps.projectId, folder, onConflict: askNameConflict }, { store: deps.store });
+    await deps.imported(report);
+    showImportReport(report, await mainChoices(report, () => deps.imported(report)));
+  }
+  async function asProject(entries: ImportEntry[], fallbackName: string): Promise<void> {
+    const plan = planImport(entries);
+    const report = await runImport(plan, { kind: 'new', name: plan.projectName ?? fallbackName }, { store: deps.store });
+    showImportReport(report, { onOpen: () => deps.openProject(report.projectId), ...(await mainChoices(report, async () => undefined)) });
+  }
+  // The report's "Change" for the main file: any .typ file of the project.
+  async function mainChoices(report: ImportReport, changed: () => Promise<void>) {
+    const paths = (await deps.store.listFiles(report.projectId)).map(f => f.path).filter(p => extname(p) === 'typ').sort();
+    const onChangeMain = (path: string) => void deps.store.updateProject(report.projectId, { mainFile: path }).then(changed).catch(failed);
+    return { mainChoices: paths, onChangeMain };
+  }
+  const run = (work: () => Promise<void>) => void work().catch(failed);
+
+  const files = picker('', false, input => run(() => intoProject(collectFromFiles(input.files ?? []))));
+  const folderInput = picker('', true, input => run(() => asProject(collectFromFiles(input.files ?? []), 'Imported folder')));
+  // A zip becomes a new project named after it. One the guard turns down imports nothing, and the
+  // report says why.
+  async function importZip(file: File): Promise<void> {
+    zip ??= createZipClient();
+    const { entries, verdict } = await collectFromZip(await file.arrayBuffer(), zip);
+    if (verdict.ok) return asProject(entries, file.name.replace(/\.zip$/i, ''));
+    const reason = verdict.reason === 'too-many-entries' ? 'project-limit' : 'too-large';
+    showImportReport({ projectId: deps.projectId, imported: 0, bytes: 0, mainFile: null, fonts: [], skipped: [{ path: file.name, reason, detail: verdict.detail }] }, {});
+  }
+  const zipInput = picker('.zip,application/zip', false, input => run(async () => {
+    const file = input.files?.[0];
+    if (file) await importZip(file);
+  }));
+  for (const input of [files, folderInput, zipInput]) input.addEventListener('change', () => queueMicrotask(() => { input.value = ''; }));
+
+  // A drop of files from outside the page: a folder in it makes a new project. The items are read
+  // inside the drop handler, before anything waits (collectFromDataTransfer).
+  const overlay = document.createElement('div');
+  overlay.className = 'drop-overlay';
+  overlay.hidden = true;
+  overlay.textContent = 'Drop files, folders or a zip to import them';
+  document.body.append(overlay);
+  const fromOutside = (e: DragEvent) => e.dataTransfer?.types.includes('Files') ?? false;
+  window.addEventListener('dragover', e => {
+    if (!fromOutside(e) || e.defaultPrevented) return;
+    e.preventDefault();
+    overlay.hidden = false;
+  });
+  window.addEventListener('dragleave', e => { if (e.relatedTarget === null) overlay.hidden = true; });
+  window.addEventListener('drop', e => {
+    overlay.hidden = true;
+    if (!fromOutside(e) || e.defaultPrevented || !e.dataTransfer) return;
+    e.preventDefault();
+    const items = [...e.dataTransfer.items];
+    const hasFolder = items.some(item => item.webkitGetAsEntry()?.isDirectory);
+    const single = items.length === 1 ? items[0].getAsFile() : null;
+    const collecting = collectFromDataTransfer(e.dataTransfer);
+    run(async () => {
+      if (single && /\.zip$/i.test(single.name)) return importZip(single);
+      const entries = await collecting;
+      await (hasFolder ? asProject(entries, 'Imported folder') : intoProject(entries));
+    });
+  });
+
+  return {
+    menu: [
+      { label: 'Files…', testid: 'menu-import-files', run: () => files.click() },
+      ...(SUPPORTS_FOLDERS ? [{ label: 'Folder…', testid: 'menu-import-folder', run: () => folderInput.click() }] : []),
+      { label: 'Zip…', testid: 'menu-import-zip', run: () => zipInput.click() },
+    ],
+  };
+}
+
+// An image pasted or dropped into the editor: saved under assets/ and referenced from the open
+// file, with a root path when the open file sits in a folder (Typst reads relative paths from the
+// file that uses them).
+export async function saveEditorImage(store: ProjectStore, projectId: ProjectId, openPath: string, file: File): Promise<string | null> {
+  const ext = imageExtension(file.type);
+  if (!ext) return null;
+  const path = pastedImageName(new Date(), ext);
+  await store.writeBinary(projectId, path, file);
+  return `#image("${openPath.includes('/') ? '/' : ''}${path}")`;
+}

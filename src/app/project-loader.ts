@@ -1,6 +1,8 @@
 import { SETTINGS_KEYS, TEXT_EXT, TIMING } from '../core/constants';
-import type { FileEntry, NewFile, Project } from '../core/types';
+import { MSG } from '../core/messages';
+import type { FileEntry, NewFile, Project, ProjectId } from '../core/types';
 import type { EngineFile } from '../engine/protocol';
+import { isStorageFull } from '../storage/errors';
 import type { ProjectStore } from '../storage/project-store';
 import { getSetting, setSetting } from './settings';
 
@@ -60,6 +62,25 @@ export function untitledName(names: string[]): string {
 export async function createUntitled(store: ProjectStore): Promise<Project> {
   const name = untitledName((await store.listProjects()).map(p => p.name));
   return store.createProject({ name, origin: 'new', mainFile: 'main.typ', files: [{ path: 'main.typ', text: '= Untitled' }] });
+}
+
+// What the page opens at startup: the stored project with its folders, or, when storage fails, the
+// template unsaved with the warning to show (a full disk, or a browser that blocks storage).
+export async function openForBoot(store: ProjectStore | null, base: string): Promise<{
+  projectId: ProjectId | null; name: string; mainFile: string; files: (FileEntry | NewFile)[]; folders: string[]; warning: string | null;
+}> {
+  let failure: unknown = null;
+  if (store) {
+    const opened = await openStartupProject(store, base).catch((err: unknown) => {
+      failure = err;
+      return null;
+    });
+    if (opened) {
+      const { project } = opened;
+      return { projectId: project.id, name: project.name, mainFile: project.mainFile, files: opened.files, folders: await store.listFolders(project.id), warning: null };
+    }
+  }
+  return { projectId: null, folders: [], warning: isStorageFull(failure) ? MSG.storageFull : MSG.storageBlocked, ...(await openUnsaved(base)) };
 }
 
 // Without storage (a browser that blocks IndexedDB) the template is opened unsaved.

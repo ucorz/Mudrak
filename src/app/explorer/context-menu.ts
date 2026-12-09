@@ -2,7 +2,7 @@
 // project actions button (spec §10). It follows the ARIA menu pattern, keeps inside the window, and
 // gives focus back to what opened it. Labels go in as textContent.
 
-export interface MenuItem { label: string; run(): void }
+export interface MenuItem { label: string; run(): void; testid?: string }
 
 let closeCurrent: ((restore: boolean) => void) | null = null;
 
@@ -19,6 +19,7 @@ export function openMenu(at: { x: number; y: number }, items: MenuItem[], opts: 
     button.setAttribute('role', 'menuitem');
     button.tabIndex = -1;
     button.textContent = item.label;
+    if (item.testid) button.dataset.testid = item.testid;
     button.addEventListener('click', () => {
       close(false);
       item.run();

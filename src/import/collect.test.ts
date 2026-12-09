@@ -72,6 +72,15 @@ describe('collectFromDataTransfer', () => {
     expect(await decode(entries.find(e => e.path === 'Thesis/ch/a.typ') ?? entries[0])).toBe('A');
   });
 
+  // WebKit gives a file made in script an entry whose file() fails with NotFoundError ("Path does
+  // not exist"); a dropped file is read through getAsFile() instead.
+  it('reads a dropped file through getAsFile, not its entry', async () => {
+    const broken = { ...fileEntry('/dropped.typ', ''), file: (_ok: unknown, fail: (e: Error) => void) => fail(new Error('Path does not exist')) };
+    const entries = await collectFromDataTransfer(dataTransfer([{ entry: broken, file: file('dropped.typ', '= D') }]));
+    expect(entries.map(e => [e.path, e.size])).toEqual([['dropped.typ', 3]]);
+    expect(await decode(entries[0])).toBe('= D');
+  });
+
   it('falls back to the plain file when an item has no entry', async () => {
     const entries = await collectFromDataTransfer(dataTransfer([{ entry: null, file: file('pasted.png', 'png') }]));
     expect(entries.map(e => [e.path, e.size])).toEqual([['pasted.png', 3]]);

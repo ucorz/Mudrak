@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TIMING } from '../core/constants';
 import { openMudrakDb } from '../storage/db';
 import { createIdbStore } from '../storage/idb-store';
-import { createAutosave, createUntitled, openStartupProject, untitledName } from './project-loader';
+import { MSG } from '../core/messages';
+import { createAutosave, createUntitled, openForBoot, openStartupProject, untitledName } from './project-loader';
 
 describe('autosave', () => {
   beforeEach(() => { vi.useFakeTimers(); });
@@ -78,5 +79,21 @@ describe('new project', () => {
     expect([first.name, second.name]).toEqual(['Untitled', 'Untitled 2']);
     expect(first).toMatchObject({ origin: 'new', mainFile: 'main.typ' });
     expect((await store.readFile(first.id, 'main.typ'))?.text).toBe('= Untitled');
+  });
+});
+
+// Startup (moved out of main.ts in M2-T08): the stored project, or the template unsaved with a warning.
+describe('openForBoot', () => {
+  it('opens the stored project with its folders', async () => {
+    const store = createIdbStore(await openMudrakDb(`mudrak-boot-${Math.random()}`));
+    const project = await store.createProject({ name: 'P', origin: 'new', mainFile: 'main.typ', files: [{ path: 'main.typ', text: 'x' }], folders: ['empty'] });
+    const opened = await openForBoot(store, 'http://localhost/');
+    expect(opened).toMatchObject({ projectId: project.id, name: 'P', mainFile: 'main.typ', folders: ['empty'], warning: null });
+  });
+
+  it('opens an unsaved project with a warning when storage is blocked', async () => {
+    const opened = await openForBoot(null, 'http://127.0.0.1:9/');
+    expect(opened).toMatchObject({ projectId: null, folders: [], warning: MSG.storageBlocked });
+    expect(opened.files.length).toBeGreaterThan(0);
   });
 });

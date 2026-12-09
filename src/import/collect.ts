@@ -37,16 +37,18 @@ async function walk(entry: FileSystemEntry, out: ImportEntry[]): Promise<void> {
 }
 
 // Dropped files and folders. A DataTransfer stops answering once the drop handler returns, so every
-// item is taken here, before the first await; an item without an entry is used as a plain file.
+// item is taken here, before the first await. Entries are used to walk folders; a dropped file is
+// read through getAsFile(), because WebKit can give a file with nothing on disk behind it (made in
+// script, or dragged from another page) an entry whose file() fails.
 export async function collectFromDataTransfer(dt: DataTransfer): Promise<ImportEntry[]> {
   const taken: ({ entry: FileSystemEntry } | { file: File })[] = [];
   for (let i = 0; i < dt.items.length; i++) {
     const item = dt.items[i];
     if (item.kind !== 'file') continue;
     const entry = item.webkitGetAsEntry();
-    const file = entry ? null : item.getAsFile();
-    if (entry) taken.push({ entry });
-    else if (file) taken.push({ file });
+    const file = entry?.isDirectory ? null : item.getAsFile();
+    if (file) taken.push({ file });
+    else if (entry) taken.push({ entry });
   }
   const out: ImportEntry[] = [];
   for (const item of taken) {

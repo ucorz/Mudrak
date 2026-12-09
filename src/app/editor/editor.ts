@@ -54,7 +54,9 @@ function wrapToggle(el: HTMLElement, onToggle: (on: boolean) => void): HTMLInput
   return input;
 }
 
-export function createEditor(el: HTMLElement, opts: { doc: string; onChange(text: string): void; onCursor(line: number, col: number): void }): EditorApi {
+// `onImage` saves an image pasted or dropped into the editor and returns the text to insert (spec
+// §7.2), or null when the file isn't an image it takes.
+export function createEditor(el: HTMLElement, opts: { doc: string; onChange(text: string): void; onCursor(line: number, col: number): void; onImage?(file: File): Promise<string | null> }): EditorApi {
   const wrap = new Compartment();
   const language = new Compartment();
   let programmatic = false;
@@ -79,6 +81,10 @@ export function createEditor(el: HTMLElement, opts: { doc: string; onChange(text
       // An explicit tabindex: axe doesn't count a contenteditable as focusable, so without it the
       // scrolling editor is reported as a scroll region keyboard users can't reach.
       EditorView.contentAttributes.of({ 'aria-label': 'Typst source', 'data-testid': 'editor', tabindex: '0' }),
+      EditorView.domEventHandlers({
+        paste: (e, v) => insertImage(e.clipboardData?.files, () => v.state.selection.main.head, e),
+        drop: (e, v) => insertImage(e.dataTransfer?.files, () => v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? v.state.selection.main.head, e),
+      }),
       EditorView.updateListener.of(update => {
         if (update.docChanged && !programmatic) opts.onChange(update.state.doc.toString());
         if (update.docChanged || update.selectionSet) {
@@ -88,6 +94,19 @@ export function createEditor(el: HTMLElement, opts: { doc: string; onChange(text
       }),
     ],
   });
+
+  // The first image file is saved and its #image(…) goes where it was pasted or dropped; other
+  // pastes and drops are CodeMirror's.
+  function insertImage(files: FileList | undefined, at: () => number, e: Event): boolean {
+    const image = [...(files ?? [])].find(f => f.type.startsWith('image/'));
+    if (!image || !opts.onImage) return false;
+    e.preventDefault();
+    const pos = at();
+    void opts.onImage(image).then(text => {
+      if (text) view.dispatch({ changes: { from: pos, insert: text }, selection: { anchor: pos + text.length } });
+    }, () => undefined);
+    return true;
+  }
 
   const applyLint = () => {
     if (setLint) view.dispatch(setLint(view.state, toLintDiagnostics(view.state.doc, diagnostics)));

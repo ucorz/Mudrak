@@ -16,6 +16,7 @@ import { buildTree, visibleRows } from './tree-model';
 export interface ExplorerApi {
   show(files: string[], folders: string[], mainFile: string): void;
   select(path: string | null): void;
+  folder(): string;   // where imported files go: the open file's folder
   switcher: { refresh(): Promise<void>; addAction(a: SwitcherAction): void } | null;
 }
 
@@ -30,7 +31,7 @@ const LATER: Record<string, string> = { outline: 'The outline arrives in a later
 const button = (id: string, label: string, icon: string) =>
   `<button type="button" class="icon-btn action-btn" data-testid="${id}">${SVG(icon)}<span class="action-label">${label}</span></button>`;
 
-export function mountExplorer(el: HTMLElement, opts: { projectName: string; store: ProjectStore | null; onOpen(path: string): void; onSwitch(id: ProjectId): void; actions: SwitcherAction[]; fileActions: FileActions | null }): ExplorerApi {
+export function mountExplorer(el: HTMLElement, opts: { projectName: string; store: ProjectStore | null; onOpen(path: string): void; onSwitch(id: ProjectId): void; actions: SwitcherAction[]; fileActions: FileActions | null; importMenu: MenuItem[] }): ExplorerApi {
   const fileOps = opts.fileActions;
   el.innerHTML =
     '<div class="explorer">' +
@@ -43,6 +44,7 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; stor
     (fileOps ? '<div class="explorer-actions" role="group" aria-label="Files">' +
       button('btn-new-file', 'New file', '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>') +
       button('btn-new-folder', 'New folder', '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/>') +
+      (opts.importMenu.length ? button('btn-import', 'Import', '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/>') : '') +
       '</div>' : '') +
     '</div>' +
     MODES.map((m, i) => `<div class="explorer-pane" id="explorer-pane-${m.id}" role="tabpanel" aria-labelledby="explorer-mode-${m.id}"${i === 0 ? '' : ' hidden'}>${LATER[m.id] ? `<p class="explorer-later">${LATER[m.id]}</p>` : ''}</div>`).join('') +
@@ -130,6 +132,12 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; stor
   };
   el.querySelector('[data-testid="btn-new-file"]')?.addEventListener('click', () => startNew('', 'file'));
   el.querySelector('[data-testid="btn-new-folder"]')?.addEventListener('click', () => startNew('', 'folder'));
+  const importButton = el.querySelector<HTMLElement>('[data-testid="btn-import"]');
+  importButton?.setAttribute('aria-haspopup', 'menu');
+  importButton?.addEventListener('click', () => {
+    const box = importButton.getBoundingClientRect();
+    openMenu({ x: box.left, y: box.bottom + 4 }, opts.importMenu, { label: 'Import', returnFocus: importButton });
+  });
 
   // The project's own actions, beside the switcher. Rename puts a name field in the switcher's place.
   const projectMore = el.querySelector<HTMLElement>('.project-more');
@@ -176,6 +184,7 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; stor
       render();
     },
     // The open file is selected, and the folders around it are opened so it can be seen.
+    folder: () => (selected ? dirname(selected) : ''),
     select(path) {
       selected = path;
       for (let dir = path ? dirname(path) : ''; dir !== ''; dir = dirname(dir)) expanded.add(dir);

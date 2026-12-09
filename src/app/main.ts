@@ -14,7 +14,6 @@ import { createCompileScheduler } from '../engine/scheduler';
 import { openMudrakDb } from '../storage/db';
 import { isStorageFull } from '../storage/errors';
 import { createIdbStore } from '../storage/idb-store';
-import type { ProjectStore } from '../storage/project-store';
 import { mountChrome } from './chrome';
 import { mountDiagnostics } from './diagnostics-view';
 import { mountExportDialog } from './dialogs/export';
@@ -26,10 +25,11 @@ import { createEditor } from './editor/editor';
 import { type LayoutApi, mountLayout } from './layout';
 import { setMessageElement, showMessage } from './message';
 import { type PreviewApi, mountPreview } from './preview/preview';
-import { createAutosave, createUntitled, engineFilesOf, openStartupProject, openUnsaved } from './project-loader';
+import { createAutosave, createUntitled, engineFilesOf, openForBoot } from './project-loader';
 import { safeStore, setSetting } from './settings';
 import { shortcutFor, type Shortcut } from './shortcuts';
-import { requestWarmOffline } from './offline-warm';
+import { failureText, mountImport, saveEditorImage } from './import-ui';
+import { warmUpOnce } from './offline-warm';
 import { createSession } from './session';
 import { mountStatus } from './status';
 import { registerServiceWorker, swEnabled } from './sw-register';
@@ -79,29 +79,14 @@ document.addEventListener('keydown', e => {
 }, true);
 
 
-// The project used last, or "Academic Paper" on a first visit (spec §9.5). A browser that blocks
-// IndexedDB still gets the template, unsaved, with a warning.
-async function openProject(store: ProjectStore | null, base: string) {
-  let failure: unknown = null;
-  if (store) {
-    const opened = await openStartupProject(store, base).catch((err: unknown) => {
-      failure = err;
-      return null;
-    });
-    if (opened) {
-      const { project } = opened;
-      return { projectId: project.id, name: project.name, mainFile: project.mainFile, files: opened.files, folders: await store.listFolders(project.id) };
-    }
-  }
-  showMessage(isStorageFull(failure) ? MSG.storageFull : MSG.storageBlocked);
-  return { projectId: null, folders: [] as string[], ...(await openUnsaved(base)) };
-}
-
 async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Promise<void> {
   const status = mountStatus(ui.status);
   const store = await openMudrakDb().then(createIdbStore, () => null);
   exposeTestHook({ store });
-  const project = await openProject(store, absolute(import.meta.env.BASE_URL));
+  // The project used last, or "Academic Paper" on a first visit (spec §9.5). A browser that blocks
+  // IndexedDB still gets the template, unsaved, with a warning.
+  const project = await openForBoot(store, absolute(import.meta.env.BASE_URL));
+  if (project.warning) showMessage(project.warning);
   let lastDiagnostics: Diagnostic[] = [];
   const diagnosticsFor = (path: string) => lastDiagnostics.filter(d => !d.package && d.path === path);
   let explorer: ExplorerApi | null = null;
@@ -145,6 +130,15 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
       autosave.change(text);
     },
     onCursor: (line, col) => status.setCursor(line, col),
+    onImage: async file => {
+      if (!store || !project.projectId) return null;
+      const inserted = await saveEditorImage(store, project.projectId, session.openPath(), file).catch((err: unknown) => {
+        showMessage(failureText(err));
+        return null;
+      });
+      if (inserted) await session.resync();
+      return inserted;
+    },
   });
   // Spec §13's timing budgets are measured from navigation to these marks (perf.spec.ts).
   performance.mark('mudrak:editor-ready');
@@ -165,10 +159,17 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     store, projectId: project.projectId, session, switchTo,
     flush: () => autosave.flush(), open: path => void openFile(path), notify: showMessage, download: downloadBlob,
   }) : null;
+  const importer = store && project.projectId ? mountImport({
+    store, projectId: project.projectId, notify: showMessage,
+    folder: () => explorer?.folder() ?? '',
+    imported: async () => { await session.resync(); },
+    openProject: id => void switchTo(id),
+  }) : null;
   explorer = mountExplorer(ui.explorer, {
     projectName: project.name,
     store,
     fileActions,
+    importMenu: importer?.menu ?? [],
     onOpen: path => void openFile(path),
     onSwitch: id => void switchTo(id),
     actions: store ? [{
@@ -191,18 +192,9 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   }
   let firstPreview = true;
   // After the first successful compile the service worker stores the rest of the engine and fonts
-  // (spec §8.1). On a first visit it may take control of the page a moment later. M3-T02 shows the
-  // progress; e2e tests read it through the test hook.
+  // (spec §8.1). M3-T02 shows the progress; e2e tests read it through the test hook.
   let warm: { done: number; total: number } | null = null;
-  let warmAsked = false;
-  const askWarmUp = () => {
-    if (warmAsked || !('serviceWorker' in navigator)) return;
-    warmAsked = true;
-    const container = navigator.serviceWorker;
-    const ask = () => requestWarmOffline(container, p => { warm = p; });
-    if (container.controller) ask();
-    else container.addEventListener('controllerchange', ask, { once: true });
-  };
+  const askWarmUp = warmUpOnce('serviceWorker' in navigator ? navigator.serviceWorker : undefined, p => { warm = p; });
   exposeTestHook({ warmProgress: () => warm });
   const diagnostics = summary && list ? mountDiagnostics(summary, list, d => editor.goTo(d.line, d.col)) : null;
   const scheduler = createCompileScheduler({

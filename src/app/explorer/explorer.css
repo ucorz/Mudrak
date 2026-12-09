@@ -109,3 +109,16 @@
 }
 .context-menu-item:hover, .context-menu-item:focus-visible { background: var(--card-background-muted); }
 .context-menu-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }
+
+/* ---- Import (M2-T08): the window-wide drop target and the report's lists ---- */
+.drop-overlay {
+  position: fixed; inset: 8px; z-index: 60; display: flex; align-items: center; justify-content: center;
+  border: 2px dashed var(--focus-ring); border-radius: var(--radius-card);
+  background: color-mix(in srgb, var(--card-background) 85%, transparent); color: var(--text-main);
+  font-size: var(--font-size-md); font-weight: 700; pointer-events: none;
+}
+.drop-overlay[hidden] { display: none; }
+.import-skipped ul { max-height: 40vh; margin: 4px 0 0; padding-left: 18px; overflow-y: auto; }
+.import-skipped li, .import-fonts { overflow-wrap: anywhere; }
+.name-conflict-path { overflow-wrap: anywhere; }
+.name-conflict-all { display: flex; align-items: center; gap: 6px; }

@@ -365,8 +365,8 @@ export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts:
 **Interfaces:** `pastedImageName(d: Date, ext: string): string` gives `assets/pasted-YYYYMMDD-HHmmss.<ext>` in local time.
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `paste-image.test.ts`: `pastedImageName(new Date(2026, 11, 5, 9, 7, 3), 'png')` is `'assets/pasted-20261205-090703.png'`.
   - `import.spec.ts`:
     - `import files into the current project`;
@@ -377,7 +377,7 @@ export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts:
     - `hostile import is safe`: import the hostile set; the report lists every skip reason; after `main.typ` shows `images/x.svg` with `#image(…)` and the preview renders it, `window.__pwned` is still `undefined`;
     - `name conflict dialog offers replace, keep both, skip`;
     - `imports 500 small files within 3 s`: build 500 one-line `.typ` files in memory and import them as a folder; the report appears within 3,000 ms of the input event, and the page answers a click on the theme switch during the import.
-- [ ] Implement:
+- [x] Implement:
   - The Import menu: `menu-import-files`, `menu-import-folder` (hidden when `'webkitdirectory' in HTMLInputElement.prototype` is false) and `menu-import-zip`.
   - A window-wide drop overlay.
   - Folder and zip imports default to a new project; plain files go into the current project, in the selected folder.
