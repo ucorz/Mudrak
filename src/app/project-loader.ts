@@ -1,4 +1,6 @@
 import { LIMITS, SETTINGS_KEYS, TEXT_EXT, TIMING } from '../core/constants';
+import { fontKey, installedPacks, isFontPath, packFileId } from '../core/font-packs';
+import { sha256Hex } from '../core/hash';
 import { MSG } from '../core/messages';
 import { withPackageDiagnostics } from '../core/package-diagnostics';
 import type { FileEntry, FileId, HistoryEntry, NewFile, Project, ProjectId } from '../core/types';
@@ -7,6 +9,7 @@ import type { EngineFile } from '../engine/protocol';
 import { isStorageFull } from '../storage/errors';
 import type { IDBPDatabase } from 'idb';
 import type { MudrakSchema } from '../storage/db';
+import type { FontStore } from '../storage/fonts';
 import { listVersions, saveVersion, shouldSaveInterval } from '../storage/history';
 import type { ProjectStore } from '../storage/project-store';
 import type { PackagesLoop } from './packages-loop';
@@ -99,17 +102,42 @@ export async function engineFilesOf(files: { path: string; text?: string; blob?:
   return Promise.all(files.map(async f => (f.text !== undefined ? { path: f.path, text: f.text } : { path: f.path, bytes: await (f.blob ?? new Blob([])).arrayBuffer() })));
 }
 
-// The project goes to the engine with the cached packages its texts import (spec §6.4). The package
-// cache is only a cache: if it can't be read, the project opens without packages, and the first
-// compile's misses fetch or send them again.
+// The fonts the engine registers (spec §6.3): the project's font files, whose bytes are the same
+// buffers as the project files (sent once), and every pack stored whole. A key with the content hashes
+// tells the worker when it needs a new compiler. Packs that can't be read are left out, from the fonts
+// and the key: the browser can hand back a stored Blob whose file is gone (NotReadableError), and this
+// runs before the editor and the Fonts dialog mount, so one bad pack must not stop every project.
+async function engineFonts(files: { path: string; sha256?: string }[], engineFiles: EngineFile[], packs: Pick<FontStore, 'listPacks'> | null) {
+  const own: { id: string; sha256: string; bytes: ArrayBuffer }[] = [];
+  for (const [i, f] of engineFiles.entries()) {
+    if (!f.bytes || !isFontPath(f.path)) continue;
+    own.push({ id: f.path, bytes: f.bytes, sha256: files[i]?.sha256 ?? (await sha256Hex(new Uint8Array(f.bytes))) });
+  }
+  const stored = packs ? await packs.listPacks().catch(() => []) : [];
+  const byId = new Map(stored.map(e => [e.id, e]));
+  const read = await Promise.all(installedPacks(stored).map(async pack => {
+    try {
+      const data = await Promise.all(pack.files.flatMap(f => byId.get(packFileId(pack.id, f.file)) ?? []).map(e => e.blob.arrayBuffer()));
+      return [{ id: pack.id, data }];
+    } catch {
+      return [];
+    }
+  }));
+  const usable = read.flat();
+  return { fonts: [...own.map(f => f.bytes), ...usable.flatMap(p => p.data)], fontKey: fontKey(own, usable.map(p => p.id)) };
+}
+
+// The project goes to the engine with the cached packages its texts import (spec §6.4) and its fonts.
+// The package cache is only a cache: if it can't be read, the project opens without packages, and the
+// first compile's misses fetch or send them again.
 export async function openInEngine(
   engine: Pick<EngineClient, 'openProject'>, packages: Pick<PackagesLoop, 'blobsFor'> | null, mainFile: string,
-  files: { path: string; text?: string; blob?: Blob }[],
+  files: { path: string; text?: string; blob?: Blob; sha256?: string }[], packs: Pick<FontStore, 'listPacks'> | null = null,
 ): Promise<void> {
   const engineFiles = await engineFilesOf(files);
   const texts = files.flatMap(f => (f.text === undefined ? [] : [f.text]));
   const blobs = packages ? await packages.blobsFor(texts).catch(() => []) : [];
-  engine.openProject({ mainFile, files: engineFiles, packages: blobs });
+  engine.openProject({ mainFile, files: engineFiles, packages: blobs, ...(await engineFonts(files, engineFiles, packs)) });
 }
 
 // One compile as the user sees it: while the packages loop fetched or sent something the engine was

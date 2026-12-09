@@ -28,6 +28,7 @@ export interface ImportDeps {
   notify(text: string): void;
   offline?: Pick<ProjectOffline, 'afterImport'>;     // downloads the packages an import brings, for the report (M3-T06)
   busy?: BusyTracker;                                // a reload waits while an import runs (spec §8.2)
+  openFonts?(): void;                                // the Fonts dialog, from the report's fonts line (M3-T07)
 }
 
 const SUPPORTS_FOLDERS = typeof HTMLInputElement !== 'undefined' && 'webkitdirectory' in HTMLInputElement.prototype;
@@ -66,7 +67,8 @@ export function mountImport(deps: ImportDeps): { menu: MenuItem[]; drop(dt: Data
     const report = await runImport(plan, { kind: 'existing', projectId: deps.projectId, folder, onConflict: askNameConflict }, { store: deps.store });
     await deps.imported(report);
     const packages = report.imported > 0 ? await deps.offline?.afterImport(report.projectId) : undefined;
-    showImportReport(report, { ...(await mainChoices(report, () => deps.imported(report))), ...(packages ? { packages } : {}) });
+    // The fonts line opens the Fonts dialog, which shows the open project: so only for an import into it.
+    showImportReport(report, { ...(await mainChoices(report, () => deps.imported(report))), ...(packages ? { packages } : {}), ...(deps.openFonts ? { onFonts: deps.openFonts } : {}) });
   }
   async function asProject(entries: ImportEntry[], fallbackName: string): Promise<void> {
     const plan = planImport(entries);

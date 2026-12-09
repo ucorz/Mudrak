@@ -65,6 +65,14 @@ dialog::backdrop { background: #00000066; }
 .settings-body h3 { margin: 0; font-size: var(--font-size-sm); font-weight: 700; }
 .settings-switch { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .settings-hint { margin: 0; color: var(--text-body); }
+.fonts-heading { margin: 8px 0 0; font-size: var(--font-size-sm); font-weight: 700; }
+.fonts-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.fonts-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.fonts-name { flex: 1 1 12rem; overflow-wrap: anywhere; }
+.fonts-size, .fonts-state { color: var(--text-body); }
+/* The status line stays in the layout while empty: a live region that appears with its text may go unannounced. */
+.fonts-status { margin: 0; }
+.fonts-progress { width: 100%; }
 .dialog-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-top: 16px; }
 /* A hidden button stays hidden, whatever its .btn-* display (review M2-R). */
 .dialog-footer [hidden] { display: none; }

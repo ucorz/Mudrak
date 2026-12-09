@@ -2,9 +2,9 @@
 // of the first download.
 let ready: Promise<typeof import('./dialogs/settings')> | null = null;
 
-export function openSettingsDialog(openStorage: (() => void) | undefined, notify: (text: string) => void): void {
+export function openSettingsDialog(openStorage: (() => void) | undefined, notify: (text: string) => void, openFonts?: () => void): void {
   ready ??= Promise.all([import('./dialogs/settings'), import('./dialogs/settings-sections')]).then(([dialog, sections]) => {
-    sections.registerDefaultSections(openStorage, () => document.querySelector<HTMLDialogElement>('[data-testid="dialog-settings"]')?.close());
+    sections.registerDefaultSections(openStorage, () => document.querySelector<HTMLDialogElement>('[data-testid="dialog-settings"]')?.close(), openFonts);
     return dialog;
   });
   ready.then(dialog => dialog.openSettings(), () => {

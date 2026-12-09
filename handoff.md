@@ -2,6 +2,12 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-09 M3-T07 — Claude Code / Opus 5.5 (implemented and reviewed by Opus subagents)
+- Done: font files in a project (`.ttf`, `.otf`, `.ttc`) are used by the engine; optional font packs (Chinese Simplified: Noto Sans SC and Noto Serif SC; colour emoji: Noto Color Emoji) download only when asked, from the Fonts dialog (`dialog-fonts`, opened from Settings), are stored in IndexedDB, and stay offline. The worker rebuilds its compiler when the font set changes, on the same path as M3-T05's package rebuild; that path now frees the old compiler and keeps a miss until the rebuild succeeds. **Not committed.** Patch `25-M3-T07.patch` (large: it carries the three pack files, about 30 MB, in `public/font-packs/`), message `feat(fonts): project fonts and optional font packs [M3-T07]`.
+- Review: one fix round (an unreadable stored pack no longer stops every project from starting; it is left out).
+- Checks: npm test (476 passed), lint ok, build ok, check:dist ok (initial JS 143.4 of 150 KB); implementer: e2e all five 386 passed; controller: fonts and dialog axe e2e in chromium, firefox, webkit 36 passed.
+- Open / next: M3-T08 (watchdog and safe mode).
+
 ## 2026-12-09 M3-T06 — Claude Code / Opus 5.5 (implemented by a Sonnet subagent, reviewed)
 - Done: after an import (online, auto-download on) the project's packages are prefetched; the import report gets a Packages section and an offline verdict (`MSG.offlineReady` / `MSG.offlineNeedsPackages(n)`); the project switcher shows a per-project badge; the project menu gets "Make available offline"; a Settings dialog (`dialog-settings`, loaded lazily) has Packages (the auto-download switch) and Storage sections. **Not committed.** Patch `24-M3-T06.patch`, message `feat(packages): prefetch on import and offline-ready badge [M3-T06]`.
 - Review: approved; one fix round for a Firefox page crash under axe, caused by `aria-labelledby` on the settings `<section>`s (removed; sections keep their `<h3>`). Don't re-add it.

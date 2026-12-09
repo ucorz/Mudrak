@@ -20,7 +20,10 @@ const REASON: Record<SkipReason, string> = {
 
 // `mainChoices` are the project's .typ files: with two or more, the report offers to change the main
 // file (spec §7.2 step 10), and `onChangeMain` stores the choice.
-export function showImportReport(report: ImportReport, opts: { onOpen?(): void; mainChoices?: string[]; onChangeMain?(path: string): void; packages?: PackageStatus }): void {
+// `onFonts` opens the Fonts dialog from the fonts line (M3-T07).
+export function showImportReport(report: ImportReport, opts: {
+  onOpen?(): void; mainChoices?: string[]; onChangeMain?(path: string): void; packages?: PackageStatus; onFonts?(): void;
+}): void {
   const dialog = document.createElement('dialog');
   dialog.dataset.testid = 'dialog-import-report';
   dialog.setAttribute('aria-labelledby', 'import-report-title');
@@ -52,8 +55,16 @@ export function showImportReport(report: ImportReport, opts: { onOpen?(): void; 
     if (row) row.hidden = false;
   }
   if (report.fonts.length > 0) {
-    const fonts = set('.import-fonts', `Fonts: ${report.fonts.join(', ')}`);
+    const fonts = set('.import-fonts', `Fonts: ${report.fonts.join(', ')} `);
     if (fonts) fonts.hidden = false;
+    if (fonts && opts.onFonts) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'btn-secondary';
+      more.textContent = 'Open fonts…';
+      more.addEventListener('click', () => { close(); opts.onFonts?.(); });
+      fonts.append(more);
+    }
   }
   if (report.skipped.length > 0) {
     const box = dialog.querySelector<HTMLElement>('.import-skipped');

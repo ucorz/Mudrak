@@ -116,14 +116,64 @@ describe('packages in the engine', () => {
     expect(opened[0].packages?.map(p => p.spec)).toEqual(['preview/a/1.0.0']);
     expect(opened[0].files.map(f => f.path)).toEqual(['main.typ', 'img.png']);
     await openInEngine({ openProject: p => { opened.push(p); } }, null, 'main.typ', []);
-    expect(opened[1]).toEqual({ mainFile: 'main.typ', files: [], packages: [] });
+    expect(opened[1]).toEqual({ mainFile: 'main.typ', files: [], packages: [], fonts: [], fontKey: '' });
   });
 
   it('opens the project without packages when the package cache fails', async () => {
     const opened: Parameters<EngineClient['openProject']>[0][] = [];
     const blobsFor = vi.fn(async () => { throw new Error('Connection to Indexed Database server lost'); });
     await openInEngine({ openProject: p => { opened.push(p); } }, { blobsFor }, 'main.typ', [{ path: 'main.typ', text: '#import "@preview/a:1.0.0"' }]);
-    expect(opened).toEqual([{ mainFile: 'main.typ', files: [{ path: 'main.typ', text: '#import "@preview/a:1.0.0"' }], packages: [] }]);
+    expect(opened).toEqual([{ mainFile: 'main.typ', files: [{ path: 'main.typ', text: '#import "@preview/a:1.0.0"' }], packages: [], fonts: [], fontKey: '' }]);
+  });
+
+  // M3-T07: the project's .ttf/.otf/.ttc files and every fully stored pack go to the engine as fonts,
+  // with the key that names them; a font file also stays a project file.
+  const bytes = async (buffer: ArrayBuffer | undefined) => [...new Uint8Array(buffer ?? new ArrayBuffer(0))];
+  const pack = (id: string, size = 1) => ({ id, projectId: null, fileName: id.slice(id.indexOf('/') + 1), blob: new Blob([new Uint8Array(size).fill(9)]), size });
+
+  it('sends the project fonts and the installed packs, with their key', async () => {
+    const opened: Parameters<EngineClient['openProject']>[0][] = [];
+    const listPacks = vi.fn(async () => [pack('emoji/NotoColorEmoji.ttf'), pack('cjk-sc/NotoSansSC-Regular.otf', 2)]);
+    await openInEngine({ openProject: p => { opened.push(p); } }, null, 'main.typ', [
+      { path: 'main.typ', text: '= A' },
+      { path: 'fonts/B.TTF', blob: new Blob([new Uint8Array([1, 2])]), sha256: 'hb' },
+      { path: 'img.png', blob: new Blob([new Uint8Array([5])]), sha256: 'hi' },
+      { path: 'a.otf', blob: new Blob([new Uint8Array([3])]), sha256: 'ha' },
+    ], { listPacks });
+    const [open] = opened;
+    expect(open.files.map(f => f.path)).toEqual(['main.typ', 'fonts/B.TTF', 'img.png', 'a.otf']);
+    expect(open.fontKey).toBe('a.otf:ha,fonts/B.TTF:hb,pack:emoji');
+    expect(await Promise.all((open.fonts ?? []).map(bytes))).toEqual([[1, 2], [3], [9]]);
+    // A font file's bytes go once: the same buffer is the project file and the font.
+    expect(open.fonts?.[0]).toBe(open.files[1].bytes);
+  });
+
+  it('hashes a font file that has no hash yet, and opens without packs when they cannot be read', async () => {
+    const opened: Parameters<EngineClient['openProject']>[0][] = [];
+    const listPacks = vi.fn(async () => { throw new Error('idb'); });
+    await openInEngine({ openProject: p => { opened.push(p); } }, null, 'main.typ', [
+      { path: 'main.typ', text: '= A' }, { path: 'f.otf', blob: new Blob([new TextEncoder().encode('abc')]) },
+    ], { listPacks });
+    expect(opened[0].fontKey).toBe('f.otf:ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad');
+    expect(opened[0].fonts).toHaveLength(1);
+  });
+
+  // Review M3-T07: a stored Blob whose file is gone rejects arrayBuffer() (NotReadableError), and the
+  // open ran before the editor and the Fonts dialog mount, so one bad pack stopped every project.
+  it('leaves out a pack whose file cannot be read, from the fonts and the key', async () => {
+    const opened: Parameters<EngineClient['openProject']>[0][] = [];
+    const gone = Object.assign(new Blob([new Uint8Array([1])]), {
+      arrayBuffer: () => Promise.reject(new DOMException('The requested file could not be read.', 'NotReadableError')),
+    });
+    const listPacks = vi.fn(async () => [
+      { ...pack('emoji/NotoColorEmoji.ttf'), blob: gone },
+      pack('cjk-sc/NotoSansSC-Regular.otf', 2), pack('cjk-sc/NotoSerifSC-Regular.otf', 3),
+    ]);
+    await openInEngine({ openProject: p => { opened.push(p); } }, null, 'main.typ', [
+      { path: 'main.typ', text: '= A' }, { path: 'a.otf', blob: new Blob([new Uint8Array([4])]), sha256: 'ha' },
+    ], { listPacks });
+    expect(opened[0].fontKey).toBe('a.otf:ha,pack:cjk-sc');
+    expect(await Promise.all((opened[0].fonts ?? []).map(bytes))).toEqual([[4], [9, 9], [9, 9, 9]]);
   });
 
   it('compiles again while the loop fetched something, and stops at the round limit', async () => {

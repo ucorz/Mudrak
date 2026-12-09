@@ -117,6 +117,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: RestartableEngine):
     store,
     engine: client,
     flush: () => autosave.flush(),
+    reopen: files => projectEngine.open(files),
     view: {
       showDoc: path => tabs?.showText(path),
       showTree(files, folders, main, open, moved) {
@@ -129,7 +130,10 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: RestartableEngine):
   });
   // The engine gets the project before the editor takes keystrokes, so no edit can be overwritten
   // by the files read from storage.
-  const projectEngine = connectProjectEngine({ db: opened?.db ?? null, store, projectId: project.projectId, offline, warm: () => scheduler.schedule(true), engine: client, session, notify: showMessage });
+  const projectEngine = connectProjectEngine({
+    db: opened?.db ?? null, store, projectId: project.projectId, offline, warm: () => scheduler.schedule(true), engine: client, session, notify: showMessage,
+    flush: () => autosave.flush(), recompile: () => scheduler.schedule(true),
+  });
   await projectEngine.open(project.files);
 
   const autosave = createAutosave(text => {
@@ -203,7 +207,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: RestartableEngine):
   // The Explorer with the file and project actions, import, templates and project export.
   const projectUi = mountProjectUi({
     el: ui.explorer, store, projectId: project.projectId, projectName: project.name, editing, session,
-    base: absolute(import.meta.env.BASE_URL), switchTo, flush: () => autosave.flush(), openFile: path => void openFile(path), notify: showMessage, openStorage, offline: projectEngine.offline,
+    base: absolute(import.meta.env.BASE_URL), switchTo, flush: () => autosave.flush(), openFile: path => void openFile(path), notify: showMessage, openStorage, offline: projectEngine.offline, engine: projectEngine,
     shownPath: () => tabs?.active() ?? session.openPath(),
     ...(safety ? { openTrash: safety.openTrash } : {}), busy,
   });
@@ -259,12 +263,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: RestartableEngine):
   watchEngineStart({
     engine: client, target: window, online: () => navigator.onLine, show: showMessage,
     restarted: () => { view.engineRestarted(); showTypst(); },
-    async reopen() {
-      await autosave.flush();
-      const files = store && project.projectId ? await store.listFiles(project.projectId) : project.files;
-      await projectEngine.open(files);
-      scheduler.schedule(true);
-    },
+    reopen: () => projectEngine.reopen(),
   });
   scheduler.schedule(true);
 

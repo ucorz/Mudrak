@@ -1,14 +1,17 @@
 import { createTypstCompiler } from '@myriaddreamin/typst.ts/compiler';
 import { MemoryAccessModel } from '@myriaddreamin/typst.ts/fs/memory';
-import { disableDefaultFontAssets, type BeforeBuildFn, withAccessModel, withPackageRegistry } from '@myriaddreamin/typst.ts/options.init';
+import { disableDefaultFontAssets, type BeforeBuildFn, loadFonts, withAccessModel, withPackageRegistry } from '@myriaddreamin/typst.ts/options.init';
 import type { TypstCompiler, TypstWorld } from '@myriaddreamin/typst.ts/compiler';
 import type { RawDiagnostic } from '../core/diagnostics';
 import { specFromKey, specString } from '../core/packages-scan';
 import type { EngineFile, PackageBlob } from './protocol';
 import { createCachedRegistry } from './registry';
 
+// The fonts a project brings (its own font files and the installed packs) and the key naming them.
+export interface ProjectFonts { key: string; data: ArrayBuffer[] }
+
 export interface EngineCompiler {
-  openProject(files: EngineFile[], packages?: PackageBlob[]): void;
+  openProject(files: EngineFile[], packages?: PackageBlob[], fonts?: ProjectFonts): void;   // without fonts, the current ones stay
   updateFile(file: EngineFile): void;
   removeFile(path: string): void;
   addPackage(pkg: PackageBlob): void;
@@ -25,51 +28,80 @@ const vfsPath = (path: string) => `/${path.replace(/^\/+/, '')}`;
 // the worker's heap, since the compiler holds its own copy.
 type Kept = { path: string; text: string } | { path: string; blob: Blob };
 
+// The WASM compiler inside typst.ts's driver has free(), which the driver doesn't expose (0.8.0-rc4,
+// esm/compiler.mjs: TypstCompilerDriver.compiler). Freeing it gives its memory (fonts, caches) back at
+// once instead of when the garbage collector gets to it, before a new compiler takes its own.
+const release = (old: TypstCompiler) => {
+  try {
+    (old as unknown as { compiler?: { free?(): void } }).compiler?.free?.();
+  } catch {
+    // Already freed: nothing to give back.
+  }
+};
+
 export async function createEngineCompiler(module: WebAssembly.Module | string, fonts: BeforeBuildFn): Promise<EngineCompiler> {
   // One access model and one registry for the worker (spec §6.1 item 5): packages are extracted into
   // the access model once, and every compiler built here reads them from it.
   const accessModel = new MemoryAccessModel();
   const registry = createCachedRegistry(accessModel);
+  // The project's fonts, kept as Blobs for the next compiler, and the key naming them (spec §5).
+  let fontKey = '';
+  let projectFonts: Blob[] = [];
+  // The default fonts first, then the project's, read from their Blobs only for the build.
   const build = async () => {
+    const added = await Promise.all(projectFonts.map(async blob => new Uint8Array(await blob.arrayBuffer())));
     const built = createTypstCompiler();
-    await built.init({ getModule: () => module, beforeBuild: [disableDefaultFontAssets(), fonts, withAccessModel(accessModel), withPackageRegistry(registry)] });
+    await built.init({ getModule: () => module, beforeBuild: [disableDefaultFontAssets(), fonts, loadFonts(added), withAccessModel(accessModel), withPackageRegistry(registry)] });
     return built;
   };
-  let compiler: TypstCompiler = await build();
+  // null: the next request starts a new compiler (a missed package arrived, or the fonts changed).
+  let compiler: TypstCompiler | null = await build();
 
   // The compiler remembers a package miss (seen with 0.8.0-rc4): it doesn't ask the registry again
   // after a recompile, reset() or evictCache(0) alone. Only a real source change followed by
   // evictCache(0) clears it, an undocumented interplay (engine notes). So the misses are kept here, and
   // a package that arrives for one of them makes the next request start a new compiler, which has no
-  // memory (same WASM instance, about 15 ms), with the project files put back.
+  // memory (same WASM instance, about 15 ms), with the project files put back. Fonts can only be added
+  // when a compiler initialises, so a new font key does the same (M3-T07).
   const missed = new Set<string>();
-  let stale = false;
   const kept = new Map<string, Kept>();
   const put = (file: EngineFile) => {
     if (file.text !== undefined) {
-      compiler.addSource(vfsPath(file.path), file.text);
+      compiler?.addSource(vfsPath(file.path), file.text);
       kept.set(file.path, { path: file.path, text: file.text });
       return;
     }
     const bytes = file.bytes ?? new ArrayBuffer(0);
-    compiler.mapShadow(vfsPath(file.path), new Uint8Array(bytes));
+    compiler?.mapShadow(vfsPath(file.path), new Uint8Array(bytes));
     kept.set(file.path, { path: file.path, blob: new Blob([bytes]) });
   };
+  // The old compiler is freed first, so two never hold the fonts at once. Until a new one is complete
+  // there is none: a failed build or file read is tried again on the next request.
+  const restart = () => {
+    if (compiler) release(compiler);
+    compiler = null;
+  };
   const current = async (): Promise<TypstCompiler> => {
-    if (!stale) return compiler;
-    stale = false;
-    missed.clear();
-    compiler = await build();
-    for (const file of kept.values()) {
-      if ('text' in file) compiler.addSource(vfsPath(file.path), file.text);
-      else compiler.mapShadow(vfsPath(file.path), new Uint8Array(await file.blob.arrayBuffer()));
+    if (compiler) return compiler;
+    const next = await build();
+    try {
+      for (const file of kept.values()) {
+        if ('text' in file) next.addSource(vfsPath(file.path), file.text);
+        else next.mapShadow(vfsPath(file.path), new Uint8Array(await file.blob.arrayBuffer()));
+      }
+    } catch (error) {
+      release(next);
+      throw error;
     }
-    return compiler;
+    // A new compiler has missed nothing yet.
+    missed.clear();
+    compiler = next;
+    return next;
   };
   const addPackage = (pkg: PackageBlob) => {
     registry.add(pkg);
     const spec = specFromKey(pkg.spec);
-    if (spec && missed.has(specString(spec))) stale = true;
+    if (spec && missed.has(specString(spec))) restart();
   };
 
   // `inputs: undefined` would keep the previous sys.inputs (engine notes), so `{}` is always passed.
@@ -92,15 +124,20 @@ export async function createEngineCompiler(module: WebAssembly.Module | string, 
   };
 
   return {
-    openProject(files, packages = []) {
-      compiler.resetShadow();
+    openProject(files, packages = [], fonts) {
+      if (fonts && fonts.key !== fontKey) {
+        fontKey = fonts.key;
+        projectFonts = fonts.data.map(data => new Blob([data]));
+        restart();
+      }
+      compiler?.resetShadow();
       kept.clear();
       files.forEach(put);
       packages.forEach(addPackage);
     },
     updateFile: put,
     removeFile(path) {
-      compiler.unmapShadow(vfsPath(path));
+      compiler?.unmapShadow(vfsPath(path));
       kept.delete(path);
     },
     addPackage,

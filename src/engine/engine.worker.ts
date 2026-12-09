@@ -32,7 +32,8 @@ async function handle(msg: ToEngine): Promise<void> {
       // The new session opens first, so a project that fails to load halfway never shows the
       // previous project's pages.
       await e.renderer.openSession();
-      e.compiler.openProject(msg.files, msg.packages);
+      // A different font key makes the next request start a new compiler with these fonts (spec §5).
+      e.compiler.openProject(msg.files, msg.packages, { key: msg.fontKey, data: msg.fonts });
       return;
     }
     case 'updateFile':

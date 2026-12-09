@@ -389,22 +389,22 @@ Sources for `fetch-fonts.mjs --packs`:
 - Licences: `https://raw.githubusercontent.com/notofonts/noto-cjk/Sans2.004/LICENSE`, `https://raw.githubusercontent.com/notofonts/noto-cjk/Serif2.003/Serif/LICENSE`, `https://raw.githubusercontent.com/googlefonts/noto-emoji/v2.051/fonts/LICENSE`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Run `node scripts/fetch-fonts.mjs --packs --update` after extending the script. It checks that each file's size equals `bytes` and records its SHA-256 in `fonts.lock.json`.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Run `node scripts/fetch-fonts.mjs --packs --update` after extending the script. It checks that each file's size equals `bytes` and records its SHA-256 in `fonts.lock.json`.
+- [x] Write the failing tests:
   - `font-packs.test.ts`: `fontKey([], [])` is `''`; `fontKey([{ id: 'b', sha256: '2' }, { id: 'a', sha256: '1' }], ['emoji'])` is `'a:1,b:2,pack:emoji'`; every pack file exists in `public/font-packs/` with exactly `bytes` bytes.
   - `fonts.test.ts`: `putPackFile` then `listPacks` returns the entry with `projectId: null`; `removePack('emoji')` removes only that pack's files.
   - `fonts.spec.ts`:
     - `project fonts are used`: add `fonts/NotoSansSC-Regular.otf` to the current project through the test hook (bytes fetched from `font-packs/` on the preview server); compile `#text(font: "Noto Sans SC")[中文]`; no diagnostic message contains `unknown font family`.
     - `emoji pack downloads on request`: open `dialog-fonts`; the emoji row shows its size in MB; click Download; compile `#text(font: "Noto Color Emoji")[😀]`; no `unknown font family` diagnostic; reload, and it still compiles that way.
     - `font packs aren't precached`: `font-packs/` appears in none of the SW's three lists (read `sw.js`).
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - `openProject` sends the project's font files (`FONT_EXT`) and the installed pack files as `fonts`, plus `fontKey`.
   - The worker keeps the current `fontKey`. When an `openProject` brings a different key, it creates a new compiler with `createTypstCompiler()` and runs `init` again with the cached module and `loadFonts([...default lazy fonts, ...the new buffers])`, keeping the same access model and registry. The engine notes say why: fonts can only be added at init.
   - Adding, removing or replacing a font file in the project re-opens the project in the engine.
   - The Fonts dialog (`dialog-fonts`) lists the project's fonts and each pack with its total size, plus Download or Remove. A download fetches `${import.meta.env.BASE_URL}font-packs/<file>`, shows progress in the dialog, stores the files, then re-opens the project. Open it from Settings (a "Fonts" section with an "Open fonts…" button) and from the import report's fonts line.
-- [ ] Checks (all five). Record, then commit: `feat(fonts): project fonts and optional font packs [M3-T07]`
+- [x] Checks (all five). Record, then commit: `feat(fonts): project fonts and optional font packs [M3-T07]`
 
 **Done when:** the tests pass; pack files are fetched only when the user asks.
 

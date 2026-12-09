@@ -12,6 +12,9 @@ export type StoredFileEntry = Omit<FileEntry, 'blob'> & { blob?: Blob | ArrayBuf
 // A package as it is kept: `tarGz` is a Blob, or its bytes where the browser won't store a Blob (./blobs).
 export type StoredPackageEntry = Omit<PackageEntry, 'tarGz'> & { tarGz: Blob | ArrayBuffer };
 
+// A font file as it is kept: `blob` is a Blob, or its bytes where the browser won't store a Blob (./blobs).
+export type StoredFontEntry = Omit<FontEntry, 'blob'> & { blob: Blob | ArrayBuffer };
+
 export interface MudrakSchema extends DBSchema {
   projects: { key: string; value: Project };
   files: { key: string; value: StoredFileEntry; indexes: { byProject: string; byProjectPath: [string, string] } };
@@ -19,7 +22,7 @@ export interface MudrakSchema extends DBSchema {
   sync: { key: string; value: SyncRecord; indexes: { byProject: string } };
   history: { key: string; value: HistoryEntry; indexes: { byFile: string; byProject: string } };
   packages: { key: string; value: StoredPackageEntry };
-  fonts: { key: string; value: FontEntry; indexes: { byProject: string } };
+  fonts: { key: string; value: StoredFontEntry; indexes: { byProject: string } };
   handles: { key: string; value: { key: string; handle: FileSystemDirectoryHandle } };
   kv: { key: string; value: { key: string; value: unknown } };
 }
