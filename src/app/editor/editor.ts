@@ -6,6 +6,7 @@ import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutt
 import { SETTINGS_KEYS } from '../../core/constants';
 import type { Diagnostic } from '../../core/types';
 import { getJsonSetting, setJsonSetting } from '../settings';
+import type { CompletionDeps } from './completions';
 import { positionToOffset, toLintDiagnostics } from './lint';
 
 // The Typst source editor (spec §9.1), CodeMirror 6. The core editor loads with the page; the
@@ -38,6 +39,11 @@ const theme = EditorView.theme({
   '.cm-matchingBracket': { backgroundColor: 'color-mix(in srgb, var(--focus-ring) 22%, transparent)' },
   '.cm-panels': { backgroundColor: 'var(--card-background-muted)', color: 'var(--text-main)' },
   '.cm-panels.cm-panels-top': { borderBottom: '1px solid var(--line)' },
+  // The autocomplete list and lint tooltips follow the theme too (CodeMirror's own are light grey).
+  '.cm-tooltip': { backgroundColor: 'var(--card-background)', color: 'var(--text-main)', border: '1px solid var(--border)' },
+  '.cm-tooltip-autocomplete ul li[aria-selected]': { backgroundColor: 'color-mix(in srgb, var(--focus-ring) 22%, var(--card-background))', color: 'var(--text-main)' },
+  '.cm-completionDetail': { color: 'var(--text-muted)' },
+  '.cm-tooltip-autocomplete ul li[aria-selected] .cm-completionDetail': { color: 'inherit' },   // muted is too faint on the tint
 });
 
 // The column is counted in code points, as the engine counts them in diagnostics.
@@ -72,10 +78,11 @@ function wrapToggle(el: HTMLElement, onToggle: (on: boolean) => void, onHistory?
 }
 
 // `onImage` saves an image pasted or dropped into the editor and returns the text to insert (spec
-// §7.2), or null when the file isn't an image it takes.
-export function createEditor(el: HTMLElement, opts: { doc: string; path?: string; onChange(text: string): void; onCursor(line: number, col: number): void; onImage?(file: File): Promise<string | null>; onHistory?(): void; onDropFiles?(dt: DataTransfer): void }): EditorApi {
+// §7.2), or null when the file isn't an image it takes. `complete` turns on autocomplete (M4-T01).
+export function createEditor(el: HTMLElement, opts: { doc: string; path?: string; onChange(text: string): void; onCursor(line: number, col: number): void; onImage?(file: File): Promise<string | null>; onHistory?(): void; onDropFiles?(dt: DataTransfer): void; complete?: CompletionDeps }): EditorApi {
   const wrap = new Compartment();
   const language = new Compartment();
+  const completion = new Compartment();
   const readOnly = new Compartment();
   let readOnlyOn = false;
   let programmatic = false;
@@ -84,6 +91,7 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
 
   let wrapOn = getJsonSetting<unknown>(SETTINGS_KEYS.wrap, true) !== false;
   let typstLanguage: Extension = [];
+  let typstCompletion: Extension = [];
   const states = new Map<string, EditorState>();
   let current = opts.path ?? '';
   let currentClosed = false;   // the shown file's tab was closed: its state isn't kept
@@ -97,6 +105,7 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
     keymap.of([...defaultKeymap, ...historyKeymap]),
     wrap.of(wrapOn ? EditorView.lineWrapping : []),
     language.of([]),
+    completion.of([]),
     readOnly.of(EditorState.readOnly.of(false)),
     theme,
     // An explicit tabindex: axe doesn't count a contenteditable as focusable, so without it the
@@ -149,6 +158,12 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
     setLint = m.setDiagnostics;
     applyLint();
   }, () => undefined);
+  // Autocomplete comes in its own chunk, after the editor, like the language.
+  const deps = opts.complete;
+  if (deps) import('./completions').then(m => {
+    typstCompletion = m.typstAutocomplete(deps);
+    view.dispatch({ effects: completion.reconfigure(typstCompletion) });
+  }, () => undefined);
 
   const toggle = wrapToggle(el, on => api.setWrap(on), opts.onHistory);
   toggle.checked = wrapOn;
@@ -187,9 +202,9 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
         states.delete(path);
         view.setState(kept ?? EditorState.create({ doc: text, extensions }));
         current = path;
-        // A state made or kept while another file was shown catches up with the wrap setting and the
-        // language, which may have loaded since.
-        view.dispatch({ effects: [wrap.reconfigure(wrapOn ? EditorView.lineWrapping : []), language.reconfigure(typstLanguage), readOnly.reconfigure(EditorState.readOnly.of(readOnlyOn))] });
+        // A state made or kept while another file was shown catches up with the wrap setting, the
+        // language and autocomplete, which may have loaded since.
+        view.dispatch({ effects: [wrap.reconfigure(wrapOn ? EditorView.lineWrapping : []), language.reconfigure(typstLanguage), completion.reconfigure(typstCompletion), readOnly.reconfigure(EditorState.readOnly.of(readOnlyOn))] });
         const { line, col } = cursorOf(view.state);
         opts.onCursor(line, col);
       }

@@ -55,8 +55,8 @@ export function typstCompletions(deps: { files(): string[]; currentFile(): strin
 `PATH_EXT`: `image` → `png jpg jpeg gif svg webp pdf`; `include` and `import` → `typ`; `bibliography` → `bib yml yaml`; `read` → `null`.
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests in `complete-context.test.ts`:
+- [x] Brief.
+- [x] Write the failing tests in `complete-context.test.ts`:
   - `completionContextAt('#image("im', 10, 0)` is `{ kind: 'path', from: 8, prefix: 'im', fn: 'image' }`;
   - `completionContextAt('#include "ch', 12, 50)` is `{ kind: 'path', from: 60, prefix: 'ch', fn: 'include' }`;
   - `completionContextAt('#import "@preview/ce', 20, 100)` is `{ kind: 'package', from: 109, prefix: '@preview/ce' }`;
@@ -68,26 +68,26 @@ export function typstCompletions(deps: { files(): string[]; currentFile(): strin
     - `pathCandidates('', files, 'chapters/a.typ', 'include')` is `['b.typ']` (relative to the file's folder, never the file itself);
     - `pathCandidates('/', files, 'chapters/a.typ', 'image')` is `['/images/x.png']`;
     - `pathCandidates('', files, 'main.typ', 'bibliography')` is `['refs.bib']`.
-- [ ] Run them and see them fail.
-- [ ] Implement. Context rules, checked on the text before the cursor on the current line:
+- [x] Run them and see them fail.
+- [x] Implement. Context rules, checked on the text before the cursor on the current line:
   1. `/#?import\s+"(@preview\/[^"]*)$/` gives `package`;
   2. `/\b(image|read|bibliography)\(\s*"([^"]*)$/` and `/#?(include|import)\s+"([^"]*)$/` give `path`;
   3. `/\bsym\.([A-Za-z0-9.]*)$/` gives `sym`;
   4. anything else gives `none`.
 
   `from` is the absolute position where the prefix starts. Path candidates: with a leading `/`, every matching project path with `/` in front; otherwise paths under the current file's folder, relative to it. Sorted A–Z.
-- [ ] `completions.ts`: one CodeMirror `CompletionSource` that uses the context. Package options come from cached packages (`PackageCache.list()`, as `specString`) and specs already used in the project. Symbol options are left to M4-T02 (`symbols` is optional here).
-- [ ] `snippets.ts`, offered when the context is `none` and the word before the cursor starts a label (use `snippetCompletion` from `@codemirror/autocomplete`):
+- [x] `completions.ts`: one CodeMirror `CompletionSource` that uses the context. Package options come from cached packages (`PackageCache.list()`, as `specString`) and specs already used in the project. Symbol options are left to M4-T02 (`symbols` is optional here).
+- [x] `snippets.ts`, offered when the context is `none` and the word before the cursor starts a label (use `snippetCompletion` from `@codemirror/autocomplete`):
   - `heading`: `= ${title}`
   - `figure`: `#figure(\n  image("${path}"),\n  caption: [${caption}],\n) <${label}>`
   - `table`: `#table(\n  columns: ${2},\n  [${a}], [${b}],\n)`
   - `equation`: `$ ${x} $`
   - `import`: `#import "${path}": ${items}`
   - `show rule`: `#show ${selector}: it => ${it}`
-- [ ] Write `autocomplete.spec.ts`:
+- [x] Write `autocomplete.spec.ts`:
   - `completes image paths`: in the multi-file fixture project, type `#image("` in `main.typ`; the completion list shows `images/fig.svg` and `images/photo.png`; Enter inserts the first.
   - `completes a snippet`: type `fig`, choose `figure`; the editor contains `#figure(`.
-- [ ] Checks (all five). Record, then commit: `feat(editor): path, package and snippet autocomplete [M4-T01]`
+- [x] Checks (all five). Record, then commit: `feat(editor): path, package and snippet autocomplete [M4-T01]`
 
 **Done when:** the tests pass.
 

@@ -115,6 +115,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   if (!editing && root && project.projectId) showOtherTabBanner(root, project.projectId);
   let lastDiagnostics: Diagnostic[] = [];
   const diagnosticsFor = (path: string) => lastDiagnostics.filter(d => !d.package && d.path === path);
+  let paths = project.files.map(f => f.path);   // the project's files, for path autocomplete
   // The open project: which file is in the editor, the main file, and the latest text of each file.
   // After a file action it brings the engine, the editor and the tree up to date (M2-T07).
   const session = createSession(project, {
@@ -125,6 +126,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     view: {
       showDoc: path => tabs?.showText(path),
       showTree(files, folders, main, open, moved) {
+        paths = files;
         tabs?.sync(files, moved);
         explorer?.show(files, folders, main);
         explorer?.select(tabs?.active() ?? open);
@@ -171,6 +173,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
       autosave.change(text);
     },
     onCursor: (line, col) => status.setCursor(line, col),
+    complete: { files: () => paths, currentFile: () => session.openPath(), packageSpecs: () => projectEngine.packageSpecs() },
     ...(opened && project.projectId && editing ? { onHistory: () => safety?.openHistory(), onDropFiles: dt => projectUi.importDrop?.(dt) } : {}),
     onImage: async file => {
       if (!store || !project.projectId) return null;
