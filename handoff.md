@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-09 M4-H2 — Claude Code / Opus 5.5
+- Done: Backspace between an auto-closed pair (`()`, `[]`, …) now deletes both halves; before, it left the closing one (since M1-T09: the default keys outranked the bracket keys). **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/11-M4-H2.patch` (after 10), message `fix(editor): Backspace deletes both halves of an auto-closed pair [M4-H2]`.
+- Files: src/app/editor/typst-lang.ts, tests/e2e/editor.spec.ts; DECISIONS.md, handoff.md.
+- Checks: npm test (656 passed), lint ok, build ok, check:dist ok (initial JS 144.8 of 155 KB); the new test failed first; `BASE_PATH=/Mudrak/` e2e all five: 516 passed, 16 skipped, 0 failed.
+- Decisions: one `M4-H2` line.
+- Open / next: as in the session summary below: M4-T05 waits on the formatter's cache decision; M4-T09 (tier 3) and M4-T11 remain.
+
 ## 2026-12-09 M4-B1 — Claude Code / Opus 5.5
 - Done (owner's decision: raise the initial-JS budget, optimised first): seven dialogs that were imported eagerly now load on first opening (History, Trash, Storage, Templates, Export, the import report, the name-conflict dialog), and so do the import planner and runner. Initial JS went from 149.3 to 144.8 KB. The budget is now 155 KB in `check-dist.mjs`, spec §13 and index §3.3. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/10-M4-B1.patch` (after 09), message `perf(app): load dialogs on first use and raise the initial JS budget to 155 KB [M4-B1]`.
 - Files: src/app/{lazy.ts,lazy.test.ts,history-ui.ts,storage-banners.ts,project-ui.ts,import-ui.ts,pdf-export.ts}, src/app/dialogs/export.ts, src/core/messages.ts, scripts/check-dist.mjs, docs/superpowers/specs/2026-12-05-mudrak-design.md (§13 budget row), docs/superpowers/plans/2026-12-05-mudrak-00-index.md (§3.3 budget row), DECISIONS.md, handoff.md.
@@ -10,9 +17,9 @@ The newest entry goes at the top. See AGENTS.md §10 for the format.
 - Open / next: M4-H2 (Backspace between a bracket pair, found while measuring).
 
 ## 2026-12-09 M4 session summary (owner away) — Claude Code / Opus 5.5
-- Done and packaged, **none committed**: M4-T01, T02, T03, T04, T06, T07, the fix M4-H1, T08 and T10, as nine patches in `docs/superpowers/plans/scratch/patches-m4/` (README there: order, commit messages, how to commit one task at a time). The working tree holds all nine applied, on `m4-editor-folders`. The chain applies to `7cdab06` with plain `git apply` and rebuilds every changed file (checked after each patch).
-- Last full check: npm test (654 passed), lint ok, build ok, check:dist ok (initial JS 149.3 of 150 KB); `BASE_PATH=/Mudrak/` e2e all five: 513 passed, 16 skipped, 0 failed.
-- **Owner's decisions needed:** (1) M4-T05 is blocked on where the service worker caches the formatter's `.wasm` (DECISIONS `M4-T05: blocked`, recommendation there). (2) The initial-JS budget: 0.7 KB is left for M4-T05, T09 and T11; raise it, or say which eager code should go lazy. (3) Wording of the new messages `MSG.diagnosticCopied` and `MSG.copyFailed` (M4-T04). (4) Two deviations from cards: the table snippet's `${1:2}` and snippets only at a line start (M4-T01).
+- Done and packaged, **none committed**: M4-T01, T02, T03, T04, T06, T07, the fix M4-H1, T08 and T10, then (after the owner's answer on the budget) M4-B1 and the fix M4-H2: eleven patches in `docs/superpowers/plans/scratch/patches-m4/` (README there: order, commit messages, how to commit one task at a time). The working tree holds all eleven applied, on `m4-editor-folders`. The chain applies to `7cdab06` with plain `git apply` and rebuilds every changed file (checked after each patch).
+- Last full check: npm test (656 passed), lint ok, build ok, check:dist ok (initial JS 144.8 of 155 KB); `BASE_PATH=/Mudrak/` e2e all five: 516 passed, 16 skipped, 0 failed.
+- **Owner's decisions needed:** (1) M4-T05 is blocked on where the service worker caches the formatter's `.wasm` (DECISIONS `M4-T05: blocked`, recommendation there). (2) Decided: the budget is 155 KB after trimming (M4-B1); `MSG.openFailed`'s wording is new. (3) Wording of the new messages `MSG.diagnosticCopied` and `MSG.copyFailed` (M4-T04). (4) Two deviations from cards: the table snippet's `${1:2}` and snippets only at a line start (M4-T01).
 - Not started: M4-T09 (live folders, tier 3: needs the strongest model and a cross-family review; `main.ts` is at 298 lines, so its wiring needs a module of its own), M4-T11 (release, after T05 and T09). Cross-family reviews are still owed for M1-T07, M1-T08, M1, M3-T01, M2 and M3, and now for M4.
 - Manual checks for the owner when convenient: on the deployed site after merging, Safari's clipboard for "Copy share link" and "Copy diagnostic info" (the e2e reads the clipboard only in Chromium), and opening a `.typ` file from Finder with the installed app in Chrome (the e2e stands in for the OS).
 

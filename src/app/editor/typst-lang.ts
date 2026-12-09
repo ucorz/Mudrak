@@ -2,7 +2,7 @@ import { closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
 import { bracketMatching, HighlightStyle, indentService, LanguageSupport, syntaxHighlighting } from '@codemirror/language';
 import { lintGutter } from '@codemirror/lint';
 import { openSearchPanel, search, searchKeymap } from '@codemirror/search';
-import { EditorState, type Extension } from '@codemirror/state';
+import { EditorState, type Extension, Prec } from '@codemirror/state';
 import { type EditorView, keymap } from '@codemirror/view';
 import { typst_lezer, typstHighlightTag, typstLezerFoldService, typstLezerListKeymap } from 'codemirror-lang-typst/lezer';
 
@@ -66,6 +66,9 @@ export function typstExtensions(): Extension[] {
     EditorState.languageData.of(() => [{ closeBrackets: { brackets: ['[', '(', '{', '"', '$'] } }]),
     search({ top: true }),
     lintGutter(),
-    keymap.of([...closeBracketsKeymap, ...searchKeymap, { key: 'Mod-h', run: openReplace, preventDefault: true }]),
+    // Backspace between an auto-closed pair deletes both. The editor's default keys come first in the
+    // extensions, so the pair's key needs a higher precedence to be asked before them (M4-H2).
+    Prec.high(keymap.of(closeBracketsKeymap)),
+    keymap.of([...searchKeymap, { key: 'Mod-h', run: openReplace, preventDefault: true }]),
   ];
 }
