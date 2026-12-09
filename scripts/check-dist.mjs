@@ -11,7 +11,9 @@ const BASE = (() => {
   return base.endsWith('/') ? base : `${base}/`;
 })();
 const KB = 1024;
-const BUDGET = { initialJs: 150 * KB, lazyChunk: 80 * KB, worker: 120 * KB, css: 30 * KB, sw: 6 * KB, wasmRatio: 1.1 };
+// Initial JS: 150 KB until 2026-12-09, raised to 155 KB by the owner after M4 moved its dialogs out
+// of the first download (DECISIONS.md, M4-B1).
+const BUDGET = { initialJs: 155 * KB, lazyChunk: 80 * KB, worker: 120 * KB, css: 30 * KB, sw: 6 * KB, wasmRatio: 1.1 };
 // Spec §12.2's policy, its lines joined on single spaces (a copy, independent of the build plugin).
 const POLICY = [
   "default-src 'self';",

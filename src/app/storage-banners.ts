@@ -4,7 +4,7 @@ import { type MudrakSchema, openMudrakDbOrFallback } from '../storage/db';
 import { createIdbStore } from '../storage/idb-store';
 import type { ProjectStore } from '../storage/project-store';
 import { requestPersistence } from '../storage/usage';
-import { mountStorageDialog } from './dialogs/storage';
+import { lazyOpen } from './lazy';
 import { withProjectEvents } from './read-only';
 
 // Storage notices (spec §8.4). When IndexedDB is blocked the page works from memory and says so,
@@ -54,9 +54,9 @@ export async function openProjectStorage(opts: { root: HTMLElement | null; notif
     opts.projectsChanged();
     if (isBooted) askPersistence();
   }) : null;
-  let dialog: { open(): void } | null = null;
+  // The dialog loads when first opened (spec §13).
   const openStorage = opened && store
-    ? () => (dialog ??= mountStorageDialog({ db: opened.db, store, inMemory: !opened.persistent, notify: opts.notify, canEmptyTrash: () => canWrite })).open()
+    ? lazyOpen(() => import('./dialogs/storage').then(m => m.mountStorageDialog({ db: opened.db, store, inMemory: !opened.persistent, notify: opts.notify, canEmptyTrash: () => canWrite })), () => opts.notify(MSG.openFailed))
     : undefined;
   if (opened && !opened.persistent && opts.root && openStorage) showStorageBanner(opts.root, openStorage);
   return { opened, store, askPersistence, openStorage, setCanWrite: on => { canWrite = on; }, booted: () => { isBooted = true; } };

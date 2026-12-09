@@ -37,6 +37,7 @@ export const MSG = {
   movedToTrash: (name: string) => `${name} moved to Trash.`,
   diagnosticCopied: 'Diagnostic info copied. Paste it into a GitHub issue.',
   copyFailed: "Couldn't copy to the clipboard. Your browser may have blocked it.",
+  openFailed: "That couldn't be opened. Check the connection and try again.",
   shareCopied: 'Share link copied.',
   shareTooLong: 'This document is too long for a share link. Export it as a zip instead.',
   shareMultiFile: 'Share links work for single-file projects. Export this project as a zip instead.',

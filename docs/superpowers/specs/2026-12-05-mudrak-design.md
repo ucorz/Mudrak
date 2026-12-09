@@ -847,7 +847,7 @@ Mudrak/                                appProperties tsRole=root
 
 | Budget | Value | Checked by |
 |---|---|---|
-| Initial JS (gzip) | ≤ 150 KB | `check:dist` |
+| Initial JS (gzip) | ≤ 155 KB (150 KB until 2026-12-09; owner's decision, DECISIONS.md M4-B1) | `check:dist` |
 | Any lazy JS chunk (gzip) | ≤ 80 KB | `check:dist` |
 | `engine.worker` JS chunk (gzip, WASM excluded) | ≤ 120 KB | `check:dist` |
 | CSS (gzip) | ≤ 30 KB | `check:dist` |

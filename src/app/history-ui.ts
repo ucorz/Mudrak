@@ -1,18 +1,18 @@
 import type { IDBPDatabase } from 'idb';
+import { MSG } from '../core/messages';
 import type { ProjectId } from '../core/types';
 import type { MudrakSchema } from '../storage/db';
 import { listVersions, pruneHistory } from '../storage/history';
 import type { ProjectStore } from '../storage/project-store';
 import { purgeTrashedFile } from '../storage/trash';
-import { mountHistoryDialog } from './dialogs/history';
-import { mountTrashDialog } from './dialogs/trash';
 import type { TabsApi } from './editor/tabs';
+import { lazyOpen } from './lazy';
 import { createHistoryKeeper } from './project-loader';
 import type { Session } from './session';
 
 // Safety nets (spec §9.3, M2-T13): local history with its dialog, and the Trash dialog. Only the tab
 // that edits the project gets them (M2-T12). Trash older than 30 days and history beyond its limits
-// are cleared once at startup. The dialogs are built when first opened.
+// are cleared once at startup. The dialogs load and are built when first opened.
 
 export interface HistoryUi {
   keeper: ReturnType<typeof createHistoryKeeper>;
@@ -30,11 +30,10 @@ export function mountHistoryUi(deps: {
   void store.purgeExpired(now).catch(() => 0);
   void pruneHistory(db, now).catch(() => 0);
 
-  let history: { open(): void } | null = null;
-  let trash: { open(): void } | null = null;
+  const failed = () => deps.notify(MSG.openFailed);
   return {
     keeper,
-    openHistory: () => (history ??= mountHistoryDialog({
+    openHistory: lazyOpen(() => import('./dialogs/history').then(m => m.mountHistoryDialog({
       current() {
         const path = deps.tabs()?.active() ?? session.openPath();
         const text = path === session.openPath() ? session.text(path) : undefined;
@@ -53,8 +52,8 @@ export function mountHistoryUi(deps: {
         deps.tabs()?.showText(path);
       },
       notify: deps.notify,
-    })).open(),
-    openTrash: () => (trash ??= mountTrashDialog({
+    })), failed),
+    openTrash: lazyOpen(() => import('./dialogs/trash').then(m => m.mountTrashDialog({
       files: () => store.listTrashedFiles(projectId),
       projects: () => store.listTrashedProjects(),
       async restoreFile(file) {
@@ -67,6 +66,6 @@ export function mountHistoryUi(deps: {
       restoreProject: project => store.restoreProject(project.id),
       purgeProject: project => store.purgeProject(project.id),
       notify: deps.notify,
-    })).open(),
+    })), failed),
   };
 }

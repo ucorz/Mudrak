@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-09 M4-B1 — Claude Code / Opus 5.5
+- Done (owner's decision: raise the initial-JS budget, optimised first): seven dialogs that were imported eagerly now load on first opening (History, Trash, Storage, Templates, Export, the import report, the name-conflict dialog), and so do the import planner and runner. Initial JS went from 149.3 to 144.8 KB. The budget is now 155 KB in `check-dist.mjs`, spec §13 and index §3.3. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/10-M4-B1.patch` (after 09), message `perf(app): load dialogs on first use and raise the initial JS budget to 155 KB [M4-B1]`.
+- Files: src/app/{lazy.ts,lazy.test.ts,history-ui.ts,storage-banners.ts,project-ui.ts,import-ui.ts,pdf-export.ts}, src/app/dialogs/export.ts, src/core/messages.ts, scripts/check-dist.mjs, docs/superpowers/specs/2026-12-05-mudrak-design.md (§13 budget row), docs/superpowers/plans/2026-12-05-mudrak-00-index.md (§3.3 budget row), DECISIONS.md, handoff.md.
+- Checks: npm test (656 passed), lint ok, build ok, check:dist ok (initial JS 144.8 of 155 KB); `BASE_PATH=/Mudrak/` e2e all five: 513 passed, 16 skipped, 0 failed.
+- Decisions: two `M4-B1` lines. **For the owner:** the wording of `MSG.openFailed`; and an option kept for later: about 20 KB more would come from loading CodeMirror's commands late, at the cost of undo for edits typed before the language chunk arrives.
+- Open / next: M4-H2 (Backspace between a bracket pair, found while measuring).
+
 ## 2026-12-09 M4 session summary (owner away) — Claude Code / Opus 5.5
 - Done and packaged, **none committed**: M4-T01, T02, T03, T04, T06, T07, the fix M4-H1, T08 and T10, as nine patches in `docs/superpowers/plans/scratch/patches-m4/` (README there: order, commit messages, how to commit one task at a time). The working tree holds all nine applied, on `m4-editor-folders`. The chain applies to `7cdab06` with plain `git apply` and rebuilds every changed file (checked after each patch).
 - Last full check: npm test (654 passed), lint ok, build ok, check:dist ok (initial JS 149.3 of 150 KB); `BASE_PATH=/Mudrak/` e2e all five: 513 passed, 16 skipped, 0 failed.

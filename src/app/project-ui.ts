@@ -6,7 +6,7 @@ import type { ProjectStore } from '../storage/project-store';
 import type { BusyTracker } from './busy';
 import { registerCommand } from './commands';
 import type { FontsDialogDeps } from './dialogs/fonts';
-import { mountTemplatesDialog } from './dialogs/templates';
+import { lazyOpen } from './lazy';
 import { downloadBlob } from './download';
 import { createProjectExporter, type ProjectExporter } from './export-project';
 import { createFileActions } from './explorer/actions';
@@ -52,7 +52,6 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
   const { store, projectId, session, switchTo, notify } = deps;
   const stored = store && projectId ? { store, projectId } : null;
   let explorer: ExplorerApi | null = null;
-  let templates: { open(): void } | null = null;
   const packs = deps.engine?.fontPacks;
   const openFonts = stored && packs && deps.engine ? fontsOpener({
     packs, base: deps.base, notify, reopen: deps.engine.reopen, ...(deps.busy ? { busy: deps.busy } : {}),
@@ -73,7 +72,8 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
   }) : null;
   const failedToStore = (err: unknown) => notify(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked);
   const makeOffline = () => void deps.offline?.make().catch(failedToStore);
-  const openTemplates = store ? () => (templates ??= mountTemplatesDialog({ base: deps.base, store, switchTo: id => void switchTo(id), notify })).open() : null;
+  // The Templates dialog loads when first opened (spec §13).
+  const openTemplates = store ? lazyOpen(() => import('./dialogs/templates').then(m => m.mountTemplatesDialog({ base: deps.base, store, switchTo: id => void switchTo(id), notify })), () => notify(MSG.openFailed)) : null;
   const openSettings = () => openSettingsDialog(deps.openStorage, notify, openFonts);
   explorer = mountExplorer(deps.el, {
     projectName: deps.projectName,

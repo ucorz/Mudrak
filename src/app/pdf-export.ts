@@ -2,9 +2,10 @@ import { MSG } from '../core/messages';
 import { type EngineClient, EngineRestartedError } from '../engine/client';
 import { createZipClient, type ZipClient } from '../import/zip-client';
 import { registerCommand } from './commands';
-import { type ImageChoice, mountExportDialog } from './dialogs/export';
+import type { ImageChoice } from './dialogs/export';
 import { downloadBlob, slugify } from './download';
 import type { ProjectExporter } from './export-project';
+import { lazyOpen } from './lazy';
 import type { PreviewApi } from './preview/preview';
 import { mountShareButton, type ShareSource } from './share-ui';
 
@@ -14,6 +15,10 @@ import { mountShareButton, type ShareSource } from './share-ui';
 
 // An export waits behind the compile in the worker, so the watchdog's restart (a compile that ran
 // too long) can catch it: the dock then says what the watchdog says. The export itself isn't timed.
+const EXPORT_ICON =
+  '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>';
+
 export function exportFailureText(err: unknown, failure: string): string {
   if (err instanceof EngineRestartedError) return MSG.compileTimeout;
   return err instanceof Error ? err.message : failure;
@@ -51,12 +56,23 @@ export function mountPdfExport(deps: {
   };
   const { exporter } = deps;
   mountShareButton(deps.dockActions, deps.share, deps.notify);
-  const dialog = mountExportDialog(deps.dockActions, {
+  // Export is the only filled (accent) button in the app; its dialog loads when first opened (spec §13).
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.id = 'btn-export';
+  button.className = 'icon-btn action-btn';
+  button.dataset.testid = 'btn-export';
+  button.setAttribute('aria-label', 'Export');
+  button.title = 'Export (Ctrl/Cmd+Shift+E)';
+  button.innerHTML = `${EXPORT_ICON}<span class="action-label">Export</span>`;
+  deps.dockActions.append(button);
+  const openExport = lazyOpen(() => import('./dialogs/export').then(m => m.buildExportDialog({
     onPdf: () => void exportPdf(),
     ...(exporter ? { onZip: () => void exporter.zip(), onFile: () => void exporter.currentFile() } : {}),
     images: { run: choice => void exportImages(choice), available: () => deps.preview.pageSizes().length > 0 },
-  });
-  if (deps.framed) dialog.disable();
-  else registerCommand({ id: 'export-images', title: 'Export pages as PNG or SVG…', run: dialog.open });
+  })), () => deps.notify(MSG.openFailed));
+  button.addEventListener('click', openExport);
+  if (deps.framed) button.disabled = true;
+  else registerCommand({ id: 'export-images', title: 'Export pages as PNG or SVG…', run: openExport });
   return exportPdf;
 }
