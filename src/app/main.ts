@@ -17,6 +17,7 @@ import { createIdbStore } from '../storage/idb-store';
 import { mountChrome } from './chrome';
 import { mountDiagnostics } from './diagnostics-view';
 import { mountExportDialog } from './dialogs/export';
+import { mountTemplatesDialog } from './dialogs/templates';
 import { createProjectExporter } from './export-project';
 import { downloadBlob, slugify } from './download';
 import { createFileActions } from './explorer/actions';
@@ -175,6 +176,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     imported: async () => { await session.resync(); },
     openProject: id => void switchTo(id),
   }) : null;
+  let templates: { open(): void } | null = null;
   const exporter = store && project.projectId ? createProjectExporter({
     store, projectId: project.projectId, flush: () => autosave.flush(), openPath: () => session.openPath(), download: downloadBlob, notify: showMessage,
   }) : null;
@@ -184,6 +186,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     fileActions,
     importMenu: importer?.menu ?? [],
     projectMenu: exporter ? [{ label: 'Download project', run: () => void exporter.zip() }] : [],
+    ...(store ? { onTemplates: () => (templates ??= mountTemplatesDialog({ base: absolute(import.meta.env.BASE_URL), store, switchTo: id => void switchTo(id), notify: showMessage })).open() } : {}),
     onOpen: path => void openFile(path),
     onSwitch: id => void switchTo(id),
     actions: store ? [{

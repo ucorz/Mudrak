@@ -4,8 +4,9 @@
 /* ---- Project switcher ---- */
 .explorer-switcher { position: relative; display: flex; align-items: center; gap: 4px; padding: 8px 8px 4px; }
 .switcher-host { flex: 1; min-width: 0; }
-.switcher { position: relative; }
-.switcher[hidden] { display: none; }
+/* Not `.switcher`: chrome.css gives that class to the header's 58 px theme toggle. */
+.project-switcher { position: relative; }
+.project-switcher[hidden] { display: none; }
 .project-more { flex: none; }
 .switcher-toggle, .switcher-static {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
@@ -122,3 +123,13 @@
 .import-skipped li, .import-fonts { overflow-wrap: anywhere; }
 .name-conflict-path { overflow-wrap: anywhere; }
 .name-conflict-all { display: flex; align-items: center; gap: 6px; }
+
+/* ---- Templates dialog (M2-T10) ---- */
+.template-list { margin: 0; padding: 0; list-style: none; max-height: 60vh; overflow-y: auto; }
+.template-card {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; padding: 10px 12px;
+  border: 1px solid var(--line); border-radius: 10px;
+}
+.template-card h3 { margin: 0; font-size: var(--font-size-sm); }
+.template-card p { grid-column: 1; margin: 0; color: var(--text-muted); }
+.template-card button { grid-column: 2; grid-row: 1 / span 2; }

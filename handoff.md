@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-08 M2-T10 — Claude Code / Opus 5.5
+- Done: five more templates (Resume/CV, Math Notes, Formal Letter, Slides, Thesis), all package-free, using only bundled fonts and compiling with no diagnostics, and the Templates dialog (`btn-templates` → `dialog-templates`, "Create" makes and opens a project). Also fixed M2-T06's switcher, which the header's `.switcher` style cut to 58 px. **Not committed.** Patch `13-M2-T10.patch`, message `feat(templates): five more templates and the templates dialog [M2-T10]`.
+- Files: public/templates/{index.json,resume/,math-notes/,letter/,slides/,thesis/}, src/app/dialogs/templates.ts, src/app/{main.ts,project-loader.ts,explorer/explorer.ts,explorer/explorer.css,explorer/project-switcher.ts}, tests/e2e/{templates.spec.ts,explorer.spec.ts}; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (314 passed), lint ok, build ok, check:dist ok, e2e all five: 262 passed, 6 skipped, 6 failed (only the WebKit Blob tests from M2-T08 and M2-T09).
+- Decisions: five M2-T10 lines in DECISIONS.md.
+- Open / next: M2-T12 (web locks), M2-T13 (history and trash), M2-T14 (storage durability; it should call `requestPersistence()` after a first import or template project too). `main.ts` is at 275 lines: the next task that grows it should move wiring out.
+
 ## 2026-12-08 M2-T09 — Claude Code / Opus 5.5
 - Done: editor tabs with one CodeMirror state per open file (undo survives switches), the image viewer (`<img src=blob:>`, URL revoked when it goes; SVGs offer "Edit source"), the binary info panel with Download, middle-click, × and Delete to close, arrow keys between tabs. **Not committed.** Patch `12-M2-T09.patch`, message `feat(editor): tabs with per-file undo and binary viewers [M2-T09]`.
 - Files: src/app/editor/{tabs-model.ts,tabs-model.test.ts,tabs.ts,viewers.ts,editor.ts,editor.css}, src/app/{main.ts,session.ts}, tests/e2e/tabs.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.

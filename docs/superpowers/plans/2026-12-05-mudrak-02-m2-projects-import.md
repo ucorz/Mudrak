@@ -430,16 +430,16 @@ export function renameTab(s: TabsState, from: string, to: string): TabsState;
 - Modify: `public/templates/index.json` (each entry gets `id`, `name`, `description`, `main` and `files`)
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing test `templates.spec.ts`, `every template compiles`: for each `index.json` entry, create a project from the Templates dialog, wait for the compile, and expect 0 errors and at least 1 page.
-- [ ] Write the templates. None may use packages or `datetime.today()`; they must work offline on the first visit.
+- [x] Brief.
+- [x] Write the failing test `templates.spec.ts`, `every template compiles`: for each `index.json` entry, create a project from the Templates dialog, wait for the compile, and expect 0 errors and at least 1 page.
+- [x] Write the templates. None may use packages or `datetime.today()`; they must work offline on the first visit.
   - **Resume/CV:** a name header, a contact line, and Experience, Education and Skills sections laid out with `grid`.
   - **Math Notes:** theorem and proof boxes from `block` and `counter("theorem")`, numbered equations and a matrix.
   - **Formal Letter:** sender and recipient blocks, a literal date, a subject line, the body and a signature.
   - **Slides:** `#set page(width: 25.4cm, height: 14.29cm)`, one slide per `#pagebreak()`, then a title slide, a bullet slide and an equation slide.
   - **Thesis:** multi-file, using `#import "lib/macros.typ": *` and `#include` for each chapter, an image and a bibliography.
-- [ ] The Templates dialog (`dialog-templates`), opened by `btn-templates` in the Explorer header: one card per template with its name and description; "Create" makes a new project (origin `'template'`) and switches to it.
-- [ ] Checks (all five). Record, then commit: `feat(templates): five more templates and the templates dialog [M2-T10]`
+- [x] The Templates dialog (`dialog-templates`), opened by `btn-templates` in the Explorer header: one card per template with its name and description; "Create" makes a new project (origin `'template'`) and switches to it.
+- [x] Checks (all five). Record, then commit: `feat(templates): five more templates and the templates dialog [M2-T10]`
 
 **Done when:** all six templates compile with zero errors.
 

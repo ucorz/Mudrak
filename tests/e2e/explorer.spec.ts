@@ -92,3 +92,12 @@ test('the Explorer passes axe', async ({ page }) => {
   await expect(page.getByRole('menu')).toBeVisible();
   expect((await scan()).violations).toEqual([]);
 });
+
+// The header's theme toggle styles `.switcher` (chrome.css); the project switcher must not take
+// that 58 px width, which cut every name down to a letter.
+test('the switcher shows a short project name in full', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Main' }, 'Resume/CV');
+  const name = page.getByTestId('project-switcher').locator('.switcher-name');
+  await expect(name).toHaveText('Resume/CV');
+  expect(await name.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+});

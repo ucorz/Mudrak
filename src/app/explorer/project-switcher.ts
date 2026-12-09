@@ -15,7 +15,7 @@ export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts:
   const actions = [...opts.actions];
   let projects: Project[] = [];
   el.innerHTML =
-    '<div class="switcher">' +
+    '<div class="project-switcher">' +
     '<button type="button" class="switcher-toggle" data-testid="project-switcher" aria-haspopup="menu" aria-expanded="false" aria-controls="project-menu">' +
     `<span class="switcher-name"></span>${CHEVRON}</button>` +
     '<div class="switcher-menu" id="project-menu" role="menu" aria-label="Projects" hidden></div>' +

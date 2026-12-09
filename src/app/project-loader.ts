@@ -9,7 +9,7 @@ import { getSetting, setSetting } from './settings';
 // First run and later visits (spec §9.5, §7.1): open the project used last, or create "Academic
 // Paper" from the built-in template, and save every edit locally a moment after the last keystroke.
 
-interface TemplateEntry { id: string; name: string; main: string; files: string[] }
+export interface TemplateEntry { id: string; name: string; description: string; main: string; files: string[] }
 export interface OpenedProject { project: Project; files: FileEntry[] }
 
 const TEMPLATE_ID = 'academic-paper';

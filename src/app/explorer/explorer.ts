@@ -31,7 +31,7 @@ const LATER: Record<string, string> = { outline: 'The outline arrives in a later
 const button = (id: string, label: string, icon: string) =>
   `<button type="button" class="icon-btn action-btn" data-testid="${id}">${SVG(icon)}<span class="action-label">${label}</span></button>`;
 
-export function mountExplorer(el: HTMLElement, opts: { projectName: string; store: ProjectStore | null; onOpen(path: string): void; onSwitch(id: ProjectId): void; actions: SwitcherAction[]; fileActions: FileActions | null; importMenu: MenuItem[]; projectMenu: MenuItem[] }): ExplorerApi {
+export function mountExplorer(el: HTMLElement, opts: { projectName: string; store: ProjectStore | null; onOpen(path: string): void; onSwitch(id: ProjectId): void; actions: SwitcherAction[]; fileActions: FileActions | null; importMenu: MenuItem[]; projectMenu: MenuItem[]; onTemplates?(): void }): ExplorerApi {
   const fileOps = opts.fileActions;
   el.innerHTML =
     '<div class="explorer">' +
@@ -45,6 +45,7 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; stor
       button('btn-new-file', 'New file', '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>') +
       button('btn-new-folder', 'New folder', '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/>') +
       (opts.importMenu.length ? button('btn-import', 'Import', '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/>') : '') +
+      (opts.onTemplates ? button('btn-templates', 'Templates', '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>') : '') +
       '</div>' : '') +
     '</div>' +
     MODES.map((m, i) => `<div class="explorer-pane" id="explorer-pane-${m.id}" role="tabpanel" aria-labelledby="explorer-mode-${m.id}"${i === 0 ? '' : ' hidden'}>${LATER[m.id] ? `<p class="explorer-later">${LATER[m.id]}</p>` : ''}</div>`).join('') +
@@ -132,6 +133,7 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; stor
   };
   el.querySelector('[data-testid="btn-new-file"]')?.addEventListener('click', () => startNew('', 'file'));
   el.querySelector('[data-testid="btn-new-folder"]')?.addEventListener('click', () => startNew('', 'folder'));
+  el.querySelector('[data-testid="btn-templates"]')?.addEventListener('click', () => opts.onTemplates?.());
   const importButton = el.querySelector<HTMLElement>('[data-testid="btn-import"]');
   importButton?.setAttribute('aria-haspopup', 'menu');
   importButton?.addEventListener('click', () => {
@@ -142,7 +144,7 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; stor
   // The project's own actions, beside the switcher. Rename puts a name field in the switcher's place.
   const projectMore = el.querySelector<HTMLElement>('.project-more');
   const renameProject = () => {
-    const shown = host.querySelector<HTMLElement>('.switcher');
+    const shown = host.querySelector<HTMLElement>('.project-switcher');
     if (!fileOps || !shown) return;
     const input = document.createElement('input');
     input.className = 'tree-input project-name-input';
