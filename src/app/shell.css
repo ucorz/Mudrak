@@ -108,3 +108,4 @@
   padding: 10px 14px; border: 1px solid var(--danger); border-radius: var(--radius-control);
   background: var(--card-background); color: var(--text-main); font-size: var(--font-size-sm);
 }
+.banner-with-action { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; border-color: var(--line); }

@@ -32,6 +32,10 @@ describe('messages', () => {
     );
   });
 
+  it('movedToTrash names what was moved (M2-T07)', () => {
+    expect(MSG.movedToTrash('intro.typ')).toBe('intro.typ moved to Trash.');
+  });
+
   it('every message is non-empty and free of old names and markers', () => {
     const texts = allStrings(MSG);
     expect(texts.length).toBeGreaterThan(0);

@@ -1,13 +1,18 @@
 import { SETTINGS_KEYS, TEXT_EXT, TIMING } from '../core/constants';
-import type { FileEntry, NewFile, Project } from '../core/types';
+import { MSG } from '../core/messages';
+import type { FileEntry, FileId, HistoryEntry, NewFile, Project, ProjectId } from '../core/types';
 import type { EngineFile } from '../engine/protocol';
+import { isStorageFull } from '../storage/errors';
+import type { IDBPDatabase } from 'idb';
+import type { MudrakSchema } from '../storage/db';
+import { listVersions, saveVersion, shouldSaveInterval } from '../storage/history';
 import type { ProjectStore } from '../storage/project-store';
 import { getSetting, setSetting } from './settings';
 
 // First run and later visits (spec §9.5, §7.1): open the project used last, or create "Academic
 // Paper" from the built-in template, and save every edit locally a moment after the last keystroke.
 
-interface TemplateEntry { id: string; name: string; main: string; files: string[] }
+export interface TemplateEntry { id: string; name: string; description: string; main: string; files: string[] }
 export interface OpenedProject { project: Project; files: FileEntry[] }
 
 const TEMPLATE_ID = 'academic-paper';
@@ -46,6 +51,39 @@ export async function openStartupProject(store: ProjectStore, base: string): Pro
     : await store.createProject({ name: 'Untitled', origin: 'new', mainFile: 'main.typ', files: FALLBACK });
   setSetting(SETTINGS_KEYS.currentProject, created.id);
   return { project: created, files: await store.listFiles(created.id) };
+}
+
+// The switcher's "New project" (M2-T06): the first free name of "Untitled", "Untitled 2", …
+export function untitledName(names: string[]): string {
+  const taken = new Set(names);
+  if (!taken.has('Untitled')) return 'Untitled';
+  let n = 2;
+  while (taken.has(`Untitled ${n}`)) n += 1;
+  return `Untitled ${n}`;
+}
+
+export async function createUntitled(store: ProjectStore): Promise<Project> {
+  const name = untitledName((await store.listProjects()).map(p => p.name));
+  return store.createProject({ name, origin: 'new', mainFile: 'main.typ', files: [{ path: 'main.typ', text: '= Untitled' }] });
+}
+
+// What the page opens at startup: the stored project with its folders, or, when storage fails, the
+// template unsaved with the warning to show (a full disk, or a browser that blocks storage).
+export async function openForBoot(store: ProjectStore | null, base: string): Promise<{
+  projectId: ProjectId | null; name: string; mainFile: string; files: (FileEntry | NewFile)[]; folders: string[]; warning: string | null;
+}> {
+  let failure: unknown = null;
+  if (store) {
+    const opened = await openStartupProject(store, base).catch((err: unknown) => {
+      failure = err;
+      return null;
+    });
+    if (opened) {
+      const { project } = opened;
+      return { projectId: project.id, name: project.name, mainFile: project.mainFile, files: opened.files, folders: await store.listFolders(project.id), warning: null };
+    }
+  }
+  return { projectId: null, folders: [], warning: isStorageFull(failure) ? MSG.storageFull : MSG.storageBlocked, ...(await openUnsaved(base)) };
 }
 
 // Without storage (a browser that blocks IndexedDB) the template is opened unsaved.
@@ -98,5 +136,29 @@ export function createAutosave(save: (text: string) => Promise<unknown>, on: { s
     },
     flush: run,
     pending: () => latest !== null || inFlight,
+  };
+}
+
+// Local history (spec §9.3): a version of a text file on every Mod+S and before a restore, and while
+// editing one at most every HISTORY.minIntervalMs, skipped when the file hasn't changed since the
+// newest version. A version holds the stored text, so it is taken after the save.
+export function createHistoryKeeper(db: IDBPDatabase<MudrakSchema>, store: ProjectStore, projectId: ProjectId, now: () => number = Date.now): {
+  record(path: string, reason: HistoryEntry['reason']): Promise<void>; edited(path: string): Promise<void>;
+} {
+  const lastAt = new Map<FileId, number>();
+  async function record(path: string, reason: HistoryEntry['reason']): Promise<void> {
+    const file = await store.readFile(projectId, path);
+    if (!file || file.text === undefined) return;
+    if (reason === 'interval' && (await listVersions(db, file.id))[0]?.sha256 === file.sha256) return;
+    const at = now();
+    await saveVersion(db, { projectId, fileId: file.id, path, reason, sha256: file.sha256, text: file.text, createdAt: at });
+    lastAt.set(file.id, at);
+  }
+  return {
+    record,
+    async edited(path) {
+      const file = await store.readFile(projectId, path);
+      if (file && shouldSaveInterval(lastAt.get(file.id), now())) await record(path, 'interval');
+    },
   };
 }

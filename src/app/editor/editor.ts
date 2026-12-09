@@ -1,7 +1,7 @@
 import './editor.css';
 import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
 import type { Diagnostic as LintDiagnostic } from '@codemirror/lint';
-import { Compartment, type EditorState, type TransactionSpec } from '@codemirror/state';
+import { Compartment, EditorState, type Extension, type TransactionSpec } from '@codemirror/state';
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
 import { SETTINGS_KEYS } from '../../core/constants';
 import type { Diagnostic } from '../../core/types';
@@ -12,7 +12,13 @@ import { positionToOffset, toLintDiagnostics } from './lint';
 // language and everything that needs it come in a separate chunk (typst-lang.ts), so typing works
 // at once, before that chunk or the engine has arrived.
 
-export interface EditorApi { setDoc(text: string): void; getDoc(): string; setDiagnostics(d: Diagnostic[]): void; goTo(line: number, col: number): void; focus(): void; setWrap(on: boolean): void }
+// Each open file keeps its own EditorState, so its undo history survives tab switches (spec §7.1).
+// `show` swaps the state in; `forget` drops a closed file's state; `rename` follows a moved file.
+export interface EditorApi {
+  setDoc(text: string): void; getDoc(): string; setDiagnostics(d: Diagnostic[]): void; goTo(line: number, col: number): void; focus(): void; setWrap(on: boolean): void;
+  show(path: string, text: string): void; forget(path: string): void; rename(from: string, to: string): void;
+  setReadOnly(on: boolean): void;   // another tab edits this project (spec §8.5)
+}
 
 type SetLint = (state: EditorState, diagnostics: readonly LintDiagnostic[]) => TransactionSpec;
 
@@ -41,65 +47,110 @@ const cursorOf = (state: EditorState) => {
   return { line: line.number, col: Array.from(line.text.slice(0, head - line.from)).length + 1 };
 };
 
-function wrapToggle(el: HTMLElement, onToggle: (on: boolean) => void): HTMLInputElement {
+// The corner strip under the editor: the wrap switch, and the History clock when `onHistory` is given.
+function wrapToggle(el: HTMLElement, onToggle: (on: boolean) => void, onHistory?: () => void): HTMLInputElement {
   const strip = document.createElement('div');
   strip.className = 'corner-strip editor-corner';
   strip.innerHTML =
     '<label class="control-pill-toggle switch-toggle" data-testid="wrap-toggle">' +
     '<input class="visually-hidden" type="checkbox" role="switch" />' +
     '<span class="switch-track" aria-hidden="true"></span><span>Wrap text</span></label>';
+  if (onHistory) {
+    const clock = document.createElement('button');
+    clock.type = 'button';
+    clock.className = 'icon-toggle history-toggle';
+    clock.setAttribute('aria-label', 'History');
+    clock.title = 'History';
+    clock.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+    clock.addEventListener('click', onHistory);
+    strip.prepend(clock);
+  }
   el.after(strip);
   const input = strip.querySelector('input') as HTMLInputElement;
   input.addEventListener('change', () => onToggle(input.checked));
   return input;
 }
 
-export function createEditor(el: HTMLElement, opts: { doc: string; onChange(text: string): void; onCursor(line: number, col: number): void }): EditorApi {
+// `onImage` saves an image pasted or dropped into the editor and returns the text to insert (spec
+// §7.2), or null when the file isn't an image it takes.
+export function createEditor(el: HTMLElement, opts: { doc: string; path?: string; onChange(text: string): void; onCursor(line: number, col: number): void; onImage?(file: File): Promise<string | null>; onHistory?(): void; onDropFiles?(dt: DataTransfer): void }): EditorApi {
   const wrap = new Compartment();
   const language = new Compartment();
+  const readOnly = new Compartment();
+  let readOnlyOn = false;
   let programmatic = false;
   let setLint: SetLint | null = null;
   let diagnostics: Diagnostic[] = [];
 
-  const wrapOn = getJsonSetting<unknown>(SETTINGS_KEYS.wrap, true) !== false;
+  let wrapOn = getJsonSetting<unknown>(SETTINGS_KEYS.wrap, true) !== false;
+  let typstLanguage: Extension = [];
+  const states = new Map<string, EditorState>();
+  let current = opts.path ?? '';
+  let currentClosed = false;   // the shown file's tab was closed: its state isn't kept
   el.replaceChildren();
-  const view = new EditorView({
-    parent: el,
-    doc: opts.doc,
-    extensions: [
-      lineNumbers(),
-      highlightActiveLineGutter(),
-      history(),
-      drawSelection(),
-      highlightActiveLine(),
-      keymap.of([...defaultKeymap, ...historyKeymap]),
-      wrap.of(wrapOn ? EditorView.lineWrapping : []),
-      language.of([]),
-      theme,
-      // An explicit tabindex: axe doesn't count a contenteditable as focusable, so without it the
-      // scrolling editor is reported as a scroll region keyboard users can't reach.
-      EditorView.contentAttributes.of({ 'aria-label': 'Typst source', 'data-testid': 'editor', tabindex: '0' }),
-      EditorView.updateListener.of(update => {
-        if (update.docChanged && !programmatic) opts.onChange(update.state.doc.toString());
-        if (update.docChanged || update.selectionSet) {
-          const { line, col } = cursorOf(update.state);
-          opts.onCursor(line, col);
-        }
-      }),
-    ],
-  });
+  const extensions: Extension[] = [
+    lineNumbers(),
+    highlightActiveLineGutter(),
+    history(),
+    drawSelection(),
+    highlightActiveLine(),
+    keymap.of([...defaultKeymap, ...historyKeymap]),
+    wrap.of(wrapOn ? EditorView.lineWrapping : []),
+    language.of([]),
+    readOnly.of(EditorState.readOnly.of(false)),
+    theme,
+    // An explicit tabindex: axe doesn't count a contenteditable as focusable, so without it the
+    // scrolling editor is reported as a scroll region keyboard users can't reach.
+    EditorView.contentAttributes.of({ 'aria-label': 'Typst source', 'data-testid': 'editor', tabindex: '0' }),
+    EditorView.domEventHandlers({
+      paste: (e, v) => insertImage(e.clipboardData?.files, () => v.state.selection.main.head, e),
+      drop: (e, v) => insertImage(e.dataTransfer?.files, () => v.posAtCoords({ x: e.clientX, y: e.clientY }) ?? v.state.selection.main.head, e) || otherFiles(e),
+    }),
+    EditorView.updateListener.of(update => {
+      if (update.docChanged && !programmatic) opts.onChange(update.state.doc.toString());
+      if (update.docChanged || update.selectionSet) {
+        const { line, col } = cursorOf(update.state);
+        opts.onCursor(line, col);
+      }
+    }),
+  ];
+  const view = new EditorView({ parent: el, state: EditorState.create({ doc: opts.doc, extensions }) });
+
+  // Other dropped files are an import, as the drop target says (review M2-R), never text. CodeMirror
+  // cancels an event a handler takes, so the files are handed over here; a read-only tab has no
+  // `onDropFiles`, and the drop does nothing.
+  function otherFiles(e: DragEvent): boolean {
+    const dt = e.dataTransfer;
+    if (!dt || dt.files.length === 0) return false;
+    opts.onDropFiles?.(dt);
+    return true;
+  }
+
+  // The first image file is saved and its #image(…) goes where it was pasted or dropped; other
+  // pastes and drops are CodeMirror's.
+  function insertImage(files: FileList | undefined, at: () => number, e: Event): boolean {
+    const image = [...(files ?? [])].find(f => f.type.startsWith('image/'));
+    if (!image || !opts.onImage || view.state.readOnly) return false;
+    e.preventDefault();
+    const pos = at();
+    void opts.onImage(image).then(text => {
+      if (text) view.dispatch({ changes: { from: pos, insert: text }, selection: { anchor: pos + text.length } });
+    }, () => undefined);
+    return true;
+  }
 
   const applyLint = () => {
     if (setLint) view.dispatch(setLint(view.state, toLintDiagnostics(view.state.doc, diagnostics)));
   };
   // If the chunk can't load (offline before it was ever cached), the editor stays plain text.
   import('./typst-lang').then(m => {
-    view.dispatch({ effects: language.reconfigure(m.typstExtensions()) });
+    typstLanguage = m.typstExtensions();
+    view.dispatch({ effects: language.reconfigure(typstLanguage) });
     setLint = m.setDiagnostics;
     applyLint();
   }, () => undefined);
 
-  const toggle = wrapToggle(el, on => api.setWrap(on));
+  const toggle = wrapToggle(el, on => api.setWrap(on), opts.onHistory);
   toggle.checked = wrapOn;
 
   const api: EditorApi = {
@@ -123,9 +174,42 @@ export function createEditor(el: HTMLElement, opts: { doc: string; onChange(text
     },
     focus: () => view.focus(),
     setWrap(on) {
+      wrapOn = on;
       view.dispatch({ effects: wrap.reconfigure(on ? EditorView.lineWrapping : []) });
       toggle.checked = on;
       setJsonSetting(SETTINGS_KEYS.wrap, on);
+    },
+    show(path, text) {
+      if (path !== current) {
+        if (!currentClosed) states.set(current, view.state);
+        currentClosed = false;
+        const kept = states.get(path);
+        states.delete(path);
+        view.setState(kept ?? EditorState.create({ doc: text, extensions }));
+        current = path;
+        // A state made or kept while another file was shown catches up with the wrap setting and the
+        // language, which may have loaded since.
+        view.dispatch({ effects: [wrap.reconfigure(wrapOn ? EditorView.lineWrapping : []), language.reconfigure(typstLanguage), readOnly.reconfigure(EditorState.readOnly.of(readOnlyOn))] });
+        const { line, col } = cursorOf(view.state);
+        opts.onCursor(line, col);
+      }
+      // The file changed while its tab was in the background (an import replaced it, say).
+      if (view.state.doc.toString() !== text) api.setDoc(text);
+    },
+    forget(path) {
+      states.delete(path);
+      if (path === current) currentClosed = true;
+    },
+    setReadOnly(on) {
+      readOnlyOn = on;
+      view.dispatch({ effects: readOnly.reconfigure(EditorState.readOnly.of(on)) });
+    },
+    rename(from, to) {
+      if (current === from) current = to;
+      const kept = states.get(from);
+      if (!kept) return;
+      states.delete(from);
+      states.set(to, kept);
     },
   };
   const { line, col } = cursorOf(view.state);

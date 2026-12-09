@@ -5,9 +5,13 @@ import type { FileEntry, FolderEntry, FontEntry, HistoryEntry, PackageEntry, Pro
 // IndexedDB `mudrak`, version 1 (spec §15). The stores, key paths and indexes are a contract: a
 // change needs a new version with a tested migration.
 
+// A file as it is kept: a binary file's content is a Blob, or its bytes where the browser won't store a
+// Blob (WebKit in a private window; ./blobs). Readers get a FileEntry, whose `blob` is always a Blob.
+export type StoredFileEntry = Omit<FileEntry, 'blob'> & { blob?: Blob | ArrayBuffer };
+
 export interface MudrakSchema extends DBSchema {
   projects: { key: string; value: Project };
-  files: { key: string; value: FileEntry; indexes: { byProject: string; byProjectPath: [string, string] } };
+  files: { key: string; value: StoredFileEntry; indexes: { byProject: string; byProjectPath: [string, string] } };
   folders: { key: [string, string]; value: FolderEntry; indexes: { byProject: string } };
   sync: { key: string; value: SyncRecord; indexes: { byProject: string } };
   history: { key: string; value: HistoryEntry; indexes: { byFile: string; byProject: string } };
@@ -40,4 +44,22 @@ export function openMudrakDb(name: string = DB.name): Promise<IDBPDatabase<Mudra
       if (oldVersion < 1) createVersion1(db);
     },
   });
+}
+
+// When the browser's IndexedDB can't be opened (blocked by a setting or a private mode), the same
+// schema opens in memory from fake-indexeddb, loaded only then, and the page warns that nothing is
+// kept (spec §8.4). `persistent` says which one this is.
+export async function openMudrakDbOrFallback(): Promise<{ db: IDBPDatabase<MudrakSchema>; persistent: boolean }> {
+  try {
+    return { db: await openMudrakDb(), persistent: true };
+  } catch {
+    // Every IndexedDB global is replaced, as `fake-indexeddb/auto` does: idb checks results with
+    // `instanceof IDBRequest` and the like, which the in-memory objects only pass against their own
+    // classes. In a page `indexedDB` is a getter on the global object, so each is redefined.
+    const memory: Record<string, unknown> = { ...(await import('fake-indexeddb')) };
+    for (const [name, value] of Object.entries(memory)) {
+      if (name === 'indexedDB' || name.startsWith('IDB')) Object.defineProperty(globalThis, name, { value, configurable: true, writable: true });
+    }
+    return { db: await openMudrakDb(), persistent: false };
+  }
 }

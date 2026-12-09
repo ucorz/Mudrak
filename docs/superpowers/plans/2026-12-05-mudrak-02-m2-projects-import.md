@@ -54,8 +54,8 @@ export class PathExistsError extends Error {}  export class NotFoundError extend
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests (fake-indexeddb, a fresh database per test):
+- [x] Brief.
+- [x] Write the failing tests (fake-indexeddb, a fresh database per test):
   - `writeMany is atomic`: the third of three files has an empty path, it throws, and none of the three exist afterwards.
   - `renames a folder with its children`: `ch/a.typ` and `ch/b.typ` become `chapters/a.typ` and `chapters/b.typ` with the same file ids.
   - `renames by case only`: `Fig.png` becomes `fig.png` and the file id is kept.
@@ -66,9 +66,9 @@ export class PathExistsError extends Error {}  export class NotFoundError extend
   - `purgeExpired removes old trash`: something trashed 31 days before `now` is purged, and something trashed 1 day before is kept.
   - `duplicateProject copies with new ids`.
   - `QuotaExceededError becomes StorageFullError`: inject a database that throws `DOMException('…', 'QuotaExceededError')`.
-- [ ] Run them and see them fail. Implement each method in one `readwrite` transaction. A rename moves the record to the new path key and keeps `id`.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `feat(storage): folders, rename, duplicate and trash in the project store [M2-T01]`
+- [x] Run them and see them fail. Implement each method in one `readwrite` transaction. A rename moves the record to the new path key and keeps `id`.
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `feat(storage): folders, rename, duplicate and trash in the project store [M2-T01]`
 
 **Done when:** the tests pass; every method that changes data runs in exactly one transaction.
 
@@ -96,8 +96,8 @@ export function joinPath(dir: string, name: string): string;
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing table tests:
+- [x] Brief.
+- [x] Write the failing table tests:
 
   | Input | `normalizePath` | `checkPath` of the result |
   |---|---|---|
@@ -119,9 +119,9 @@ export function joinPath(dir: string, name: string): string;
   - `stripCommonRoot(['p/main.typ', 'p/a/b.typ'])` is `{ root: 'p', paths: ['main.typ', 'a/b.typ'] }`; `stripCommonRoot(['main.typ', 'p/x'])` returns `root: null` and the paths unchanged.
   - `findCaseDuplicates(['A.typ', 'a.typ', 'b.typ'])` is `[['A.typ', 'a.typ']]`.
   - `extname('X.PNG')` is `'png'`; `dirname('a.typ')` is `''`; `joinPath('', 'a.typ')` is `'a.typ'`.
-- [ ] Run them and see them fail. Implement them as pure functions with no imports except `src/core/constants.ts`.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `feat(core): path rules for imports [M2-T02]`
+- [x] Run them and see them fail. Implement them as pure functions with no imports except `src/core/constants.ts`.
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `feat(core): path rules for imports [M2-T02]`
 
 **Done when:** every table row passes.
 
@@ -137,8 +137,8 @@ export function joinPath(dir: string, name: string): string;
 **Interfaces:** `classifyFile(path: string, bytes: Uint8Array): 'text' | 'binary'`.
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `a.typ` holding "= Hi" is text;
   - `a.png` starting with the PNG signature is binary;
   - `notes` (no extension) holding "hello" is text;
@@ -146,15 +146,15 @@ export function joinPath(dir: string, name: string): string;
   - `big.typ` of 6 MiB is binary;
   - `bad.typ` containing byte `0xff` (invalid UTF-8) is binary;
   - `x.unknown` of 2 MiB of ASCII is binary (over `LIMITS.textSniffMaxBytes`).
-- [ ] Implement. Text needs all of these:
+- [x] Implement. Text needs all of these:
   - the extension is in `TEXT_EXT`, or the extension is unknown and the file is at most `LIMITS.textSniffMaxBytes`;
   - the size is at most `LIMITS.maxEditableTextBytes`;
   - no NUL byte;
   - `new TextDecoder('utf-8', { fatal: true })` doesn't throw.
 
   Anything else is binary.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `feat(import): text and binary classification [M2-T03]`
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `feat(import): text and binary classification [M2-T03]`
 
 **Done when:** the tests pass.
 
@@ -181,8 +181,8 @@ export function createZipClient(createWorker?: () => Worker): ZipClient;
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `zip-guard.test.ts`:
     - 5,001 entries fail with `too-many-entries`;
     - a total over 500 MiB fails with `too-large`;
@@ -193,14 +193,14 @@ export function createZipClient(createWorker?: () => Worker): ZipClient;
     - `createZip` then `extractZip` round-trips three files;
     - directories are skipped;
     - with test limits `{ zipMaxTotalBytes: 1 MiB, zipMaxRatio: 10, zipRatioMinBytes: 1024, zipMaxEntries: 10, maxFileBytes: 1 MiB }`, a zip of 2 MiB of zeros is rejected and no file bytes are returned.
-- [ ] Implement `extractZip`:
+- [x] Implement `extractZip`:
   1. **First pass:** `unzipSync(bytes, { filter: f => { collect({ name: f.name, originalSize: f.originalSize, compressedSize: f.size }); return false } })`, then `checkZipEntries`.
   2. **Second pass:** only if the verdict is OK, use fflate's streaming `Unzip` with `UnzipInflate` (synchronous). Count the output bytes per entry and in total, and stop with `too-large` if the real sizes pass the limits; declared sizes can lie.
 
   Never use fflate's async APIs (`unzip`, `zip`, `AsyncUnzipInflate`): they spawn `blob:` workers, which the CSP forbids.
-- [ ] `zip.worker.ts` handles `extract` and `create` messages and transfers buffers. `zip-client.ts` routes replies by request id, like `EngineClient`.
-- [ ] Checks: `npm run lint && npm test && npm run build && npm run check:dist`
-- [ ] Record, then commit: `feat(import): zip guard and zip worker [M2-T04]`
+- [x] `zip.worker.ts` handles `extract` and `create` messages and transfers buffers. `zip-client.ts` routes replies by request id, like `EngineClient`.
+- [x] Checks: `npm run lint && npm test && npm run build && npm run check:dist`
+- [x] Record, then commit: `feat(import): zip guard and zip worker [M2-T04]`
 
 **Done when:** the tests pass; `grep -rn "AsyncUnzipInflate\|unzip(\|zip(" src/import` finds no async fflate calls.
 
@@ -233,15 +233,15 @@ export function runImport(
 ```
 
 **Steps:**
-- [ ] Brief and scratch plan (a tier-3 task).
-- [ ] `tests/support/hostile.ts` exports in-memory builders:
+- [x] Brief and scratch plan (a tier-3 task).
+- [x] `tests/support/hostile.ts` exports in-memory builders:
   - `traversalEntries()`: `../evil.typ`, `/abs.typ`, `C:\win.typ`, `ok/../../x.typ`, `a//b.typ`.
   - `manyFiles(n)`.
   - `hugeEntry()`: `size` is 2 GiB and `read()` throws `'must not read'`.
   - `caseDuplicates()`: `Fig.png` and `fig.png`.
   - `svgWithScript()`: `images/x.svg` containing `<script>window.__pwned=1</script>` and `onload="window.__pwned=2"`.
   - `htmlFile()`: `page.html` with a script.
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `plan.test.ts`:
     - `strips the folder name and uses it as the project name`;
     - `skips hidden files with reason hidden`;
@@ -263,17 +263,17 @@ export function runImport(
     - `import is atomic on quota error`: a store whose `createProject` throws `StorageFullError` leaves `listProjects()` empty and rethrows;
     - `existing project: replace, keep-both and skip`, where keep-both names the file `name (2).ext`;
     - `report lists fonts (.ttf/.otf/.ttc) and the main file`.
-- [ ] Implement:
+- [x] Implement:
   - `detectMainFile`, in order: `main.typ` at the root; the `[template]` table of `typst.toml` (read `path` and `entrypoint` with the line pattern `^\s*(path|entrypoint)\s*=\s*"([^"]+)"`, and join them) if that file exists; the only root `.typ`; the first root `.typ` A–Z; the shallowest `.typ` anywhere, A–Z among equals; otherwise `null`.
   - `planImport`: normalize, strip the common root, then check in this order: hidden, unsafe path, too large, case duplicate, project limit.
   - `runImport`: read the accepted entries only, then classify and hash them. A new project is one `createProject` call; an existing project is one `writeMany` call.
   - `collectFromDataTransfer`: call `item.webkitGetAsEntry()` for every item synchronously, inside the drop handler, before any `await`. If it returns `null`, fall back to `item.getAsFile()`. Then walk directories with `createReader().readEntries()`, called repeatedly until it returns an empty array.
-- [ ] `multi-file` fixture:
+- [x] `multi-file` fixture:
   - `main.typ` uses `#import "lib/util.typ": shout`, `#include "chapters/intro.typ"`, `#image("images/fig.svg")`, `#image("/images/photo.png", width: 1cm)` (an absolute path, spec §6.2) and `#bibliography("refs.bib")`, and cites `@knuth1984`.
   - `lib/util.typ`: `#let shout(body) = upper(body)`. `chapters/intro.typ`: `= Introduction` and `#lorem(30)`. `refs.bib` and `images/fig.svg`: the same content as the Academic Paper template's `refs.bib` and `figure.svg`.
   - Create `photo.png` from this 1×1 PNG: `node --input-type=commonjs -e "require('fs').writeFileSync('tests/fixtures/projects/multi-file/images/photo.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'))"`
 - [ ] Checks: `npm run lint && npm test && npm run build`. Ask for a cross-review.
-- [ ] Record, then commit: `feat(import): import pipeline with atomic writes and report [M2-T05]`
+- [x] Record, then commit: `feat(import): import pipeline with atomic writes and report [M2-T05]`
 
 **Done when:** the tests pass; no code path calls `read()` on a skipped entry.
 
@@ -299,8 +299,8 @@ export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts:
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `tree-model.test.ts`:
     - `buildTree(['b.typ', 'A.typ', 'ch/x.typ'], ['ch', 'empty'], 'A.typ')` gives `ch` and `empty` (folders) first, then `A.typ` with `isMain`, then `b.typ`;
     - `visibleRows` hides the children of collapsed folders;
@@ -310,11 +310,11 @@ export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts:
     - `keyboard navigation`: Down, Right (expands), Enter (opens the file in the editor).
     - `main file shows the main tag`.
     - `project switcher switches projects`.
-- [ ] Implement:
+- [x] Implement:
   - The switcher (`project-switcher`) is a button with the current project's name that opens a menu: every project (newest first, the current one checked), then the actions. This task adds one action, "New project": a project named "Untitled" (then "Untitled 2" and so on) with `main.typ` holding `= Untitled` and origin `'new'`. Later tasks add "Trash…" (M2-T13), "Storage…" (M2-T14) and "Settings…" (M3-T06) with `addAction`.
   - The segmented toggle `Files | Outline | Sync` uses gati-chitra's pill style; Outline and Sync show empty states until M4 and M5.
   - The header icons (`btn-new-file`, `btn-new-folder`, `btn-import`, `btn-templates`) are added in M2-T07, M2-T08 and M2-T10.
-- [ ] Checks (all five). Record, then commit: `feat(explorer): project switcher and accessible file tree [M2-T06]`
+- [x] Checks (all five). Record, then commit: `feat(explorer): project switcher and accessible file tree [M2-T06]`
 
 **Done when:** the tests pass; axe is clean on the Explorer.
 
@@ -333,8 +333,8 @@ export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts:
 - `isValidName(name: string): boolean`: not empty, no `/`, and `checkPath` passes.
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `names.test.ts`: `copyName('a.typ', new Set(['a.typ']))` is `'a copy.typ'`; with `'a copy.typ'` also taken, it's `'a copy 2.typ'`; `isValidName('x/y')` is false.
   - `file-actions.spec.ts`:
     - `new file`: it is named inline and opens;
@@ -347,8 +347,8 @@ export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts:
     - `drag a file into a folder`;
     - `deleting the main file asks for a new one`: `MSG.mainFileDeleted` appears and the app doesn't crash;
     - `project menu renames, duplicates and deletes`: the "…" button next to the switcher offers Rename project, Duplicate project and Delete project; Delete moves the project to Trash and opens the next project (or creates "Untitled" when none is left).
-- [ ] Implement the file and project actions through `ProjectStore`. After every change, refresh the tree and send the right update to the engine (`updateFile` or `removeFile`, or `openProject` for a folder rename). Show a "…" button per row and a right-click context menu.
-- [ ] Checks (all five). Record, then commit: `feat(explorer): file and folder actions [M2-T07]`
+- [x] Implement the file and project actions through `ProjectStore`. After every change, refresh the tree and send the right update to the engine (`updateFile` or `removeFile`, or `openProject` for a folder rename). Show a "…" button per row and a right-click context menu.
+- [x] Checks (all five). Record, then commit: `feat(explorer): file and folder actions [M2-T07]`
 
 **Done when:** the tests pass.
 
@@ -365,8 +365,8 @@ export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts:
 **Interfaces:** `pastedImageName(d: Date, ext: string): string` gives `assets/pasted-YYYYMMDD-HHmmss.<ext>` in local time.
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `paste-image.test.ts`: `pastedImageName(new Date(2026, 11, 5, 9, 7, 3), 'png')` is `'assets/pasted-20261205-090703.png'`.
   - `import.spec.ts`:
     - `import files into the current project`;
@@ -377,13 +377,13 @@ export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts:
     - `hostile import is safe`: import the hostile set; the report lists every skip reason; after `main.typ` shows `images/x.svg` with `#image(…)` and the preview renders it, `window.__pwned` is still `undefined`;
     - `name conflict dialog offers replace, keep both, skip`;
     - `imports 500 small files within 3 s`: build 500 one-line `.typ` files in memory and import them as a folder; the report appears within 3,000 ms of the input event, and the page answers a click on the theme switch during the import.
-- [ ] Implement:
+- [x] Implement:
   - The Import menu: `menu-import-files`, `menu-import-folder` (hidden when `'webkitdirectory' in HTMLInputElement.prototype` is false) and `menu-import-zip`.
   - A window-wide drop overlay.
   - Folder and zip imports default to a new project; plain files go into the current project, in the selected folder.
   - The report dialog uses the `MSG.skip*` texts.
   - After a successful first import, call the persistence request from M2-T14 if it exists; otherwise leave a note in `handoff.md`.
-- [ ] Checks (all five). Record, then commit: `feat(import): import menu, drag and drop, paste and report dialog [M2-T08]`
+- [x] Checks (all five). Record, then commit: `feat(import): import menu, drag and drop, paste and report dialog [M2-T08]`
 
 **Done when:** the tests pass.
 
@@ -406,16 +406,16 @@ export function renameTab(s: TabsState, from: string, to: string): TabsState;
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `tabs-model.test.ts`: open, close (the neighbour rule), and rename keeps the order.
   - `tabs.spec.ts`:
     - `undo survives tab switches`: edit `a.typ`, switch to `b.typ`, switch back, and Mod+Z undoes the edit in `a.typ`.
     - `images open in the image viewer`: `image-viewer` contains an `img` and no inline `svg`; opening the hostile `images/x.svg` from `tests/support/hostile.ts` leaves `window.__pwned` undefined.
     - `other binaries show info and Download`.
     - `middle-click closes a tab`.
-- [ ] Implement. Keep one CodeMirror `EditorState` per open text file in a `Map`, and switch with `view.setState`. Revoke image object URLs when a tab closes.
-- [ ] Checks (all five). Record, then commit: `feat(editor): tabs with per-file undo and binary viewers [M2-T09]`
+- [x] Implement. Keep one CodeMirror `EditorState` per open text file in a `Map`, and switch with `view.setState`. Revoke image object URLs when a tab closes.
+- [x] Checks (all five). Record, then commit: `feat(editor): tabs with per-file undo and binary viewers [M2-T09]`
 
 **Done when:** the tests pass.
 
@@ -430,16 +430,16 @@ export function renameTab(s: TabsState, from: string, to: string): TabsState;
 - Modify: `public/templates/index.json` (each entry gets `id`, `name`, `description`, `main` and `files`)
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing test `templates.spec.ts`, `every template compiles`: for each `index.json` entry, create a project from the Templates dialog, wait for the compile, and expect 0 errors and at least 1 page.
-- [ ] Write the templates. None may use packages or `datetime.today()`; they must work offline on the first visit.
+- [x] Brief.
+- [x] Write the failing test `templates.spec.ts`, `every template compiles`: for each `index.json` entry, create a project from the Templates dialog, wait for the compile, and expect 0 errors and at least 1 page.
+- [x] Write the templates. None may use packages or `datetime.today()`; they must work offline on the first visit.
   - **Resume/CV:** a name header, a contact line, and Experience, Education and Skills sections laid out with `grid`.
   - **Math Notes:** theorem and proof boxes from `block` and `counter("theorem")`, numbered equations and a matrix.
   - **Formal Letter:** sender and recipient blocks, a literal date, a subject line, the body and a signature.
   - **Slides:** `#set page(width: 25.4cm, height: 14.29cm)`, one slide per `#pagebreak()`, then a title slide, a bullet slide and an equation slide.
   - **Thesis:** multi-file, using `#import "lib/macros.typ": *` and `#include` for each chapter, an image and a bibliography.
-- [ ] The Templates dialog (`dialog-templates`), opened by `btn-templates` in the Explorer header: one card per template with its name and description; "Create" makes a new project (origin `'template'`) and switches to it.
-- [ ] Checks (all five). Record, then commit: `feat(templates): five more templates and the templates dialog [M2-T10]`
+- [x] The Templates dialog (`dialog-templates`), opened by `btn-templates` in the Explorer header: one card per template with its name and description; "Create" makes a new project (origin `'template'`) and switches to it.
+- [x] Checks (all five). Record, then commit: `feat(templates): five more templates and the templates dialog [M2-T10]`
 
 **Done when:** all six templates compile with zero errors.
 
@@ -456,14 +456,14 @@ export function renameTab(s: TabsState, from: string, to: string): TabsState;
 **Interfaces:** `buildManifest(project: Project, files: FileEntry[], appVersion: string): TypstManifest`, where `TypstManifest = { schema: 1; projectId: string; name: string; mainFile: string; typstVersion: string; appVersion: string; updatedAt: number; files: { fileId: string; path: string; sha256: string; size: number; modifiedAt: number }[] }`.
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `manifest.test.ts`: the files are sorted by path, and every field is copied.
   - `export-project.spec.ts`:
     - `exports the project as zip`: the download is `<slug>.zip`; unzip it in the test with fflate; it contains `main.typ` and `.typst-manifest.json` with a matching `sha256`.
     - `exports the current file`.
-- [ ] Implement with `createZipClient().create(...)` and `downloadBlob`. `appVersion` is `__APP_VERSION__`. Add "Download project" (the same zip) to the project menu from M2-T07.
-- [ ] Checks (all five). Record, then commit: `feat(export): project zip and current-file export [M2-T11]`
+- [x] Implement with `createZipClient().create(...)` and `downloadBlob`. `appVersion` is `__APP_VERSION__`. Add "Download project" (the same zip) to the project menu from M2-T07.
+- [x] Checks (all five). Record, then commit: `feat(export): project zip and current-file export [M2-T11]`
 
 **Done when:** the tests pass.
 
@@ -486,8 +486,8 @@ export function createChannel(onMessage: (m: ChannelMessage) => void, factory?: 
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `locks.test.ts`, with a fake `LockManager` that follows the Web Locks semantics for `ifAvailable` and `steal`:
     - the first acquire is held; the second is not;
     - a steal makes the first one's `onLost` fire.
@@ -495,8 +495,8 @@ export function createChannel(onMessage: (m: ChannelMessage) => void, factory?: 
     - `second tab is read-only`: the second page shows `banner-other-tab` with `MSG.otherTab`, and typing doesn't change the document;
     - `edit here instead moves the lock`;
     - `project list syncs across tabs`.
-- [ ] Implement with `navigator.locks.request(LOCKS.projectPrefix + id, { ifAvailable: true }, …)`. Hold the lock by returning a promise that resolves on `release()`. A steal uses `{ steal: true }`, and the old holder's promise rejects with `AbortError`, which calls `onLost`.
-- [ ] Checks (all five). Record, then commit: `feat(storage): one editing tab per project with web locks [M2-T12]`
+- [x] Implement with `navigator.locks.request(LOCKS.projectPrefix + id, { ifAvailable: true }, …)`. Hold the lock by returning a promise that resolves on `release()`. A steal uses `{ steal: true }`, and the old holder's promise rejects with `AbortError`, which calls `onLost`.
+- [x] Checks (all five). Record, then commit: `feat(storage): one editing tab per project with web locks [M2-T12]`
 
 **Done when:** the tests pass.
 
@@ -519,21 +519,21 @@ export function pruneHistory(db: IDBPDatabase<MudrakSchema>, now: number): Promi
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `history.test.ts`:
     - `shouldSaveInterval(undefined, 0)` is true; `(0, 119999)` is false; `(0, 120000)` is true;
     - pruning keeps the newest 50 for a file, and drops entries older than 30 days.
   - `history.spec.ts`:
     - `restore an older version`: edit, Mod+S, edit, open History, restore the first version; the content comes back, and a `before-restore` entry exists.
     - `trash dialog restores a deleted file`.
-- [ ] Implement:
+- [x] Implement:
   - Save a version on every Mod+S, at most every 2 minutes while editing, and before a restore.
   - The History dialog (`dialog-history`) shows a read-only `@codemirror/merge` diff between the current text and the selected version.
   - The Trash dialog (`dialog-trash`) lists trashed files and projects, with Restore and Delete forever.
   - Call `purgeExpired` and `pruneHistory` once at startup.
   - Open History from a clock icon in the editor's corner strip; open Trash from the switcher action "Trash…".
-- [ ] Checks (all five). Record, then commit: `feat(history): local history with diff and trash dialog [M2-T13]`
+- [x] Checks (all five). Record, then commit: `feat(history): local history with diff and trash dialog [M2-T13]`
 
 **Done when:** the tests pass; the merge view loads lazily (the budget passes).
 
@@ -554,18 +554,18 @@ export function pruneHistory(db: IDBPDatabase<MudrakSchema>, now: number): Promi
 - `openMudrakDbOrFallback(): Promise<{ db: IDBPDatabase<MudrakSchema>; persistent: boolean }>`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `usage.test.ts`: `mudrakShare` sums the sizes; `requestPersistence` returns false when `persist` is missing.
   - `storage.spec.ts`:
     - `storage dialog shows usage and Mudrak's share`;
     - `blocked storage falls back and warns`: use an init script that makes `indexedDB.open` throw; `banner-storage` shows `MSG.storageBlocked`, and editing still works in memory.
-- [ ] Implement:
+- [x] Implement:
   - Call `requestPersistence()` after the first project is created or imported.
   - The Storage dialog (`dialog-storage`) shows the origin total (shared by all ucorz apps), Mudrak's share, whether storage is persistent, and the buttons Empty trash and Export all projects (one zip with a folder per project slug). Open it from the switcher action "Storage…" and from the link in `banner-storage`.
   - The fallback: when the real `indexedDB` fails, set `globalThis.indexedDB` from a lazy `import('fake-indexeddb')` and open the same schema. The page then shows `MSG.storageBlocked`.
   - A `StorageFullError` anywhere shows `MSG.storageFull`.
-- [ ] Checks (all five). Record, then commit: `feat(storage): persistent storage request and storage dialog [M2-T14]`
+- [x] Checks (all five). Record, then commit: `feat(storage): persistent storage request and storage dialog [M2-T14]`
 
 **Done when:** the tests pass; the fallback chunk is lazy (the budget passes).
 
@@ -576,13 +576,13 @@ export function pruneHistory(db: IDBPDatabase<MudrakSchema>, now: number): Promi
 **Tier:** 2 · **Depends on:** all M2 tasks · **Read:** spec §17 (M2 gates); this file's Review focus
 
 **Steps:**
-- [ ] Brief.
-- [ ] Run `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix any failures with `systematic-debugging`.
-- [ ] Add axe checks for every M2 dialog: import report, name conflict, templates, history, trash, storage, export.
-- [ ] Confirm each Review focus item has a passing test; name the tests in `handoff.md`.
+- [x] Brief.
+- [x] Run `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix any failures with `systematic-debugging`.
+- [x] Add axe checks for every M2 dialog: import report, name conflict, templates, history, trash, storage, export.
+- [x] Confirm each Review focus item has a passing test; name the tests in `handoff.md`.
 - [ ] Get a cross-review from a model of a different family (index prompt 2.5.1) and fix the findings (2.5.2).
 - [ ] Set `package.json` to version `0.2.0`. Commit: `release: v0.2.0 projects, files and local import [M2-T15]`. Tag it: `git tag v0.2.0`.
-- [ ] Stop and list the owner's manual checks:
+- [x] Stop and list the owner's manual checks:
   - import a real Typst project folder from the Mac in Safari and Chrome;
   - import a zip downloaded from typst.app;
   - merge, push and check the deploy.

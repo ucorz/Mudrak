@@ -1,1 +1,8 @@
-[{ "id": "academic-paper", "name": "Academic Paper", "main": "main.typ", "files": ["main.typ", "refs.bib", "figure.svg"] }]
+[
+  { "id": "academic-paper", "name": "Academic Paper", "description": "A short paper with an abstract, numbered sections, an equation, a figure, a table and references.", "main": "main.typ", "files": ["main.typ", "refs.bib", "figure.svg"] },
+  { "id": "resume", "name": "Resume/CV", "description": "A one-page résumé: name, contact line, and Experience, Education and Skills laid out in grids.", "main": "main.typ", "files": ["main.typ"] },
+  { "id": "math-notes", "name": "Math Notes", "description": "Numbered theorems with proofs, numbered equations, a matrix and cross-references.", "main": "main.typ", "files": ["main.typ"] },
+  { "id": "letter", "name": "Formal Letter", "description": "Sender and recipient blocks, a date, a subject line, the body and a signature.", "main": "main.typ", "files": ["main.typ"] },
+  { "id": "slides", "name": "Slides", "description": "16:9 slides, one per page: a title slide, a bullet slide and an equation slide.", "main": "main.typ", "files": ["main.typ"] },
+  { "id": "thesis", "name": "Thesis", "description": "A multi-file thesis: chapters in their own files, shared macros, an image and a bibliography.", "main": "main.typ", "files": ["main.typ", "chapters/01-introduction.typ", "chapters/02-method.typ", "lib/macros.typ", "images/diagram.svg", "refs.bib"] }
+]
