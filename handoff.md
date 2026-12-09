@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-08 M2-T12 — Claude Code / Opus 5.5
+- Done: one editing tab per project with Web Locks: a second tab opens read-only with `banner-other-tab` and "Edit here instead" (steals the lock at boot; the old tab saves, tells the new one, and reloads read-only), and a `BroadcastChannel('mudrak')` that refreshes other tabs' project switchers. **Not committed.** Patch `14-M2-T12.patch`, message `feat(storage): one editing tab per project with web locks [M2-T12]`.
+- Files: src/storage/{locks.ts,locks.test.ts}, src/app/{read-only.ts,main.ts,shell.css,editor/editor.ts}, tests/e2e/tabs-lock.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (320 passed), lint ok, build ok, check:dist ok; tabs-lock spec in chromium, firefox and webkit, twice each: 18 passed; e2e all five: 271 passed, 6 skipped, 6 failed (only the known WebKit Blob tests).
+- Decisions: five M2-T12 lines in DECISIONS.md.
+- Open / next: **`main.ts` is at 295 lines**: before M2-T13 or M2-T14 adds to it, move the import, export, templates and file-action wiring into its own module. Then M2-T13 and M2-T14.
+
 ## 2026-12-08 M2-T10 — Claude Code / Opus 5.5
 - Done: five more templates (Resume/CV, Math Notes, Formal Letter, Slides, Thesis), all package-free, using only bundled fonts and compiling with no diagnostics, and the Templates dialog (`btn-templates` → `dialog-templates`, "Create" makes and opens a project). Also fixed M2-T06's switcher, which the header's `.switcher` style cut to 58 px. **Not committed.** Patch `13-M2-T10.patch`, message `feat(templates): five more templates and the templates dialog [M2-T10]`.
 - Files: public/templates/{index.json,resume/,math-notes/,letter/,slides/,thesis/}, src/app/dialogs/templates.ts, src/app/{main.ts,project-loader.ts,explorer/explorer.ts,explorer/explorer.css,explorer/project-switcher.ts}, tests/e2e/{templates.spec.ts,explorer.spec.ts}; plan checkboxes, DECISIONS.md, handoff.md.

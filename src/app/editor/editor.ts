@@ -17,6 +17,7 @@ import { positionToOffset, toLintDiagnostics } from './lint';
 export interface EditorApi {
   setDoc(text: string): void; getDoc(): string; setDiagnostics(d: Diagnostic[]): void; goTo(line: number, col: number): void; focus(): void; setWrap(on: boolean): void;
   show(path: string, text: string): void; forget(path: string): void; rename(from: string, to: string): void;
+  setReadOnly(on: boolean): void;   // another tab edits this project (spec §8.5)
 }
 
 type SetLint = (state: EditorState, diagnostics: readonly LintDiagnostic[]) => TransactionSpec;
@@ -64,6 +65,8 @@ function wrapToggle(el: HTMLElement, onToggle: (on: boolean) => void): HTMLInput
 export function createEditor(el: HTMLElement, opts: { doc: string; path?: string; onChange(text: string): void; onCursor(line: number, col: number): void; onImage?(file: File): Promise<string | null> }): EditorApi {
   const wrap = new Compartment();
   const language = new Compartment();
+  const readOnly = new Compartment();
+  let readOnlyOn = false;
   let programmatic = false;
   let setLint: SetLint | null = null;
   let diagnostics: Diagnostic[] = [];
@@ -82,6 +85,7 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
     keymap.of([...defaultKeymap, ...historyKeymap]),
     wrap.of(wrapOn ? EditorView.lineWrapping : []),
     language.of([]),
+    readOnly.of(EditorState.readOnly.of(false)),
     theme,
     // An explicit tabindex: axe doesn't count a contenteditable as focusable, so without it the
     // scrolling editor is reported as a scroll region keyboard users can't reach.
@@ -104,7 +108,7 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
   // pastes and drops are CodeMirror's.
   function insertImage(files: FileList | undefined, at: () => number, e: Event): boolean {
     const image = [...(files ?? [])].find(f => f.type.startsWith('image/'));
-    if (!image || !opts.onImage) return false;
+    if (!image || !opts.onImage || view.state.readOnly) return false;
     e.preventDefault();
     const pos = at();
     void opts.onImage(image).then(text => {
@@ -162,7 +166,7 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
         current = path;
         // A state made or kept while another file was shown catches up with the wrap setting and the
         // language, which may have loaded since.
-        view.dispatch({ effects: [wrap.reconfigure(wrapOn ? EditorView.lineWrapping : []), language.reconfigure(typstLanguage)] });
+        view.dispatch({ effects: [wrap.reconfigure(wrapOn ? EditorView.lineWrapping : []), language.reconfigure(typstLanguage), readOnly.reconfigure(EditorState.readOnly.of(readOnlyOn))] });
         const { line, col } = cursorOf(view.state);
         opts.onCursor(line, col);
       }
@@ -170,6 +174,10 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
       if (view.state.doc.toString() !== text) api.setDoc(text);
     },
     forget: path => { states.delete(path); },
+    setReadOnly(on) {
+      readOnlyOn = on;
+      view.dispatch({ effects: readOnly.reconfigure(EditorState.readOnly.of(on)) });
+    },
     rename(from, to) {
       if (current === from) current = to;
       const kept = states.get(from);

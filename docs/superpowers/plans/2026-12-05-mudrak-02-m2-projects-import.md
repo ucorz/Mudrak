@@ -486,8 +486,8 @@ export function createChannel(onMessage: (m: ChannelMessage) => void, factory?: 
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `locks.test.ts`, with a fake `LockManager` that follows the Web Locks semantics for `ifAvailable` and `steal`:
     - the first acquire is held; the second is not;
     - a steal makes the first one's `onLost` fire.
@@ -495,8 +495,8 @@ export function createChannel(onMessage: (m: ChannelMessage) => void, factory?: 
     - `second tab is read-only`: the second page shows `banner-other-tab` with `MSG.otherTab`, and typing doesn't change the document;
     - `edit here instead moves the lock`;
     - `project list syncs across tabs`.
-- [ ] Implement with `navigator.locks.request(LOCKS.projectPrefix + id, { ifAvailable: true }, …)`. Hold the lock by returning a promise that resolves on `release()`. A steal uses `{ steal: true }`, and the old holder's promise rejects with `AbortError`, which calls `onLost`.
-- [ ] Checks (all five). Record, then commit: `feat(storage): one editing tab per project with web locks [M2-T12]`
+- [x] Implement with `navigator.locks.request(LOCKS.projectPrefix + id, { ifAvailable: true }, …)`. Hold the lock by returning a promise that resolves on `release()`. A steal uses `{ steal: true }`, and the old holder's promise rejects with `AbortError`, which calls `onLost`.
+- [x] Checks (all five). Record, then commit: `feat(storage): one editing tab per project with web locks [M2-T12]`
 
 **Done when:** the tests pass.
 

@@ -14,6 +14,7 @@ import { createCompileScheduler } from '../engine/scheduler';
 import { openMudrakDb } from '../storage/db';
 import { isStorageFull } from '../storage/errors';
 import { createIdbStore } from '../storage/idb-store';
+import { createChannel } from '../storage/locks';
 import { mountChrome } from './chrome';
 import { mountDiagnostics } from './diagnostics-view';
 import { mountExportDialog } from './dialogs/export';
@@ -33,6 +34,7 @@ import { safeStore, setSetting } from './settings';
 import { shortcutFor, type Shortcut } from './shortcuts';
 import { failureText, mountImport, saveEditorImage } from './import-ui';
 import { warmUpOnce } from './offline-warm';
+import { showOtherTabBanner, stealIfAsked, takeProjectLock, withProjectEvents } from './read-only';
 import { createSession } from './session';
 import { mountStatus } from './status';
 import { registerServiceWorker, swEnabled } from './sw-register';
@@ -84,15 +86,28 @@ document.addEventListener('keydown', e => {
 
 async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Promise<void> {
   const status = mountStatus(ui.status);
-  const store = await openMudrakDb().then(createIdbStore, () => null);
+  let explorer: ExplorerApi | null = null;
+  // Other tabs hear about project changes and refresh their switcher (spec §8.5).
+  let savedElsewhere: () => void = () => undefined;
+  const saved = new Promise<void>(resolve => { savedElsewhere = resolve; });
+  const channel = createChannel(m => {
+    if (m.type !== 'projects-changed') return;
+    savedElsewhere();
+    void explorer?.switcher?.refresh();
+  });
+  const store = await openMudrakDb().then(db => withProjectEvents(createIdbStore(db), () => channel.post({ type: 'projects-changed' })), () => null);
   exposeTestHook({ store });
+  const early = await stealIfAsked(saved);
   // The project used last, or "Academic Paper" on a first visit (spec §9.5). A browser that blocks
   // IndexedDB still gets the template, unsaved, with a warning.
   const project = await openForBoot(store, absolute(import.meta.env.BASE_URL));
   if (project.warning) showMessage(project.warning);
+  // Another tab editing this project makes this one read-only, with "Edit here instead".
+  const lock = await takeProjectLock(project.projectId, early);
+  const editing = !lock || lock.held;
+  if (!editing && root && project.projectId) showOtherTabBanner(root, project.projectId);
   let lastDiagnostics: Diagnostic[] = [];
   const diagnosticsFor = (path: string) => lastDiagnostics.filter(d => !d.package && d.path === path);
-  let explorer: ExplorerApi | null = null;
   // The open project: which file is in the editor, the main file, and the latest text of each file.
   // After a file action it brings the engine, the editor and the tree up to date (M2-T07).
   const session = createSession(project, {
@@ -119,6 +134,10 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     saved: () => status.setSave(store && project.projectId ? MSG.savedLocally : ''),
     failed: err => showMessage(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked),
   });
+  lock?.onLost(() => void autosave.flush().finally(() => {
+    channel.post({ type: 'projects-changed' });
+    location.reload();
+  }));
   const summary = document.getElementById('diagnostics-summary');
   const list = document.getElementById('diagnostics');
   const mainText = session.text(session.mainFile()) ?? '';
@@ -145,6 +164,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
       return inserted;
     },
   });
+  if (!editing) editor.setReadOnly(true);
   // Spec §13's timing budgets are measured from navigation to these marks (perf.spec.ts).
   performance.mark('mudrak:editor-ready');
   // Tabs (M2-T09): the status bar, inline diagnostics and the tree follow the file shown.
@@ -166,11 +186,11 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     setSetting(SETTINGS_KEYS.currentProject, id);
     location.reload();
   };
-  const fileActions = store && project.projectId ? createFileActions({
+  const fileActions = store && project.projectId && editing ? createFileActions({
     store, projectId: project.projectId, session, switchTo,
     flush: () => autosave.flush(), open: path => void openFile(path), notify: showMessage, download: downloadBlob,
   }) : null;
-  const importer = store && project.projectId ? mountImport({
+  const importer = store && project.projectId && editing ? mountImport({
     store, projectId: project.projectId, notify: showMessage,
     folder: () => explorer?.folder() ?? '',
     imported: async () => { await session.resync(); },
