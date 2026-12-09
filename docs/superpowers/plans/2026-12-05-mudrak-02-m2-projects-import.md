@@ -383,7 +383,7 @@ export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts:
   - Folder and zip imports default to a new project; plain files go into the current project, in the selected folder.
   - The report dialog uses the `MSG.skip*` texts.
   - After a successful first import, call the persistence request from M2-T14 if it exists; otherwise leave a note in `handoff.md`.
-- [ ] Checks (all five). Record, then commit: `feat(import): import menu, drag and drop, paste and report dialog [M2-T08]`
+- [x] Checks (all five). Record, then commit: `feat(import): import menu, drag and drop, paste and report dialog [M2-T08]`
 
 **Done when:** the tests pass.
 
@@ -415,7 +415,7 @@ export function renameTab(s: TabsState, from: string, to: string): TabsState;
     - `other binaries show info and Download`.
     - `middle-click closes a tab`.
 - [x] Implement. Keep one CodeMirror `EditorState` per open text file in a `Map`, and switch with `view.setState`. Revoke image object URLs when a tab closes.
-- [ ] Checks (all five). Record, then commit: `feat(editor): tabs with per-file undo and binary viewers [M2-T09]`
+- [x] Checks (all five). Record, then commit: `feat(editor): tabs with per-file undo and binary viewers [M2-T09]`
 
 **Done when:** the tests pass.
 

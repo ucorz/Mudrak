@@ -2,12 +2,19 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-08 M2-T08 unblocked (WebKit Blobs, owner chose option 1) — Claude Code / Opus 5.5
+- Done: where the browser won't store a Blob in IndexedDB (WebKit in a private window), binary files are stored as their bytes and handed back as Blobs; the store asks the browser once per page, on its first binary write. The six WebKit failures are gone, and M2-T08's and M2-T09's last checkboxes are ticked. **Not committed.** Patch `17-M2-T08-blobs.patch`, message `fix(storage): store bytes where WebKit refuses Blobs [M2-T08]` (or fold it into the M2-T08 commit).
+- Files: src/storage/{blobs.ts,blobs.test.ts,db.ts,idb-store.ts}; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (332 passed), lint ok, build ok, check:dist ok, e2e all five: 295 passed, 6 skipped, 0 failed.
+- Decisions: three M2-T08 lines in DECISIONS.md (one is for M3 and M5: store packages, fonts and binary history through `atRest`/`fromStored`).
+- Open / next: M2-T15 (M2 release): it needs the cross-family review of M2 (index §2.5; M2-T05's review box is folded into it). Spec §15 isn't edited; the owner may add a note that a binary file's bytes can be kept as an `ArrayBuffer` at rest.
+
 ## 2026-12-08 M2-T13 — Claude Code / Opus 5.5
 - Done: local history (a version on Mod+S, before a restore, and at most every 2 minutes while editing; 50 per file, 30 days), the History dialog with a lazy read-only `@codemirror/merge` diff and Restore, the Trash dialog (files and projects, Restore and Delete forever) from the switcher's "Trash…", and the startup clean-up. Adds `@codemirror/merge@6.13.0` (index §3). **Not committed.** Patch `16-M2-T13.patch`, message `feat(history): local history with diff and trash dialog [M2-T13]`. That patch also carries this session's condensing of the M1 handoff entries.
 - Files: src/storage/{history.ts,history.test.ts,trash.ts}, src/app/{history-ui.ts,dialogs/history.ts,dialogs/trash.ts,project-loader.ts,project-ui.ts,main.ts,editor/editor.ts,editor/editor.css}, tests/e2e/history.spec.ts, package.json, package-lock.json; plan checkboxes, DECISIONS.md, handoff.md.
 - Checks: npm test (327 passed), lint ok, build ok, check:dist ok (merge view only in a lazy chunk); history spec in chromium, firefox and webkit: 9 passed; e2e all five: 289 passed, 6 skipped, 6 failed (only the known WebKit Blob tests).
 - Decisions: five M2-T13 lines in DECISIONS.md.
-- Open / next: M2-T15 (M2 release), after the WebKit Blob decision (M2-T08 entry) and the cross-family review of M2 (index §2.5). `main.ts` is at 295 lines.
+- Open / next: M2-T15 (M2 release), after the cross-family review of M2 (index §2.5). `main.ts` is at 295 lines.
 
 ## 2026-12-08 M2-T14 — Claude Code / Opus 5.5
 - Done: the persistence request (once per page, after the user's own work exists: a new or imported project, or the first saved edit), the Storage dialog (origin usage, Mudrak's share, persistent or not, Empty trash, Export all projects) from the switcher's "Storage…", and the in-memory fallback with `banner-storage` when IndexedDB is blocked. `fake-indexeddb` moved to `dependencies` (same version, lazy chunk). Before that, the Explorer wiring moved out of `main.ts` into `project-ui.ts`. **Not committed.** Patch `15-M2-T14.patch`, message `feat(storage): persistent storage request and storage dialog [M2-T14]`.

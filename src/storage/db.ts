@@ -5,9 +5,13 @@ import type { FileEntry, FolderEntry, FontEntry, HistoryEntry, PackageEntry, Pro
 // IndexedDB `mudrak`, version 1 (spec §15). The stores, key paths and indexes are a contract: a
 // change needs a new version with a tested migration.
 
+// A file as it is kept: a binary file's content is a Blob, or its bytes where the browser won't store a
+// Blob (WebKit in a private window; ./blobs). Readers get a FileEntry, whose `blob` is always a Blob.
+export type StoredFileEntry = Omit<FileEntry, 'blob'> & { blob?: Blob | ArrayBuffer };
+
 export interface MudrakSchema extends DBSchema {
   projects: { key: string; value: Project };
-  files: { key: string; value: FileEntry; indexes: { byProject: string; byProjectPath: [string, string] } };
+  files: { key: string; value: StoredFileEntry; indexes: { byProject: string; byProjectPath: [string, string] } };
   folders: { key: [string, string]; value: FolderEntry; indexes: { byProject: string } };
   sync: { key: string; value: SyncRecord; indexes: { byProject: string } };
   history: { key: string; value: HistoryEntry; indexes: { byFile: string; byProject: string } };

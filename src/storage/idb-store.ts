@@ -3,6 +3,7 @@ import { ENGINE, TRASH } from '../core/constants';
 import { sha256Hex } from '../core/hash';
 import { numberedPath } from '../core/paths';
 import type { FileEntry, Project } from '../core/types';
+import { asEntry, atRest, canStoreBlobs, type Content, fromStored } from './blobs';
 import type { MudrakSchema } from './db';
 import { NotFoundError, PathExistsError, StorageFullError } from './errors';
 import type { ProjectStore } from './project-store';
@@ -19,15 +20,14 @@ function assertPath(path: string): void {
   if (unsafe) throw new Error(`Unsafe path: ${JSON.stringify(path)}`);
 }
 
-type Content = Pick<FileEntry, 'kind' | 'size' | 'sha256' | 'text' | 'blob'>;
-
 async function contentOf(file: { text?: string; blob?: Blob }): Promise<Content> {
   if (file.text !== undefined) {
     const bytes = new TextEncoder().encode(file.text);
     return { kind: 'text', text: file.text, size: bytes.byteLength, sha256: await sha256Hex(bytes) };
   }
   const blob = file.blob ?? new Blob([]);
-  return { kind: 'binary', blob, size: blob.size, sha256: await sha256Hex(new Uint8Array(await blob.arrayBuffer())) };
+  const bytes = await blob.arrayBuffer();
+  return { kind: 'binary', blob, bytes, size: blob.size, sha256: await sha256Hex(new Uint8Array(bytes)) };
 }
 
 const live = <T extends { trashedAt?: number }>(items: T[]) => items.filter(item => item.trashedAt === undefined);
@@ -62,7 +62,11 @@ async function purgeIn(tx: AllTx, projectId: string): Promise<void> {
   }
 }
 
-export function createIdbStore(db: IDBPDatabase<MudrakSchema>): ProjectStore {
+// `blobs` says whether this browser stores Blobs; left out, the store asks on its first binary write
+// (./blobs). Tests set it.
+export function createIdbStore(db: IDBPDatabase<MudrakSchema>, opts: { blobs?: boolean } = {}): ProjectStore {
+  let blobsKept: Promise<boolean> | null = opts.blobs === undefined ? null : Promise.resolve(opts.blobs);
+  const keepsBlobs = (contents: Content[]) => (contents.some(c => c.blob) ? (blobsKept ??= canStoreBlobs(db)) : Promise.resolve(true));
   // The project and its live files and folders, read inside a transaction that can write all three.
   const open = async (projectId: string) => {
     const tx = db.transaction(['projects', 'files', 'folders'], 'readwrite');
@@ -74,7 +78,11 @@ export function createIdbStore(db: IDBPDatabase<MudrakSchema>): ProjectStore {
     return { tx, project, files, folders, touch };
   };
 
-  const writeAll = (projectId: string, items: { path: string; id?: string; content: Content }[]) => guard(async () => {
+  const writeAll = async (projectId: string, items: { path: string; id?: string; content: Content }[]) => {
+    const blobs = await keepsBlobs(items.map(item => item.content));
+    return guard(async () => writeIn(projectId, items, blobs));
+  };
+  const writeIn = async (projectId: string, items: { path: string; id?: string; content: Content }[], blobs: boolean) => {
     const { tx, files, touch } = await open(projectId);
     const now = Date.now();
     const store = tx.objectStore('files');
@@ -84,13 +92,13 @@ export function createIdbStore(db: IDBPDatabase<MudrakSchema>): ProjectStore {
       const existing = files.find(f => f.path === item.path);
       // A given id replaces the file at that path instead of sitting beside it.
       if (existing && item.id && item.id !== existing.id) work.push(store.delete(existing.id));
-      const entry: FileEntry = { id: item.id ?? existing?.id ?? crypto.randomUUID(), projectId, path: item.path, ...item.content, updatedAt: now };
-      entries.push(entry);
-      work.push(store.put(entry));
+      const id = item.id ?? existing?.id ?? crypto.randomUUID();
+      entries.push({ id, projectId, path: item.path, ...asEntry(item.content), updatedAt: now });
+      work.push(store.put({ id, projectId, path: item.path, ...atRest(item.content, blobs), updatedAt: now }));
     }
     await Promise.all([...work, touch(), tx.done]);
     return entries;
-  });
+  };
 
   return {
     async listProjects() {
@@ -104,6 +112,7 @@ export function createIdbStore(db: IDBPDatabase<MudrakSchema>): ProjectStore {
       for (const file of input.files) assertPath(file.path);
       for (const folder of input.folders ?? []) assertPath(folder);
       const contents = await Promise.all(input.files.map(contentOf));
+      const blobs = await keepsBlobs(contents);
       return guard(async () => {
         const now = Date.now();
         const project: Project = {
@@ -114,7 +123,7 @@ export function createIdbStore(db: IDBPDatabase<MudrakSchema>): ProjectStore {
         await Promise.all([
           tx.objectStore('projects').add(project),
           ...input.files.map((file, i) => tx.objectStore('files').add({
-            id: file.id ?? crypto.randomUUID(), projectId: project.id, path: file.path, ...contents[i], updatedAt: now,
+            id: file.id ?? crypto.randomUUID(), projectId: project.id, path: file.path, ...atRest(contents[i], blobs), updatedAt: now,
           })),
           ...(input.folders ?? []).map(path => tx.objectStore('folders').add({ projectId: project.id, path })),
           tx.done,
@@ -133,10 +142,11 @@ export function createIdbStore(db: IDBPDatabase<MudrakSchema>): ProjectStore {
     }),
 
     async listFiles(projectId) {
-      return live(await db.getAllFromIndex('files', 'byProject', projectId));
+      return live(await db.getAllFromIndex('files', 'byProject', projectId)).map(fromStored);
     },
     async readFile(projectId, path) {
-      return live(await db.getAllFromIndex('files', 'byProjectPath', [projectId, path]))[0];
+      const [file] = live(await db.getAllFromIndex('files', 'byProjectPath', [projectId, path]));
+      return file && fromStored(file);
     },
     async writeText(projectId, path, text) {
       assertPath(path);
@@ -247,7 +257,7 @@ export function createIdbStore(db: IDBPDatabase<MudrakSchema>): ProjectStore {
 
     async listTrashedFiles(projectId) {
       const files = await db.getAllFromIndex('files', 'byProject', projectId);
-      return files.filter(f => f.trashedAt !== undefined).sort((a, b) => (b.trashedAt ?? 0) - (a.trashedAt ?? 0));
+      return files.filter(f => f.trashedAt !== undefined).sort((a, b) => (b.trashedAt ?? 0) - (a.trashedAt ?? 0)).map(fromStored);
     },
 
     // Projects and files trashed more than TRASH.maxAgeDays ago; returns how many went. A purged
