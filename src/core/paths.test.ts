@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  basename, checkPath, dirname, extname, findCaseDuplicates, isIgnoredPath, joinPath, normalizePath, stripCommonRoot, type PathProblem,
+  basename, checkPath, dirname, extname, findCaseDuplicates, isIgnoredPath, joinPath, normalizePath, numberedPath, stripCommonRoot, type PathProblem,
 } from './paths';
 
 // Spec §7.2 steps 2–4: imported paths are normalised, then rejected or skipped before any byte is read.
@@ -82,5 +82,16 @@ describe('path parts', () => {
     expect(basename('c.typ')).toBe('c.typ');
     expect(joinPath('', 'a.typ')).toBe('a.typ');
     expect(joinPath('ch', 'a.typ')).toBe('ch/a.typ');
+  });
+});
+
+// One rule for "Keep both" on import and for restoring a trashed file onto a taken path (spec §7.1, §7.2).
+describe('numberedPath', () => {
+  it('numbers the name before its extension', () => {
+    expect(numberedPath('a.typ', 2)).toBe('a (2).typ');
+    expect(numberedPath('ch/fig.v2.png', 3)).toBe('ch/fig.v2 (3).png');
+    expect(numberedPath('ch/README', 2)).toBe('ch/README (2)');
+    expect(numberedPath('dir.v2/x', 2)).toBe('dir.v2/x (2)');
+    expect(numberedPath('.gitignore', 2)).toBe('.gitignore (2)');
   });
 });

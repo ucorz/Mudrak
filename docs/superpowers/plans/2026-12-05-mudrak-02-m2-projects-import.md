@@ -233,15 +233,15 @@ export function runImport(
 ```
 
 **Steps:**
-- [ ] Brief and scratch plan (a tier-3 task).
-- [ ] `tests/support/hostile.ts` exports in-memory builders:
+- [x] Brief and scratch plan (a tier-3 task).
+- [x] `tests/support/hostile.ts` exports in-memory builders:
   - `traversalEntries()`: `../evil.typ`, `/abs.typ`, `C:\win.typ`, `ok/../../x.typ`, `a//b.typ`.
   - `manyFiles(n)`.
   - `hugeEntry()`: `size` is 2 GiB and `read()` throws `'must not read'`.
   - `caseDuplicates()`: `Fig.png` and `fig.png`.
   - `svgWithScript()`: `images/x.svg` containing `<script>window.__pwned=1</script>` and `onload="window.__pwned=2"`.
   - `htmlFile()`: `page.html` with a script.
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `plan.test.ts`:
     - `strips the folder name and uses it as the project name`;
     - `skips hidden files with reason hidden`;
@@ -263,17 +263,17 @@ export function runImport(
     - `import is atomic on quota error`: a store whose `createProject` throws `StorageFullError` leaves `listProjects()` empty and rethrows;
     - `existing project: replace, keep-both and skip`, where keep-both names the file `name (2).ext`;
     - `report lists fonts (.ttf/.otf/.ttc) and the main file`.
-- [ ] Implement:
+- [x] Implement:
   - `detectMainFile`, in order: `main.typ` at the root; the `[template]` table of `typst.toml` (read `path` and `entrypoint` with the line pattern `^\s*(path|entrypoint)\s*=\s*"([^"]+)"`, and join them) if that file exists; the only root `.typ`; the first root `.typ` A–Z; the shallowest `.typ` anywhere, A–Z among equals; otherwise `null`.
   - `planImport`: normalize, strip the common root, then check in this order: hidden, unsafe path, too large, case duplicate, project limit.
   - `runImport`: read the accepted entries only, then classify and hash them. A new project is one `createProject` call; an existing project is one `writeMany` call.
   - `collectFromDataTransfer`: call `item.webkitGetAsEntry()` for every item synchronously, inside the drop handler, before any `await`. If it returns `null`, fall back to `item.getAsFile()`. Then walk directories with `createReader().readEntries()`, called repeatedly until it returns an empty array.
-- [ ] `multi-file` fixture:
+- [x] `multi-file` fixture:
   - `main.typ` uses `#import "lib/util.typ": shout`, `#include "chapters/intro.typ"`, `#image("images/fig.svg")`, `#image("/images/photo.png", width: 1cm)` (an absolute path, spec §6.2) and `#bibliography("refs.bib")`, and cites `@knuth1984`.
   - `lib/util.typ`: `#let shout(body) = upper(body)`. `chapters/intro.typ`: `= Introduction` and `#lorem(30)`. `refs.bib` and `images/fig.svg`: the same content as the Academic Paper template's `refs.bib` and `figure.svg`.
   - Create `photo.png` from this 1×1 PNG: `node --input-type=commonjs -e "require('fs').writeFileSync('tests/fixtures/projects/multi-file/images/photo.png', Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'))"`
 - [ ] Checks: `npm run lint && npm test && npm run build`. Ask for a cross-review.
-- [ ] Record, then commit: `feat(import): import pipeline with atomic writes and report [M2-T05]`
+- [x] Record, then commit: `feat(import): import pipeline with atomic writes and report [M2-T05]`
 
 **Done when:** the tests pass; no code path calls `read()` on a skipped entry.
 

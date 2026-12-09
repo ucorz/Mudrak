@@ -71,3 +71,11 @@ export function extname(p: string): string {
 export function joinPath(dir: string, name: string): string {
   return dir === '' ? name : `${dir}/${name}`;
 }
+
+// 'a.typ' → 'a (2).typ', 'ch/README' → 'ch/README (2)': a free name next to a taken one, for "Keep
+// both" on import and for restoring a trashed file whose path is in use.
+export function numberedPath(path: string, n: number): string {
+  const slash = path.lastIndexOf('/');
+  const dot = path.lastIndexOf('.');
+  return dot > slash + 1 ? `${path.slice(0, dot)} (${n})${path.slice(dot)}` : `${path} (${n})`;
+}

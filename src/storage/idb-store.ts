@@ -1,6 +1,7 @@
 import type { IDBPDatabase, IDBPTransaction } from 'idb';
 import { ENGINE, TRASH } from '../core/constants';
 import { sha256Hex } from '../core/hash';
+import { numberedPath } from '../core/paths';
 import type { FileEntry, Project } from '../core/types';
 import type { MudrakSchema } from './db';
 import { NotFoundError, PathExistsError, StorageFullError } from './errors';
@@ -38,12 +39,6 @@ const untrash = <T extends { trashedAt?: number }>(item: T): T => {
 // A path is the folder itself or inside it.
 const under = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`);
 const moved = (path: string, from: string, to: string) => `${to}${path.slice(from.length)}`;
-// 'a.typ' → 'a (2).typ'; 'ch/README' → 'ch/README (2)'.
-function numbered(path: string, n: number): string {
-  const slash = path.lastIndexOf('/');
-  const dot = path.lastIndexOf('.');
-  return dot > slash + 1 ? `${path.slice(0, dot)} (${n})${path.slice(dot)}` : `${path} (${n})`;
-}
 
 // A full disk becomes StorageFullError wherever it happens, so the app can say so (spec §14).
 async function guard<T>(work: () => Promise<T>): Promise<T> {
@@ -245,7 +240,7 @@ export function createIdbStore(db: IDBPDatabase<MudrakSchema>): ProjectStore {
       if (!file || file.projectId !== projectId || file.trashedAt === undefined) throw new NotFoundError(`No trashed file ${fileId}.`);
       const taken = (p: string) => files.some(f => under(f.path, p)) || folders.some(f => under(f, p));
       let path = file.path;
-      for (let n = 2; taken(path); n++) path = numbered(file.path, n);
+      for (let n = 2; taken(path); n++) path = numberedPath(file.path, n);
       await Promise.all([tx.objectStore('files').put({ ...untrash(file), path, updatedAt: Date.now() }), touch(), tx.done]);
       return path;
     }),
