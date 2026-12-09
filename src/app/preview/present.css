@@ -1,0 +1,17 @@
+/* Present mode (M4-T07, after gati-chitra's present pattern): one page on black, filling the screen,
+   with the page count in the corner. Loaded with present mode, not with the page. */
+.present-overlay {
+  position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center;
+  background: #000000; cursor: pointer;
+}
+.present-overlay:focus { outline: none; }
+.present-page {
+  display: block; width: min(100vw, calc(100vh * var(--page-ratio, 0.707))); height: auto;
+  aspect-ratio: var(--page-ratio, 0.707); background: #ffffff;
+}
+.present-overlay.pages-inverted .present-page { filter: invert(1) hue-rotate(180deg); }
+.present-step {
+  position: absolute; right: 24px; bottom: 24px; padding: 6px 12px; border: 1px solid var(--border);
+  border-radius: var(--radius-control); background: var(--card-background); color: var(--text-main);
+  font-size: var(--font-size-sm); box-shadow: var(--shadow-l2); pointer-events: none;
+}

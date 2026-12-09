@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-09 M4-T07 — Claude Code / Opus 5.5
+- Done: Present mode (`btn-present`, palette "Present"): one page at a time over everything, full screen where the browser allows, arrows, space, PageUp/PageDown, Home/End and a click to move, Esc to close; pages are shown through `<img src=blob:>`, the next one rendered ahead. Inverted pages (`btn-invert`, palette "Invert pages"): a CSS filter on the pages, remembered across reloads. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/06-M4-T07.patch` (after 05), message `feat(preview): present mode and inverted pages [M4-T07]`.
+- Files: src/app/preview/{present.ts,present.css,present-nav.ts,present-nav.test.ts,preview.ts,preview.css}, tests/e2e/present.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (637 passed), lint ok, build ok, check:dist ok (initial JS 148.3 of 150 KB; present mode is a 1 KB lazy chunk); present spec in three browsers, three times each: 18 passed. `BASE_PATH=/Mudrak/` e2e all five: 496 passed, 14 skipped, 1 failed: `pwa.spec.ts` › `offline before the engine is cached` (Chromium). That is an older race, not this task: the base commit `7cdab06` fails the same steps 2 times in 3 when going online right after the offline message; fixed in M4-H1 (next entry).
+- Decisions: two `M4-T07` lines.
+- Open / next: M4-H1, then M4-T08 (share links).
+
 ## 2026-12-09 M4-T06 — Claude Code / Opus 5.5
 - Done: PNG and SVG page export from the Export dialog ("Pages as images": scale 1×/2×/3×, current page or all pages; `export-png`, `export-svg`). One page gives one file (`<slug>-p01.png`), several a zip (`<slug>-png.zip`, `<slug>-svg.zip`). PNG is the worker's SVG drawn on a canvas on the page, without the invisible text-selection layer (it taints the canvas); the scale is clamped to the browsers' canvas limits. Palette: "Export pages as PNG or SVG…". **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/05-M4-T06.patch` (after 04), message `feat(export): PNG and SVG page export [M4-T06]`.
 - Files: src/app/{export-images.ts,export-images.test.ts,pdf-export.ts,main.ts,style.css}, src/app/dialogs/export.ts, src/app/preview/preview.ts, tests/e2e/export-images.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.

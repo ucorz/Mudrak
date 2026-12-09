@@ -329,12 +329,12 @@ export function openPresent(engine: Pick<EngineClient, 'renderPages'>, sizes: Pa
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `present-nav.test.ts`: `nextPresentPage(0, 'ArrowRight', 3)` is 1; `nextPresentPage(2, ' ', 3)` is 2; `nextPresentPage(1, 'PageUp', 3)` is 0; `nextPresentPage(1, 'End', 3)` is 2; an unknown key returns the current page.
   - `present.spec.ts`: with the Slides template, `btn-present` opens a full-screen overlay showing page 1; ArrowRight shows page 2; Esc closes it. `btn-invert` toggles the class `pages-inverted` on `preview`, and the choice survives a reload.
-- [ ] Run them and see them fail. Implement. The overlay asks for full screen and still works if `requestFullscreen` rejects. It renders the current page, and the next one ahead of time, through `renderPages`. Inverted pages use `filter: invert(1) hue-rotate(180deg)` on page elements, stored under `SETTINGS_KEYS.invert`. Register the commands "Present" and "Invert pages" if M4-T04 is done.
-- [ ] Checks (all five). Record, then commit: `feat(preview): present mode and inverted pages [M4-T07]`
+- [x] Run them and see them fail. Implement. The overlay asks for full screen and still works if `requestFullscreen` rejects. It renders the current page, and the next one ahead of time, through `renderPages`. Inverted pages use `filter: invert(1) hue-rotate(180deg)` on page elements, stored under `SETTINGS_KEYS.invert`. Register the commands "Present" and "Invert pages" if M4-T04 is done.
+- [x] Checks (all five). Record, then commit: `feat(preview): present mode and inverted pages [M4-T07]`
 
 **Done when:** the tests pass.
 

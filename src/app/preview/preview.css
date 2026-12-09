@@ -27,6 +27,9 @@
 .preview-nav { top: 10px; left: 10px; }
 .preview-fit { top: 10px; right: 10px; }
 .preview-zoom { right: 10px; bottom: 10px; }
+.preview-invert { left: 10px; bottom: 10px; }
+/* Inverted pages (M4-T07, spec §6.7): dark pages for a dark room, with hues kept. */
+.pages-inverted .preview-page { filter: invert(1) hue-rotate(180deg); }
 .preview-page-indicator, .preview-zoom-level {
   min-width: 52px; padding: 0 4px; text-align: center; font-size: var(--font-size-xs);
   font-variant-numeric: tabular-nums; color: var(--text-main); white-space: nowrap;
