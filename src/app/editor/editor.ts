@@ -5,6 +5,7 @@ import { Compartment, EditorState, type Extension, type TransactionSpec } from '
 import { drawSelection, EditorView, highlightActiveLine, highlightActiveLineGutter, keymap, lineNumbers } from '@codemirror/view';
 import { SETTINGS_KEYS } from '../../core/constants';
 import type { Diagnostic } from '../../core/types';
+import { registerCommand } from '../commands';
 import { getJsonSetting, setJsonSetting } from '../settings';
 import type { CompletionDeps } from './completions';
 import { positionToOffset, toLintDiagnostics } from './lint';
@@ -184,6 +185,7 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
     view.focus();
   }), () => undefined);
   const corner = cornerStrip(el, on => api.setWrap(on), openSymbols, opts.onHistory);
+  registerCommand({ id: 'insert-symbol', title: 'Insert symbol…', run: () => { if (!readOnlyOn) openSymbols(); } });
   const toggle = corner.input;
   toggle.checked = wrapOn;
 

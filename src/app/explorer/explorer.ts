@@ -3,6 +3,7 @@ import type { Project, ProjectId } from '../../core/types';
 import { basename, dirname, extname } from '../../core/paths';
 import type { ProjectStore } from '../../storage/project-store';
 import type { FileActions } from './actions';
+import { registerCommand } from '../commands';
 import { openMenu, type MenuItem } from './context-menu';
 import type { OutlineSource } from './outline-view';
 import { mountProjectSwitcher, type SwitcherAction } from './project-switcher';
@@ -146,6 +147,11 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; proj
   };
   el.querySelector('[data-testid="btn-new-file"]')?.addEventListener('click', () => startNew('', 'file'));
   el.querySelector('[data-testid="btn-new-folder"]')?.addEventListener('click', () => startNew('', 'folder'));
+  // From the palette (M4-T04) the name field needs the Files view, so it comes forward first.
+  if (fileOps) {
+    registerCommand({ id: 'new-file', title: 'New file', run: () => { selectMode(0, false); startNew('', 'file'); } });
+    registerCommand({ id: 'new-folder', title: 'New folder', run: () => { selectMode(0, false); startNew('', 'folder'); } });
+  }
   el.querySelector('[data-testid="btn-templates"]')?.addEventListener('click', () => opts.onTemplates?.());
   const importButton = el.querySelector<HTMLElement>('[data-testid="btn-import"]');
   importButton?.setAttribute('aria-haspopup', 'menu');

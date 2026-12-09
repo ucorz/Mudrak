@@ -4,6 +4,7 @@ import type { ProjectId } from '../core/types';
 import { isStorageFull } from '../storage/errors';
 import type { ProjectStore } from '../storage/project-store';
 import type { BusyTracker } from './busy';
+import { registerCommand } from './commands';
 import type { FontsDialogDeps } from './dialogs/fonts';
 import { mountTemplatesDialog } from './dialogs/templates';
 import { downloadBlob } from './download';
@@ -69,6 +70,10 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
   const exporter = stored ? createProjectExporter({
     ...stored, flush: deps.flush, openPath: deps.shownPath, download: downloadBlob, notify, ...(deps.copied ? { copied: deps.copied } : {}),
   }) : null;
+  const failedToStore = (err: unknown) => notify(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked);
+  const makeOffline = () => void deps.offline?.make().catch(failedToStore);
+  const openTemplates = store ? () => (templates ??= mountTemplatesDialog({ base: deps.base, store, switchTo: id => void switchTo(id), notify })).open() : null;
+  const openSettings = () => openSettingsDialog(deps.openStorage, notify, openFonts);
   explorer = mountExplorer(deps.el, {
     projectName: deps.projectName,
     projectId,
@@ -77,20 +82,28 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
     importMenu: importer?.menu ?? [],
     projectMenu: [
       ...(exporter ? [{ label: 'Download project', run: () => void exporter.zip() }] : []),
-      ...(deps.offline && deps.editing ? [{ label: 'Make available offline', run: () => void deps.offline?.make().catch((err: unknown) => notify(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked)) }] : []),
+      ...(deps.offline && deps.editing ? [{ label: 'Make available offline', run: makeOffline }] : []),
     ],
     ...(deps.offline ? { badge: p => deps.offline?.badge(p) ?? Promise.resolve(null) } : {}),
-    ...(store ? { onTemplates: () => (templates ??= mountTemplatesDialog({ base: deps.base, store, switchTo: id => void switchTo(id), notify })).open() } : {}),
+    ...(openTemplates ? { onTemplates: openTemplates } : {}),
     onOpen: deps.openFile,
     outline: { mainFile: () => session.mainFile(), text: path => session.text(path), jump: (path, line) => deps.openFile(path, line) },
     onSwitch: id => void switchTo(id),
     actions: store ? [{
       id: 'new-project',
       label: 'New project',
-      run: () => void createUntitled(store).then(p => switchTo(p.id), (err: unknown) => notify(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked)),
+      run: () => void createUntitled(store).then(p => switchTo(p.id), failedToStore),
     }, ...(deps.openTrash ? [{ id: 'trash', label: 'Trash…', run: deps.openTrash }] : []),
     ...(deps.openStorage ? [{ id: 'storage', label: 'Storage…', run: deps.openStorage }] : []),
-    { id: 'settings', label: 'Settings…', run: () => openSettingsDialog(deps.openStorage, notify, openFonts) }] : [],
+    { id: 'settings', label: 'Settings…', run: openSettings }] : [],
   });
+  // The palette's commands (M4-T04) for what this module mounts, under the same conditions.
+  for (const item of importer?.menu ?? []) registerCommand({ id: `import-${item.label.replace('…', '').toLowerCase()}`, title: `Import ${item.label.toLowerCase()}`, run: item.run });
+  if (openTemplates) registerCommand({ id: 'templates', title: 'Templates…', run: openTemplates });
+  if (store) registerCommand({ id: 'settings', title: 'Settings…', run: openSettings });
+  if (store && deps.openStorage) registerCommand({ id: 'storage', title: 'Storage…', run: deps.openStorage });
+  if (store && deps.openTrash) registerCommand({ id: 'trash', title: 'Trash…', run: deps.openTrash });
+  if (exporter) registerCommand({ id: 'export-zip', title: 'Export project as zip', run: () => void exporter.zip() });
+  if (deps.offline && deps.editing) registerCommand({ id: 'make-offline', title: 'Make available offline', run: makeOffline });
   return { explorer, exporter, importDrop: importer?.drop ?? null };
 }

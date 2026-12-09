@@ -35,6 +35,8 @@ export const MSG = {
     ? `Couldn't read ${path} and ${more} more file(s) from this browser's storage. Replace or delete them.`
     : `Couldn't read ${path} from this browser's storage. Replace or delete it.`),
   movedToTrash: (name: string) => `${name} moved to Trash.`,
+  diagnosticCopied: 'Diagnostic info copied. Paste it into a GitHub issue.',
+  copyFailed: "Couldn't copy to the clipboard. Your browser may have blocked it.",
   nameTaken: 'A file or folder with that name already exists.',
   nameInvalid: "That name can't be used. Choose a shorter name without / or \\.",
   skipTooLarge: (limit: string) => `Too large (limit ${limit})`,

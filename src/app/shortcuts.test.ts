@@ -12,6 +12,15 @@ describe('shortcutFor', () => {
     expect(shortcutFor(press('E', 'KeyE', { ctrl: true, shift: true }))).toBe('exportPdf');
   });
 
+  it('opens the palette, quick open and find in project (M4-T04)', () => {
+    expect(shortcutFor(press('P', 'KeyP', { ctrl: true, shift: true }))).toBe('palette');
+    expect(shortcutFor(press('F1', 'F1'))).toBe('palette');
+    expect(shortcutFor(press('p', 'KeyP', { meta: true }))).toBe('quickOpen');
+    expect(shortcutFor(press('F', 'KeyF', { ctrl: true, shift: true }))).toBe('findInProject');
+    expect(shortcutFor(press('f', 'KeyF', { ctrl: true }))).toBeNull();
+    expect(shortcutFor(press('F1', 'F1', { shift: true }))).toBeNull();
+  });
+
   it('follows the physical key on other keyboard layouts', () => {
     expect(shortcutFor(press('ы', 'KeyS', { ctrl: true }))).toBe('save');
     expect(shortcutFor(press('У', 'KeyE', { ctrl: true, shift: true }))).toBe('exportPdf');

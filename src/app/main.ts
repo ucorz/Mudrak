@@ -13,6 +13,7 @@ import type { Diagnostic, ProjectId } from '../core/types';
 import { createEngineClient, type EngineClient } from '../engine/client';
 import { isStorageFull } from '../storage/errors';
 import { createChannel } from '../storage/locks';
+import { registerAppCommands } from './app-commands';
 import { createBusyTracker } from './busy';
 import { mountChrome } from './chrome';
 import { createCompileControl } from './compile-control';
@@ -224,11 +225,11 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   const exporter = projectUi.exporter;
   explorer.show(project.files.map(f => f.path), project.folders, session.mainFile());
   explorer.select(session.openPath());
-  // A heading in the Outline (M4-T03) opens its file at its line.
-  async function openFile(path: string, line?: number): Promise<void> {
+  // A heading in the Outline (M4-T03) or a hit in find in project (M4-T04) opens its file at its place.
+  async function openFile(path: string, line?: number, col = 1): Promise<void> {
     await tabs?.open(path);
     if (tabs?.active() !== session.openPath()) return;
-    if (line) editor.goTo(line, 1);
+    if (line) editor.goTo(line, col);
     else editor.focus();
   }
   let firstPreview = true;
@@ -284,6 +285,11 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     },
     exportPdf: () => void exportPdf(),
   };
+  const texts = () => paths.flatMap(path => { const text = session.text(path); return text === undefined ? [] : [{ path, text }]; });
+  registerAppCommands(window, {
+    ...actions, toggleExplorer: ui.toggleExplorer, openHistory: safety ? () => safety.openHistory() : undefined,
+    workspace: { files: () => paths, texts, open: (path, line, col) => void openFile(path, line, col) },
+  });
   saveOnLeave(autosave, document, window);
 }
 

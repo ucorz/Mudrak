@@ -199,8 +199,8 @@ export function openPalette(mode: 'commands' | 'files' | 'search'): void;   // d
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `fuzzy.test.ts`. The algorithm, case-insensitive and greedy from the left: for each query character, find its next occurrence at index `i`; add 1, plus 5 if `i` directly follows the previous match, plus 3 if `i` is 0 or follows one of `/ . _ -` or a space; no occurrence gives `null`.
     - `fuzzyScore('main', 'main.typ')` is `22`;
     - `fuzzyScore('main', 'chapters/domain.typ')` is `19`;
@@ -213,13 +213,13 @@ export function openPalette(mode: 'commands' | 'files' | 'search'): void;   // d
     - `quick open ranks exact names first`: in a project with `main.typ` and `chapters/domain.typ`, Mod+P, type `main`; the first result is `main.typ`; Enter opens it.
     - `find in project lists hits`: Mod+Shift+F, type `lorem`; results are grouped by file; clicking one moves `status-cursor` to its line.
     - `F1 opens the palette`.
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - The palette dialog (`dialog-palette`): one input, a result list with `role="listbox"`, Up and Down to move, Enter to run, Esc to close. Commands are ranked by `fuzzyScore` on their title; files by `fuzzyScore` on their path; search mode debounces 150 ms and calls `searchProject`.
   - Shortcuts: Mod+Shift+P and F1 (commands), Mod+P (files), Mod+Shift+F (search).
   - Register these commands: Compile now, Export PDF, Export project as zip, New file, New folder, Import files…, Import folder…, Import zip…, Templates…, Settings…, Storage…, Trash…, History of this file…, Toggle Explorer, Make available offline, Copy diagnostic info, and (if M4-T02 is done) Insert symbol…
   - Copy diagnostic info writes `diagnosticInfo(…)` to the clipboard. `lastError` is the last message shown through `MSG.engineFailed`, `MSG.compileTimeout` or a caught error.
-- [ ] Checks (all five). Record, then commit: `feat(app): command palette, quick open and find in project [M4-T04]`
+- [x] Checks (all five). Record, then commit: `feat(app): command palette, quick open and find in project [M4-T04]`
 
 **Done when:** the tests pass; the palette loads lazily.
 
