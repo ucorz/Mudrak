@@ -61,6 +61,17 @@ describe('planImport', () => {
     expect(into.accepted).toHaveLength(1);
   });
 
+  // Review focus 1: 10,000 tiny files are cut at the project limit, and no entry past it is read.
+  it('takes 10,000 tiny files up to the file limit and reads none of the rest', () => {
+    let reads = 0;
+    const many = manyFiles(10_000).map(e => ({ ...e, read: () => { reads++; return e.read(); } }));
+    const plan = planImport(many);
+    expect(plan.accepted).toHaveLength(LIMITS.maxFilesPerProject);
+    expect(plan.skipped).toHaveLength(10_000 - LIMITS.maxFilesPerProject);
+    expect(plan.skipped.every(s => s.reason === 'project-limit')).toBe(true);
+    expect(reads).toBe(0);
+  });
+
   it('stops at maxProjectBytes with project-limit', () => {
     const big = (path: string) => ({ ...entry(path), size: 40 * 1024 * 1024 });
     const plan = planImport([big('a.bin'), big('b.bin')], { existingBytes: LIMITS.maxProjectBytes - 50 * 1024 * 1024 });

@@ -2,6 +2,20 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-08 M2-T15 (release v0.2.0) — Claude Code / Opus 5.5
+- Done: M2 release checks: the whole suite under `BASE_PATH=/Mudrak/`, axe on every M2 dialog (`dialogs-axe.spec.ts`; the History diff's two views now have names), a 10,000-file planning test, version 0.2.0. A fresh-context Claude review of M2 is running; its confirmed findings will come as patch 19, `fix: address review of M2 [M2-R]`, so tag after that commit. **Not committed:** patch `18-M2-T15.patch`, message `release: v0.2.0 projects, files and local import [M2-T15]`; then the owner tags it: `git tag v0.2.0`.
+- Files: tests/e2e/dialogs-axe.spec.ts, src/import/plan.test.ts, src/app/dialogs/history.ts, package.json, package-lock.json (version); plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (333 passed), lint ok; e2e all five under BASE_PATH=/Mudrak/: 295 passed, 6 skipped; dialogs-axe and history specs in chromium, firefox and webkit: 24 passed. After the last change: build ok, check:dist ok, e2e all five: 310 passed, 6 skipped, 0 failed.
+- Review focus, each with its passing test:
+  1. Hostile import: `import.spec.ts` › `hostile import is safe` and `a dropped zip bomb is refused with its reason`; `plan.test.ts` › `skips the huge entry as too-large without reading it` (the card's `never reads oversize files`), `takes 10,000 tiny files up to the file limit and reads none of the rest`, `skips each traversal entry with unsafe-path`, `keeps the first of a case duplicate and skips the second`; `zip-core.test.ts` › `rejects a bomb before inflating it, and returns no file bytes`; `import.spec.ts` › `imports 500 small files within 3 s` (the page stays responsive).
+  2. Quota exceeded mid-import: `run.test.ts` › `import is atomic on quota error`.
+  3. Case-only rename: `idb-store.test.ts` › `renames by case only`.
+  4. Two tabs, one project: `tabs-lock.spec.ts` › `second tab is read-only`.
+  5. Deleting the main file: `file-actions.spec.ts` › `deleting the main file asks for a new one`.
+- M2 gates (spec §17): hostile-import tests (above); atomic import on quota failure (above); the Thesis template uses `#import`, `#include`, `#image()` and `#bibliography()` and compiles with no diagnostics (`templates.spec.ts` › `every template compiles` › `thesis`); axe clean (`dialogs-axe.spec.ts`, `layout.spec.ts`, `explorer.spec.ts` › `the Explorer passes axe`).
+- Decisions: the M2-T15 lines in DECISIONS.md.
+- Owner's manual checks: import a real Typst project folder from the Mac in Safari and in Chrome; import a zip downloaded from typst.app; merge into `main`, push with tags, and check the deploy. Still owed: a cross-review by a model of another family (index §2.5.1) of M2, and of M1-T07, M1-T08, the M1 milestone and M3-T01.
+
 ## 2026-12-08 M2-T08 unblocked (WebKit Blobs, owner chose option 1) — Claude Code / Opus 5.5
 - Done: where the browser won't store a Blob in IndexedDB (WebKit in a private window), binary files are stored as their bytes and handed back as Blobs; the store asks the browser once per page, on its first binary write. The six WebKit failures are gone, and M2-T08's and M2-T09's last checkboxes are ticked. **Not committed.** Patch `17-M2-T08-blobs.patch`, message `fix(storage): store bytes where WebKit refuses Blobs [M2-T08]` (or fold it into the M2-T08 commit).
 - Files: src/storage/{blobs.ts,blobs.test.ts,db.ts,idb-store.ts}; plan checkboxes, DECISIONS.md, handoff.md.

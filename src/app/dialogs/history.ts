@@ -11,7 +11,8 @@ const REASON: Record<HistoryEntry['reason'], string> = {
   'before-sync-overwrite': 'Before a sync overwrite', 'before-conflict': 'Before a conflict was resolved',
 };
 const when = (at: number) => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const readOnly = [EditorState.readOnly.of(true), EditorView.editable.of(false), EditorView.lineWrapping];
+// Both sides are read-only and named, so screen readers can tell them apart (axe: aria-input-field-name).
+const side = (label: string) => [EditorState.readOnly.of(true), EditorView.editable.of(false), EditorView.lineWrapping, EditorView.contentAttributes.of({ 'aria-label': label })];
 
 export function mountHistoryDialog(deps: {
   current(): { path: string; text: string } | null;
@@ -55,8 +56,8 @@ export function mountHistoryDialog(deps: {
     if (mine !== token || !diff) return;
     clearDiff();
     shown = new MergeView({
-      a: { doc: entry.text ?? '', extensions: readOnly },
-      b: { doc: current?.text ?? '', extensions: readOnly },
+      a: { doc: entry.text ?? '', extensions: side('Chosen version') },
+      b: { doc: current?.text ?? '', extensions: side('Current text') },
       parent: diff,
     });
   }

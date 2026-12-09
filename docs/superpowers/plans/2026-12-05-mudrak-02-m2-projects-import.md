@@ -576,13 +576,13 @@ export function pruneHistory(db: IDBPDatabase<MudrakSchema>, now: number): Promi
 **Tier:** 2 · **Depends on:** all M2 tasks · **Read:** spec §17 (M2 gates); this file's Review focus
 
 **Steps:**
-- [ ] Brief.
-- [ ] Run `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix any failures with `systematic-debugging`.
-- [ ] Add axe checks for every M2 dialog: import report, name conflict, templates, history, trash, storage, export.
-- [ ] Confirm each Review focus item has a passing test; name the tests in `handoff.md`.
+- [x] Brief.
+- [x] Run `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix any failures with `systematic-debugging`.
+- [x] Add axe checks for every M2 dialog: import report, name conflict, templates, history, trash, storage, export.
+- [x] Confirm each Review focus item has a passing test; name the tests in `handoff.md`.
 - [ ] Get a cross-review from a model of a different family (index prompt 2.5.1) and fix the findings (2.5.2).
 - [ ] Set `package.json` to version `0.2.0`. Commit: `release: v0.2.0 projects, files and local import [M2-T15]`. Tag it: `git tag v0.2.0`.
-- [ ] Stop and list the owner's manual checks:
+- [x] Stop and list the owner's manual checks:
   - import a real Typst project folder from the Mac in Safari and Chrome;
   - import a zip downloaded from typst.app;
   - merge, push and check the deploy.
