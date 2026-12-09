@@ -1,36 +1,9 @@
 import AxeBuilder from '@axe-core/playwright';
-import type { Page } from '@playwright/test';
-import { SETTINGS_KEYS } from '../../src/core/constants';
-import type { ProjectStore } from '../../src/storage/project-store';
 import { expect, test } from '../support/csp';
+import { addProject, item, openWith, storedFiles } from '../support/projects';
 
 // The Explorer (spec §10, M2-T06): the project switcher and the file tree (ARIA tree pattern).
 test.describe.configure({ timeout: 120_000 });
-
-type Hook = { store: ProjectStore; booted: Promise<void> };
-const item = (page: Page, path: string) => page.locator(`[data-testid="tree-item"][data-path="${path}"]`);
-
-// Stores a project through the test hook, makes it the current one and reloads into it.
-async function addProject(page: Page, name: string, files: Record<string, string>, folders: string[] = [], open = true) {
-  await page.evaluate(async ({ name, files, folders, key, open }) => {
-    // Read again after `booted`: each handle the app adds replaces window.__mudrak.
-    await (window as unknown as { __mudrak: Hook }).__mudrak.booted;
-    const hook = (window as unknown as { __mudrak: Hook }).__mudrak;
-    const project = await hook.store.createProject({
-      name, origin: 'new', mainFile: 'main.typ', folders, files: Object.entries(files).map(([path, text]) => ({ path, text })),
-    });
-    if (open) localStorage.setItem(key, project.id);
-  }, { name, files, folders, key: SETTINGS_KEYS.currentProject, open });
-  if (open) {
-    await page.reload();
-    await expect(item(page, 'main.typ')).toBeVisible();
-  }
-}
-
-async function openWith(page: Page, files: Record<string, string>, name = 'Test', folders: string[] = []) {
-  await page.goto('./?e2e=1');
-  await addProject(page, name, files, folders);
-}
 
 test('tree uses ARIA roles', async ({ page }) => {
   await openWith(page, { 'main.typ': '= Main', 'ch/intro.typ': '= Intro' });
@@ -72,12 +45,7 @@ test('edits go to the open file', async ({ page }) => {
   await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type(' and more');
   await expect(page.getByTestId('status-save')).toHaveText('Saved locally');
-  const saved = await page.evaluate(async () => {
-    const hook = (window as unknown as { __mudrak: Hook }).__mudrak;
-    const id = localStorage.getItem('mudrak:v1:currentProject') ?? '';
-    return [(await hook.store.readFile(id, 'ch/intro.typ'))?.text, (await hook.store.readFile(id, 'main.typ'))?.text];
-  });
-  expect(saved).toEqual(['= Intro and more', '= Main']);
+  expect(await storedFiles(page)).toEqual({ 'ch/intro.typ': '= Intro and more', 'main.typ': '= Main' });
 });
 
 test('main file shows the main tag', async ({ page }) => {

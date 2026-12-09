@@ -2,8 +2,11 @@
 .explorer { display: flex; flex-direction: column; min-height: 100%; }
 
 /* ---- Project switcher ---- */
-.explorer-switcher { position: relative; padding: 8px 8px 4px; }
+.explorer-switcher { position: relative; display: flex; align-items: center; gap: 4px; padding: 8px 8px 4px; }
+.switcher-host { flex: 1; min-width: 0; }
 .switcher { position: relative; }
+.switcher[hidden] { display: none; }
+.project-more { flex: none; }
 .switcher-toggle, .switcher-static {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%;
   min-height: 34px; margin: 0; padding: 4px 8px; border: 1px solid transparent; border-radius: var(--radius-control);
@@ -34,8 +37,12 @@
 .switcher-separator { height: 1px; margin: 4px 2px; background: var(--line); }
 
 /* ---- Files | Outline | Sync: gati-chitra's segmented pill (the active option shows its label) ---- */
+/* The file buttons have a row of their own (spec §10): beside the pill, a label widening on hover
+   made the row wrap and the button jump away from the pointer. */
+.explorer-bar { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 4px 8px 6px; }
+.explorer-actions { display: flex; align-items: center; gap: 2px; }
 .explorer-modes {
-  display: inline-flex; align-items: center; align-self: flex-start; gap: 2px; height: 32px; margin: 4px 8px 6px; padding: 2px;
+  display: inline-flex; align-items: center; align-self: flex-start; gap: 2px; height: 32px; padding: 2px;
   border: 1px solid var(--border); border-radius: 16px; background: var(--card-background-muted); box-sizing: border-box;
 }
 .explorer-mode {
@@ -75,3 +82,30 @@
 @media (prefers-reduced-motion: reduce) {
   .explorer-mode, .explorer-mode-label, .tree-twisty { transition: none; }
 }
+
+/* ---- Row actions, name fields, drag and drop (M2-T07) ---- */
+.tree-more {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 22px; height: 22px; margin: 0; padding: 0;
+  border: 0; border-radius: 4px; background: transparent; color: var(--text-muted); cursor: pointer; opacity: 0;
+}
+.tree-row:hover .tree-more, .tree-row:focus-within .tree-more, .tree-row[aria-selected="true"] .tree-more { opacity: 1; }
+.tree-more:hover { background: var(--card-background); color: var(--text-main); }
+@media (hover: none) { .tree-more { opacity: 1; } }
+.tree-input {
+  flex: 1; min-width: 0; height: 24px; margin: 0; padding: 0 6px; border: 1px solid var(--focus-ring); border-radius: 4px;
+  background: var(--card-background); color: var(--text-main); font: inherit; font-size: var(--font-size-sm);
+}
+.tree-input:focus { outline: none; box-shadow: 0 0 0 2px color-mix(in srgb, var(--focus-ring) 30%, transparent); }
+.project-name-input { width: 100%; height: 34px; font-weight: 700; }
+.tree-row.drop-target { background: color-mix(in srgb, var(--focus-ring) 20%, transparent); outline: 1px dashed var(--focus-ring); }
+.context-menu {
+  position: fixed; z-index: 50; min-width: 180px; padding: 4px; border: 1px solid var(--line); border-radius: var(--radius-control);
+  background: var(--card-background); box-shadow: 0 12px 32px #0000002e;
+}
+[data-scheme="dark"] .context-menu { box-shadow: 0 12px 32px #00000080; }
+.context-menu-item {
+  display: block; width: 100%; min-height: 30px; padding: 4px 10px; border: 0; border-radius: 6px; background: transparent;
+  color: var(--text-main); font: inherit; font-size: var(--font-size-sm); text-align: left; cursor: pointer;
+}
+.context-menu-item:hover, .context-menu-item:focus-visible { background: var(--card-background-muted); }
+.context-menu-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }

@@ -1,14 +1,17 @@
 import './explorer.css';
 import type { ProjectId } from '../../core/types';
-import { dirname } from '../../core/paths';
+import { basename, dirname, extname } from '../../core/paths';
 import type { ProjectStore } from '../../storage/project-store';
+import type { FileActions } from './actions';
+import { openMenu, type MenuItem } from './context-menu';
 import { mountProjectSwitcher, type SwitcherAction } from './project-switcher';
 import { mountTree } from './tree';
 import { buildTree, visibleRows } from './tree-model';
 
 // The Explorer card (spec §10): the project switcher, the segmented `Files | Outline | Sync`
-// toggle (gati-chitra's editor-tabs pill), and the file tree. Outline and Sync stay empty until
-// M4 and M5. The header icons arrive with M2-T07, M2-T08 and M2-T10.
+// toggle (gati-chitra's editor-tabs pill), the New file and New folder buttons, and the file tree
+// with its context menu, name fields and drag-to-move (M2-T07). Outline and Sync stay empty until
+// M4 and M5; Import and Templates arrive with M2-T08 and M2-T10.
 
 export interface ExplorerApi {
   show(files: string[], folders: string[], mainFile: string): void;
@@ -24,16 +27,27 @@ const MODES = [
 ];
 const LATER: Record<string, string> = { outline: 'The outline arrives in a later version.', sync: 'Google Drive sync arrives in a later version.' };
 
-export function mountExplorer(el: HTMLElement, opts: { projectName: string; store: ProjectStore | null; onOpen(path: string): void; onSwitch(id: ProjectId): void; actions: SwitcherAction[] }): ExplorerApi {
+const button = (id: string, label: string, icon: string) =>
+  `<button type="button" class="icon-btn action-btn" data-testid="${id}">${SVG(icon)}<span class="action-label">${label}</span></button>`;
+
+export function mountExplorer(el: HTMLElement, opts: { projectName: string; store: ProjectStore | null; onOpen(path: string): void; onSwitch(id: ProjectId): void; actions: SwitcherAction[]; fileActions: FileActions | null }): ExplorerApi {
+  const fileOps = opts.fileActions;
   el.innerHTML =
     '<div class="explorer">' +
-    '<div class="explorer-switcher"></div>' +
-    '<div class="explorer-modes" role="tablist" aria-label="Explorer views">' +
+    '<div class="explorer-switcher"><div class="switcher-host"></div>' +
+    (fileOps ? `<button type="button" class="icon-btn project-more" aria-label="Project actions" aria-haspopup="menu">${SVG('<path d="M5 12h.01M12 12h.01M19 12h.01"/>')}</button>` : '') +
+    '</div>' +
+    '<div class="explorer-bar"><div class="explorer-modes" role="tablist" aria-label="Explorer views">' +
     MODES.map((m, i) => `<button type="button" class="explorer-mode" role="tab" id="explorer-mode-${m.id}" data-testid="explorer-mode-${m.id}" aria-controls="explorer-pane-${m.id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}">${m.icon}<span class="explorer-mode-label">${m.label}</span></button>`).join('') +
+    '</div>' +
+    (fileOps ? '<div class="explorer-actions" role="group" aria-label="Files">' +
+      button('btn-new-file', 'New file', '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>') +
+      button('btn-new-folder', 'New folder', '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/>') +
+      '</div>' : '') +
     '</div>' +
     MODES.map((m, i) => `<div class="explorer-pane" id="explorer-pane-${m.id}" role="tabpanel" aria-labelledby="explorer-mode-${m.id}"${i === 0 ? '' : ' hidden'}>${LATER[m.id] ? `<p class="explorer-later">${LATER[m.id]}</p>` : ''}</div>`).join('') +
     '</div>';
-  const host = el.querySelector<HTMLElement>('.explorer-switcher');
+  const host = el.querySelector<HTMLElement>('.switcher-host');
   const filesPane = el.querySelector<HTMLElement>('#explorer-pane-files');
   const tabs = [...el.querySelectorAll<HTMLButtonElement>('.explorer-mode')];
   if (!host || !filesPane) throw new Error('The Explorer could not be built.');
@@ -82,8 +96,78 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; stor
       else expanded.add(path);
       render();
     },
-    // The context menu (rename, delete, set as main file) comes with M2-T07.
-    onContextMenu: () => undefined,
+    onContextMenu: (path, x, y) => (fileOps ? openMenu({ x, y }, menuFor(path), { label: `Actions for ${basename(path)}`, returnFocus: el.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`) }) : undefined),
+    onRename: path => startRename(path),
+    onDelete: path => void fileOps?.remove(path),
+    onMove: (path, folder) => void fileOps?.move(path, folder),
+  });
+
+  // A name field for a new file or folder, first inside `parent` (which opens).
+  const startNew = (parent: string, kind: 'file' | 'folder') => {
+    if (!fileOps) return;
+    if (parent !== '') expanded.add(parent);
+    render();
+    tree.edit({
+      parent, kind, label: kind === 'file' ? 'New file name' : 'New folder name', initial: '',
+      done: async name => (name === null || name === '' ? true : kind === 'file' ? fileOps.newFile(parent, name) : fileOps.newFolder(parent, name)),
+    });
+  };
+  const startRename = (path: string) => {
+    if (!fileOps) return;
+    tree.edit({ path, label: 'Rename', initial: basename(path), done: async name => (name === null || name === basename(path) ? true : fileOps.rename(path, name)) });
+  };
+  const menuFor = (path: string): MenuItem[] => {
+    if (!fileOps) return [];
+    const isFile = files.includes(path);
+    return [
+      ...(isFile ? [] : [{ label: 'New file', run: () => startNew(path, 'file') }, { label: 'New folder', run: () => startNew(path, 'folder') }]),
+      { label: 'Rename', run: () => startRename(path) },
+      { label: 'Duplicate', run: () => void fileOps.duplicate(path) },
+      ...(isFile ? [{ label: 'Download', run: () => void fileOps.download(path) }] : []),
+      ...(isFile && extname(path) === 'typ' && path !== mainFile ? [{ label: 'Set as main file', run: () => void fileOps.setMain(path) }] : []),
+      { label: 'Delete', run: () => void fileOps.remove(path) },
+    ];
+  };
+  el.querySelector('[data-testid="btn-new-file"]')?.addEventListener('click', () => startNew('', 'file'));
+  el.querySelector('[data-testid="btn-new-folder"]')?.addEventListener('click', () => startNew('', 'folder'));
+
+  // The project's own actions, beside the switcher. Rename puts a name field in the switcher's place.
+  const projectMore = el.querySelector<HTMLElement>('.project-more');
+  const renameProject = () => {
+    const shown = host.querySelector<HTMLElement>('.switcher');
+    if (!fileOps || !shown) return;
+    const input = document.createElement('input');
+    input.className = 'tree-input project-name-input';
+    input.setAttribute('aria-label', 'Project name');
+    input.value = host.querySelector('.switcher-name')?.textContent ?? '';
+    shown.hidden = true;
+    host.append(input);
+    const finish = () => {
+      input.remove();
+      shown.hidden = false;
+      projectMore?.focus();
+    };
+    input.addEventListener('keydown', e => {
+      if (e.key === 'Escape') finish();
+      if (e.key !== 'Enter') return;
+      void fileOps.renameProject(input.value).then(async ok => {
+        if (!ok) return;
+        await switcher?.refresh();
+        finish();
+      });
+    });
+    input.addEventListener('blur', () => { if (input.isConnected) finish(); });
+    input.focus();
+    input.select();
+  };
+  projectMore?.addEventListener('click', () => {
+    if (!fileOps || !projectMore) return;
+    const box = projectMore.getBoundingClientRect();
+    openMenu({ x: box.left, y: box.bottom + 4 }, [
+      { label: 'Rename project', run: renameProject },
+      { label: 'Duplicate project', run: () => void fileOps.duplicateProject() },
+      { label: 'Delete project', run: () => void fileOps.deleteProject() },
+    ], { label: 'Project actions', returnFocus: projectMore });
   });
 
   return {

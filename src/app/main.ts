@@ -19,7 +19,8 @@ import { mountChrome } from './chrome';
 import { mountDiagnostics } from './diagnostics-view';
 import { mountExportDialog } from './dialogs/export';
 import { downloadBlob, slugify } from './download';
-import { mountExplorer } from './explorer/explorer';
+import { createFileActions } from './explorer/actions';
+import { type ExplorerApi, mountExplorer } from './explorer/explorer';
 import { isFramed, showFramedBanner } from './frame-guard';
 import { createEditor } from './editor/editor';
 import { type LayoutApi, mountLayout } from './layout';
@@ -29,6 +30,7 @@ import { createAutosave, createUntitled, engineFilesOf, openStartupProject, open
 import { safeStore, setSetting } from './settings';
 import { shortcutFor, type Shortcut } from './shortcuts';
 import { requestWarmOffline } from './offline-warm';
+import { createSession } from './session';
 import { mountStatus } from './status';
 import { registerServiceWorker, swEnabled } from './sw-register';
 import { exposeTestHook } from './test-hook';
@@ -100,33 +102,43 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   const store = await openMudrakDb().then(createIdbStore, () => null);
   exposeTestHook({ store });
   const project = await openProject(store, absolute(import.meta.env.BASE_URL));
-  const mainFile = project.mainFile;
-  // The file in the editor: edits, saves and inline diagnostics go to it. The latest text of every
-  // text file is kept here, so switching files needs no read (and works without storage).
-  let openPath = mainFile;
-  const texts = new Map(project.files.flatMap(f => (f.text === undefined ? [] : [[f.path, f.text] as const])));
-  const mainText = texts.get(mainFile) ?? '';
   let lastDiagnostics: Diagnostic[] = [];
+  const diagnosticsFor = (path: string) => lastDiagnostics.filter(d => !d.package && d.path === path);
+  let explorer: ExplorerApi | null = null;
+  // The open project: which file is in the editor, the main file, and the latest text of each file.
+  // After a file action it brings the engine, the editor and the tree up to date (M2-T07).
+  const session = createSession(project, {
+    store,
+    engine: client,
+    view: {
+      showDoc: (path, text) => showDoc(path, text),
+      showTree(files, folders, main, open) {
+        explorer?.show(files, folders, main);
+        explorer?.select(open);
+        scheduler.schedule();
+      },
+    },
+  });
   // The engine gets the project before the editor takes keystrokes, so no edit can be overwritten
   // by the files read from storage.
-  client.openProject({ mainFile, files: await engineFilesOf(project.files) });
+  client.openProject({ mainFile: session.mainFile(), files: await engineFilesOf(project.files) });
 
   const autosave = createAutosave(text => {
     if (!store || !project.projectId) return Promise.resolve();
-    return store.writeText(project.projectId, openPath, text);
+    return store.writeText(project.projectId, session.openPath(), text);
   }, {
     saved: () => status.setSave(store && project.projectId ? MSG.savedLocally : ''),
     failed: err => showMessage(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked),
   });
   const summary = document.getElementById('diagnostics-summary');
   const list = document.getElementById('diagnostics');
+  const mainText = session.text(session.mainFile()) ?? '';
   const editor = createEditor(ui.editor, {
     doc: mainText,
     // Each edit reaches the engine at once; the compile waits for the debounce (spec §6.5), and the
     // save for TIMING.autosaveMs (spec §7.1).
     onChange(text) {
-      texts.set(openPath, text);
-      client.updateFile({ path: openPath, text });
+      session.edit(text);
       status.setText(text);
       status.setSave('');
       scheduler.schedule();
@@ -136,6 +148,11 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   });
   // Spec §13's timing budgets are measured from navigation to these marks (perf.spec.ts).
   performance.mark('mudrak:editor-ready');
+  function showDoc(path: string, text: string): void {
+    editor.setDoc(text);
+    status.setText(text);
+    editor.setDiagnostics(diagnosticsFor(path));
+  }
 
   // A different project is opened by reloading into it, after the last edit is saved: every part of
   // the page (engine files, preview, undo history) then starts clean for it.
@@ -144,9 +161,14 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     setSetting(SETTINGS_KEYS.currentProject, id);
     location.reload();
   };
-  const explorer = mountExplorer(ui.explorer, {
+  const fileActions = store && project.projectId ? createFileActions({
+    store, projectId: project.projectId, session, switchTo,
+    flush: () => autosave.flush(), open: path => void openFile(path), notify: showMessage, download: downloadBlob,
+  }) : null;
+  explorer = mountExplorer(ui.explorer, {
     projectName: project.name,
     store,
+    fileActions,
     onOpen: path => void openFile(path),
     onSwitch: id => void switchTo(id),
     actions: store ? [{
@@ -155,19 +177,15 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
       run: () => void createUntitled(store).then(p => switchTo(p.id), (err: unknown) => showMessage(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked)),
     }] : [],
   });
-  explorer.show(project.files.map(f => f.path), project.folders, mainFile);
-  explorer.select(openPath);
+  explorer.show(project.files.map(f => f.path), project.folders, session.mainFile());
+  explorer.select(session.openPath());
   // A text file opens in the editor; images and other binaries get viewers in M2-T09.
   async function openFile(path: string): Promise<void> {
-    const text = texts.get(path);
-    if (text === undefined) return;
-    if (path !== openPath) {
+    if (path !== session.openPath() && session.text(path) !== undefined) {
       await autosave.flush();
-      openPath = path;
-      editor.setDoc(text);
-      status.setText(text);
-      editor.setDiagnostics(lastDiagnostics.filter(d => !d.package && d.path === path));
-      explorer.select(path);
+      session.open(path);
+      showDoc(path, session.text(path) ?? '');
+      explorer?.select(path);
     }
     editor.focus();
   }
@@ -189,7 +207,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   const diagnostics = summary && list ? mountDiagnostics(summary, list, d => editor.goTo(d.line, d.col)) : null;
   const scheduler = createCompileScheduler({
     debounceMs: TIMING.compileDebounceMs,
-    run: () => client.compile(mainFile).catch((err: unknown) => {
+    run: () => client.compile(session.mainFile()).catch((err: unknown) => {
       showMessage(MSG.engineFailed);
       throw err;
     }),
@@ -203,7 +221,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
       if (result.ok) askWarmUp();
       diagnostics?.show(result.diagnostics);
       lastDiagnostics = result.diagnostics;
-      editor.setDiagnostics(result.diagnostics.filter(d => !d.package && d.path === openPath));
+      editor.setDiagnostics(diagnosticsFor(session.openPath()));
       status.setCompileMs(result.ms);
     },
   });
@@ -213,7 +231,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   const exportPdf = async () => {
     if (framed) return;
     try {
-      const bytes = await client.exportPdf(mainFile);
+      const bytes = await client.exportPdf(session.mainFile());
       downloadBlob(new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }), `${slugify(project.name)}.pdf`);
     } catch (err) {
       showMessage(err instanceof Error ? err.message : MSG.engineFailed);

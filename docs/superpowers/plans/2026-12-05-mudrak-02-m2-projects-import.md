@@ -333,8 +333,8 @@ export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts:
 - `isValidName(name: string): boolean`: not empty, no `/`, and `checkPath` passes.
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `names.test.ts`: `copyName('a.typ', new Set(['a.typ']))` is `'a copy.typ'`; with `'a copy.typ'` also taken, it's `'a copy 2.typ'`; `isValidName('x/y')` is false.
   - `file-actions.spec.ts`:
     - `new file`: it is named inline and opens;
@@ -347,8 +347,8 @@ export function mountProjectSwitcher(el: HTMLElement, store: ProjectStore, opts:
     - `drag a file into a folder`;
     - `deleting the main file asks for a new one`: `MSG.mainFileDeleted` appears and the app doesn't crash;
     - `project menu renames, duplicates and deletes`: the "…" button next to the switcher offers Rename project, Duplicate project and Delete project; Delete moves the project to Trash and opens the next project (or creates "Untitled" when none is left).
-- [ ] Implement the file and project actions through `ProjectStore`. After every change, refresh the tree and send the right update to the engine (`updateFile` or `removeFile`, or `openProject` for a folder rename). Show a "…" button per row and a right-click context menu.
-- [ ] Checks (all five). Record, then commit: `feat(explorer): file and folder actions [M2-T07]`
+- [x] Implement the file and project actions through `ProjectStore`. After every change, refresh the tree and send the right update to the engine (`updateFile` or `removeFile`, or `openProject` for a folder rename). Show a "…" button per row and a right-click context menu.
+- [x] Checks (all five). Record, then commit: `feat(explorer): file and folder actions [M2-T07]`
 
 **Done when:** the tests pass.
 
