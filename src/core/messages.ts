@@ -38,6 +38,7 @@ export const MSG = {
   diagnosticCopied: 'Diagnostic info copied. Paste it into your bug report.',
   copyFailed: "Couldn't copy to the clipboard. Your browser may have blocked it.",
   openFailed: "Couldn't load that part of Mudrak. Check your connection and try again.",
+  formatFailed: "Couldn't format this file. Fix the errors first.",
   shareCopied: 'Share link copied.',
   shareTooLong: 'This document is too long for a share link. Export it as a zip instead.',
   shareMultiFile: 'Share links work for single-file projects. Export this project as a zip instead.',

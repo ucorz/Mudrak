@@ -18,3 +18,16 @@ export function shortcutFor(e: KeyPress): Shortcut | PaletteShortcut | null {
   if (is('s', 'KeyS')) return 'save';
   return null;
 }
+
+// `?` opens Help and shortcuts when nothing is being typed (spec §9.6): in the editor or a field it is
+// just a character. Shift is allowed, since most layouts need it for `?`.
+export function helpKey(e: KeyPress, typing: boolean): boolean {
+  return e.key === '?' && !typing && !(e.ctrlKey || e.metaKey || e.altKey);
+}
+
+// Alt/Option+Shift+F formats the document (spec §9.6), in the editor. CodeMirror reads an Option
+// combination on macOS as a typed character (Option+Shift+F types "Ï") and never matches an
+// `Alt-Shift-f` binding there, so the physical key counts too, as for the shortcuts above.
+export function formatKey(e: KeyPress): boolean {
+  return e.altKey && e.shiftKey && !(e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'f' || e.code === 'KeyF');
+}

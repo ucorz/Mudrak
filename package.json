@@ -41,6 +41,7 @@
     "@myriaddreamin/typst-ts-renderer": "0.8.0-rc4",
     "@myriaddreamin/typst-ts-web-compiler": "0.8.0-rc4",
     "@myriaddreamin/typst.ts": "0.8.0-rc4",
+    "@typstyle/typstyle-wasm-bundler": "0.15.3",
     "codemirror-lang-typst": "0.6.0",
     "fake-indexeddb": "6.2.9",
     "fflate": "0.8.3",

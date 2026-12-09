@@ -30,10 +30,10 @@ test.describe('site chrome and scheme', () => {
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
 
-    // Install shows until the app is installed; Help comes later.
+    // Install shows until the app is installed; Help shows since M4-T05.
     await expect(page.locator('#btn-install')).toBeVisible();
     await expect(page.locator('#btn-help')).toHaveCount(1);
-    await expect(page.locator('#btn-help')).toBeHidden();
+    await expect(page.locator('#btn-help')).toBeVisible();
   });
 
   test('tools menu entries do not overlap', async ({ page }) => {

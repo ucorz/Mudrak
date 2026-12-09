@@ -245,8 +245,8 @@ export const SHORTCUT_HELP: readonly { keys: string; action: string }[];
 New message: `formatFailed: "Couldn't format this file. Fix the errors first."`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Install `@typstyle/typstyle-wasm-bundler@0.15.3`. Its entry file imports the `.wasm` as an ES module, which Vite doesn't support without a plugin. Don't import the entry. Instead:
+- [x] Brief.
+- [x] Install `@typstyle/typstyle-wasm-bundler@0.15.3`. Its entry file imports the `.wasm` as an ES module, which Vite doesn't support without a plugin. Don't import the entry. Instead:
   ```ts
   import wasmUrl from '@typstyle/typstyle-wasm-bundler/typstyle_wasm_bg.wasm?url';
   const glue = await import('@typstyle/typstyle-wasm-bundler/typstyle_wasm_bg.js');
@@ -256,7 +256,7 @@ New message: `formatFailed: "Couldn't format this file. Fix the errors first."`
   // then glue.format(text, { tab_spaces: 2, max_width: 100 })
   ```
   `src/types/typstyle.d.ts` declares the module `@typstyle/typstyle-wasm-bundler/typstyle_wasm_bg.js` with `__wbg_set_wasm(exports: WebAssembly.Exports): void` and `format(text: string, config: { tab_spaces?: number; max_width?: number }): string`. Check these names in `node_modules` first (AGENTS.md §9.7) and record the approach in `DECISIONS.md`.
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `wrap-marks.test.ts`:
     - `toggleMarks('hello world', 6, 11, '*')` is `{ from: 6, to: 11, insert: '*world*', selFrom: 7, selTo: 12 }`;
     - `toggleMarks('hello *world*', 7, 12, '*')` removes the marks: `{ from: 6, to: 13, insert: 'world', selFrom: 6, selTo: 11 }`;
@@ -267,13 +267,13 @@ New message: `formatFailed: "Couldn't format this file. Fix the errors first."`
     - `bold and italic shortcuts`: select a word, press Mod+B; it's wrapped in `*`.
     - `spellcheck setting`: turn on Settings → Editor → Spellcheck; `.cm-content` has `spellcheck="true"`; it persists after a reload.
   - `help.spec.ts`: `#btn-help` is visible and opens `dialog-help`; pressing `?` outside the editor opens it too; the table lists `Mod+Shift+E` and `Alt/Option+Shift+F`; axe is clean with it open.
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - Format (Alt/Option+Shift+F, `btn-format`, palette "Format document"): if the last compile reported an error in this file, or `format` throws, show `MSG.formatFailed` and change nothing. Otherwise replace the whole document in one transaction, then put the cursor back at the same line and column, clamped.
   - Mod+B and Mod+I run `toggleMarks` with `*` and `_`.
   - Settings → Editor section: Spellcheck (`SETTINGS_KEYS.spellcheck`, off by default, through a CodeMirror compartment with `EditorView.contentAttributes`) and Font size (12–20 px, default 14, `SETTINGS_KEYS.fontSize`, through the CSS variable `--editor-font-size`).
   - Help: port gati-chitra's `help.ts` layout. `SHORTCUT_HELP` holds every row of spec §9.6, plus `Mod+Shift+F` (Find in project). Unhide `#btn-help`.
-- [ ] Checks (all five). Record, then commit: `feat(editor): formatter, spellcheck toggle and emphasis shortcuts [M4-T05]`
+- [x] Checks (all five). Record, then commit: `feat(editor): formatter, spellcheck toggle and emphasis shortcuts [M4-T05]`
 
 **Done when:** the tests pass; the formatter's JS and WASM load only on first use.
 

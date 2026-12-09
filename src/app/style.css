@@ -72,6 +72,8 @@ dialog::backdrop { background: #00000066; }
 .settings-body h3 { margin: 0; font-size: var(--font-size-sm); font-weight: 700; }
 .settings-switch { display: flex; align-items: center; gap: 8px; cursor: pointer; }
 .settings-hint { margin: 0; color: var(--text-body); }
+.settings-field { display: flex; align-items: center; gap: 8px; }
+.settings-field select { min-height: 30px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--card-background); color: var(--text-main); font: inherit; }
 .fonts-heading { margin: 8px 0 0; font-size: var(--font-size-sm); font-weight: 700; }
 .fonts-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .fonts-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

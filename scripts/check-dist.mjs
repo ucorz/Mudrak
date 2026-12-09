@@ -116,6 +116,8 @@ const sum = set => [...set].reduce((total, f) => total + gz(f), 0);
 const initialSize = sum(initial);
 const workerSize = sum(worker);
 if (entries.length === 0) fail('index.html has no module script');
+// The formatter loads on first use (M4-T05): none of its code is in the first download.
+for (const file of initial) if (/typstyle/.test(file) || readFileSync(join(DIST, file), 'utf8').includes('__wbg_set_wasm')) fail(`initial JS: ${file} holds the formatter`);
 if (initialSize > BUDGET.initialJs) fail(`initial JS is ${kb(initialSize)}, over ${kb(BUDGET.initialJs)}`);
 if (workerSize > BUDGET.worker) fail(`the engine worker JS is ${kb(workerSize)}, over ${kb(BUDGET.worker)}`);
 let largestLazy = 0;
@@ -159,6 +161,7 @@ if (!listsJson) {
   const expectedFonts = [...FONT_FILES.map(file => `${BASE}fonts/${file}`), `${BASE}fonts/manifest.json`].sort();
   if (JSON.stringify([...fonts].sort()) !== JSON.stringify(expectedFonts)) fail(`fonts list: expected the ${FONT_FILES.length} default fonts and fonts/manifest.json, got ${JSON.stringify(fonts)}`);
   for (const url of tools) if (!url.endsWith('.wasm') || /\/typst_ts_[^/]*$/.test(url)) fail(`tools list: ${url} is not a tool's WASM`);
+  if (!tools.some(url => /\/typstyle_wasm_bg-[^/]+\.wasm$/.test(url))) fail(`tools list: no formatter WASM (M4-T05), got ${JSON.stringify(tools)}`);
   // The other way round too: every built script, style and asset is in the shell, and every WASM in
   // the engine or tools list.
   for (const file of files.filter(f => f.startsWith('assets/') && !f.endsWith('.wasm') && !f.endsWith('.map'))) {

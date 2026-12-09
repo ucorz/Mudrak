@@ -7,10 +7,13 @@
 
 .editor-host .cm-editor { height: 100%; }
 .editor-corner .control-pill-toggle { right: 14px; }
-/* The symbol picker's button sits after the History clock when there is one (M4-T02). */
+/* The symbol picker's button sits after the History clock when there is one (M4-T02), and the
+   formatter's after it (M4-T05). */
 .editor-corner .history-toggle ~ .symbols-toggle { left: 56px; }
+.editor-corner .format-toggle { left: 56px; }
+.editor-corner .history-toggle ~ .format-toggle { left: 102px; }
 .symbols-toggle span { font-size: 17px; font-weight: 700; line-height: 1; }
-.symbols-toggle:disabled { color: var(--text-muted); cursor: not-allowed; }
+.symbols-toggle:disabled, .format-toggle:disabled { color: var(--text-muted); cursor: not-allowed; }
 
 #diagnostics li { margin: 0; }
 .diagnostic-entry {

@@ -45,7 +45,7 @@ export function headerHtml(): string {
     `<button type="button" class="site-nav-btn action-btn" id="btn-install" aria-label="Install Mudrak as an app">${ICONS.install}${label('Install')}</button>` +
     '</li>' +
     '<li>' +
-    `<button type="button" class="site-nav-btn action-btn" id="btn-help" aria-label="Help and keyboard shortcuts" hidden>${ICONS.help}${label('Help')}</button>` +
+    `<button type="button" class="site-nav-btn action-btn" id="btn-help" aria-label="Help and keyboard shortcuts">${ICONS.help}${label('Help')}</button>` +
     '</li>' +
     '<li>' +
     '<div class="menu-social-dropdown">' +

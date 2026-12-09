@@ -22,6 +22,20 @@ test('works offline after warm-up', async ({ page, context, browserName }) => {
   expect(readFileSync(path).subarray(0, 5).toString('latin1')).toBe('%PDF-');
 });
 
+// M4-C1: the warm-up stores the formatter's WASM in the tools cache, so formatting works offline too.
+test('formats offline after warm-up', async ({ page, context, browserName }) => {
+  test.skip(browserName !== 'chromium', 'Playwright takes service workers offline in Chromium only');
+  await openWarm(page);
+  await addProject(page, 'Format', { 'main.typ': '#let   x=1' });
+  await context.setOffline(true);
+  await page.reload();
+  const lines = page.locator('.cm-content .cm-line');
+  await expect(lines.first()).toHaveText('#let   x=1');
+  await page.getByTestId('editor').click();
+  await page.keyboard.press('Alt+Shift+F');
+  await expect(lines.first()).toHaveText('#let x = 1');
+});
+
 test('caches use the mudrak prefix', async ({ page, browserName }) => {
   test.skip(browserName !== 'chromium', 'Playwright takes service workers offline in Chromium only');
   await openWarm(page);

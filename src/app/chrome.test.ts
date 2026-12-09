@@ -11,11 +11,12 @@ describe('chrome', () => {
     expect(h).not.toContain('<script');
   });
 
-  it('headerHtml renders Install visible (the install prompt hides it when installed) and Help hidden', () => {
+  it('headerHtml renders Install visible (the install prompt hides it when installed) and Help visible (M4-T05)', () => {
     const h = headerHtml();
     expect(h).toMatch(/<button[^>]*id="btn-install"/);
     expect(h).not.toMatch(/<button[^>]*id="btn-install"[^>]*\shidden[\s>]/);
-    expect(h).toMatch(/<button[^>]*id="btn-help"[^>]*\shidden[\s>]/);
+    expect(h).toMatch(/<button[^>]*id="btn-help"/);
+    expect(h).not.toMatch(/<button[^>]*id="btn-help"[^>]*\shidden[\s>]/);
   });
 
   it('headerHtml labels the brand link and keeps no trace of the old name', () => {
