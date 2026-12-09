@@ -296,8 +296,8 @@ export function exportPages(opts: { format: 'png' | 'svg'; scale: 1 | 2 | 3; pag
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `export-images.test.ts`:
     - `pageFileName('academic-paper', 0, 12, 'png')` is `'academic-paper-p01.png'`; `pageFileName('academic-paper', 9, 120, 'svg')` is `'academic-paper-p010.svg'`;
     - `clampScale(595.28, 841.89, 2)` is `2`;
@@ -305,10 +305,10 @@ export function exportPages(opts: { format: 'png' | 'svg'; scale: 1 | 2 | 3; pag
   - `export-images.spec.ts`:
     - `exports the current page as PNG`: choose `export-png` at 2×, current page; the download is `academic-paper-p01.png`; it starts with the PNG signature; the width in its IHDR chunk is within 1 of `Math.round(595.28 * PREVIEW.pxPerPt * 2)`.
     - `exports all pages as SVG in a zip`: choose `export-svg`, all pages; the download is `academic-paper-svg.zip`; unzipped with fflate it holds one `.svg` per page; none contains `<script`.
-- [ ] Run them and see them fail.
-- [ ] Implement. SVG comes from `engine.renderPages` (already `js: false`). PNG: put the SVG in a `Blob` of type `image/svg+xml`, load it into an `Image` from an object URL, draw it on a canvas sized `Math.round(widthPt * PREVIEW.pxPerPt * scale)` × the same for the height, take `canvas.toBlob('image/png')`, and revoke the URL. typst.ts stays in the worker. One page gives one file; several pages give `<slug>-png.zip` or `<slug>-svg.zip` through the zip worker. Downloads use `downloadBlob`.
-- [ ] Record in `DECISIONS.md` that PNG is rasterised from the worker's SVG on the page, which spec v3.0 §6.8 describes.
-- [ ] Checks (all five). Record, then commit: `feat(export): PNG and SVG page export [M4-T06]`
+- [x] Run them and see them fail.
+- [x] Implement. SVG comes from `engine.renderPages` (already `js: false`). PNG: put the SVG in a `Blob` of type `image/svg+xml`, load it into an `Image` from an object URL, draw it on a canvas sized `Math.round(widthPt * PREVIEW.pxPerPt * scale)` × the same for the height, take `canvas.toBlob('image/png')`, and revoke the URL. typst.ts stays in the worker. One page gives one file; several pages give `<slug>-png.zip` or `<slug>-svg.zip` through the zip worker. Downloads use `downloadBlob`.
+- [x] Record in `DECISIONS.md` that PNG is rasterised from the worker's SVG on the page, which spec v3.0 §6.8 describes.
+- [x] Checks (all five). Record, then commit: `feat(export): PNG and SVG page export [M4-T06]`
 
 **Done when:** the tests pass.
 

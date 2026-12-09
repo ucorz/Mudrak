@@ -61,6 +61,13 @@ dialog::backdrop { background: #00000066; }
 .dialog-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
 .dialog-header h2 { margin: 0; font-size: var(--font-size-md); }
 .dialog-body { display: flex; flex-direction: column; gap: 8px; font-size: var(--font-size-sm); }
+/* The Export dialog's pages as images (M4-T06): a scale and which pages, then PNG or SVG. */
+.export-images { display: flex; flex-direction: column; gap: 8px; margin: 4px 0 0; padding: 10px; border: 1px solid var(--line); border-radius: var(--radius-control); }
+.export-images legend { padding: 0 4px; font-weight: 700; }
+.export-image-options { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 6px 10px; }
+.export-image-options select { min-height: 30px; border: 1px solid var(--border); border-radius: var(--radius-control); background: var(--card-background); color: var(--text-main); font: inherit; }
+.export-image-buttons { display: flex; gap: 8px; }
+.export-image-buttons button { flex: 1; }
 .settings-body section { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; }
 .settings-body h3 { margin: 0; font-size: var(--font-size-sm); font-weight: 700; }
 .settings-switch { display: flex; align-items: center; gap: 8px; cursor: pointer; }

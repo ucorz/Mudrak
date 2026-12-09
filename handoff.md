@@ -2,6 +2,18 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-09 M4-T06 — Claude Code / Opus 5.5
+- Done: PNG and SVG page export from the Export dialog ("Pages as images": scale 1×/2×/3×, current page or all pages; `export-png`, `export-svg`). One page gives one file (`<slug>-p01.png`), several a zip (`<slug>-png.zip`, `<slug>-svg.zip`). PNG is the worker's SVG drawn on a canvas on the page, without the invisible text-selection layer (it taints the canvas); the scale is clamped to the browsers' canvas limits. Palette: "Export pages as PNG or SVG…". **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/05-M4-T06.patch` (after 04), message `feat(export): PNG and SVG page export [M4-T06]`.
+- Files: src/app/{export-images.ts,export-images.test.ts,pdf-export.ts,main.ts,style.css}, src/app/dialogs/export.ts, src/app/preview/preview.ts, tests/e2e/export-images.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (633 passed), lint ok, build ok, check:dist ok (initial JS 148.1 of 150 KB; the export code is a 0.9 KB lazy chunk); `BASE_PATH=/Mudrak/` e2e all five: 491 passed, 14 skipped, 0 failed.
+- Decisions: four `M4-T06` lines.
+- Open / next: M4-T07 (Present mode and inverted pages). Initial JS has 1.9 KB left.
+
+## 2026-12-09 M4-T05 blocked — Claude Code / Opus 5.5
+- **Owner's decision needed:** where the service worker caches the formatter's `.wasm` (574 KB). Every option changes the cache rules (AGENTS.md §6.4); the options and the recommendation (a cache of its own for lazy tools) are in the `M4-T05: blocked` line of DECISIONS.md. The package itself works as the card says (checked in Node).
+- Nothing of M4-T05 is in the tree: the install was undone (`npm uninstall`; `package.json` and `package-lock.json` match M4-T04, `npm ls --all` exits 0).
+- Open / next: M4-T06 (PNG and SVG export), then M4-T07, M4-T08, M4-T10 (the same parallel lane). M4-T05 resumes after the decision.
+
 ## 2026-12-09 M4-T04 — Claude Code / Opus 5.5
 - Done: the palette (`dialog-palette`, lazy): commands (Mod+Shift+P, F1), quick open (Mod+P) and find in project (Mod+Shift+F, hits grouped by file, a click jumps to the line and column). Seventeen commands, each registered by the module that owns it, only where the feature is available, including "Insert symbol…" and "Copy diagnostic info" (versions, browser, last error, with anything like a token removed). **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/04-M4-T04.patch` (after 03), message `feat(app): command palette, quick open and find in project [M4-T04]`.
 - Files: src/core/{fuzzy.ts,fuzzy.test.ts,search.ts,search.test.ts,messages.ts}, src/app/{commands.ts,commands.test.ts,app-commands.ts,diagnostic-info.ts,diagnostic-info.test.ts,message.ts,message.test.ts,shortcuts.ts,shortcuts.test.ts,shortcut-listener.ts,project-ui.ts,main.ts}, src/app/dialogs/{palette.ts,palette.css}, src/app/editor/editor.ts, src/app/explorer/explorer.ts, tests/e2e/palette.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.

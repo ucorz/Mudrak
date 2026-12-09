@@ -2,6 +2,7 @@ import './preview.css';
 import { PREVIEW, SETTINGS_KEYS } from '../../core/constants';
 import { MSG } from '../../core/messages';
 import { engineErrorText } from '../../core/offline-state';
+import type { PageSize } from '../../core/types';
 import { type CompileResult, type EngineClient, EngineRestartedError } from '../../engine/client';
 import engineSizes from '../../../scripts/engine-sizes.json';
 import { getJsonSetting, setJsonSetting } from '../settings';
@@ -11,6 +12,7 @@ import { fitPageZoom, fitWidthZoom, nextZoom } from './zoom';
 
 export interface PreviewApi {
   show(result: CompileResult): Promise<void>; setZoom(z: number | 'fit-width' | 'fit-page'): void; goToPage(i: number): void; currentPage(): number; engineRestarted(): void;
+  pageSizes(): PageSize[];   // the pages shown, for image export (M4-T06)
   holdPages(): void;   // a watchdog stop: the pages shown stay until the next good document (M3-T08)
 }
 type ZoomMode = number | 'fit-width' | 'fit-page';
@@ -236,6 +238,7 @@ export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMe
     setZoom,
     goToPage: index => scrollToPage(index),
     currentPage: () => current,
+    pageSizes: () => Array.from({ length: view.pageCount() }, (_, i) => view.pageSize(i)).filter((s): s is PageSize => s !== undefined),
     engineRestarted: watchEngine,
     holdPages: () => view.hold(),
   };

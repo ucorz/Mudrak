@@ -262,7 +262,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
 
   const exportPdf = mountPdfExport({
     dockActions: ui.dockActions, client, mainFile: () => session.mainFile(), projectName: project.name,
-    exporter, framed, notify: showMessage, failure: MSG.engineFailed,
+    exporter, framed, notify: showMessage, failure: MSG.engineFailed, preview: view,
   });
 
   status.setText(mainText);
