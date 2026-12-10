@@ -51,8 +51,8 @@ export function decide(base: SyncBase | undefined, local: LocalSide, remote: Rem
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing table test. One `it` per row, named after the row. "Changed" locally means `hash ≠ base.lastSyncedHash`; remotely, `revision ≠ base.remoteRevision`. `sha256` is compared case-insensitively with the local hash. A local `absent` with a base counts as `deleted`; `trashed` and `absent` remotes behave the same.
+- [x] Brief.
+- [x] Write the failing table test. One `it` per row, named after the row. "Changed" locally means `hash ≠ base.lastSyncedHash`; remotely, `revision ≠ base.remoteRevision`. `sha256` is compared case-insensitively with the local hash. A local `absent` with a base counts as `deleted`; `trashed` and `absent` remotes behave the same.
 
   | Base | Local | Remote | Action |
   |---|---|---|---|
@@ -75,9 +75,9 @@ export function decide(base: SyncBase | undefined, local: LocalSide, remote: Rem
   | no | absent | absent or trashed | `none` |
 
   Add one test that `'ABC'` and `'abc'` count as the same sha256.
-- [ ] Run it and see it fail. Implement as a pure function with no imports.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `feat(sync): three-way decision table [M5-T01]`
+- [x] Run it and see it fail. Implement as a pure function with no imports.
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `feat(sync): three-way decision table [M5-T01]`
 
 **Done when:** all 18 tests pass.
 

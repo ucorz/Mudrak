@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-10 M5-T01 — Claude Code / Opus 5.5
+- Done: `decide(base, local, remote)` in `src/sync/decide.ts`, the pure three-way decision of spec §11.4, with the card's 17-row table and the case-insensitive sha256 test. M5 starts on branch `m5-google-drive`, made from `main` at `5d37da2`. M4 is done: the owner committed patches 15–17, tagged `v0.4.0`, merged into `main` and pushed; CI and the deploy passed and the live site serves 0.4.0 (the M4 entries below that say "Not committed" are history). **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m5/01-M5-T01.patch` (on `5d37da2`), message `feat(sync): three-way decision table [M5-T01]`.
+- Files: src/sync/decide.ts, src/sync/decide.test.ts; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (751 passed; 18 new, each failing first against a `decide` with no logic), lint ok, build ok. No page change, so no check:dist or e2e.
+- Decisions: two `M5-T01` lines (a local `deleted` with no record counts as `absent`; a local file with no hash, when content must be compared, gives `compare-content`).
+- Open / next: M5-T02 (Drive client, tier 2).
+
 ## 2026-12-10 M4-T11 — Claude Code / Opus 5.5
 - Done: the M4 release task except its commit and tag, which are the owner's. Palette commands for the M4 features that had none (Quick open…, Find in project…, Show outline, Toggle spellcheck, Show completions); every new M4 shortcut was already in `SHORTCUT_HELP`. Version 0.4.0. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m4/17-M4-T11.patch` (after 16), message `release: v0.4.0 editor power and local folders [M4-T11]`, then `git tag v0.4.0` on that commit.
 - Files: src/app/{shortcut-listener.ts,app-commands.ts}, src/app/editor/{editor.ts,completions.ts}, tests/e2e/{palette.spec.ts,mobile.spec.ts}, package.json, package-lock.json; plan checkboxes, DECISIONS.md, handoff.md.
