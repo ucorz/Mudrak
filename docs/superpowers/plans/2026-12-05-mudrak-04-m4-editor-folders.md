@@ -55,8 +55,8 @@ export function typstCompletions(deps: { files(): string[]; currentFile(): strin
 `PATH_EXT`: `image` → `png jpg jpeg gif svg webp pdf`; `include` and `import` → `typ`; `bibliography` → `bib yml yaml`; `read` → `null`.
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests in `complete-context.test.ts`:
+- [x] Brief.
+- [x] Write the failing tests in `complete-context.test.ts`:
   - `completionContextAt('#image("im', 10, 0)` is `{ kind: 'path', from: 8, prefix: 'im', fn: 'image' }`;
   - `completionContextAt('#include "ch', 12, 50)` is `{ kind: 'path', from: 60, prefix: 'ch', fn: 'include' }`;
   - `completionContextAt('#import "@preview/ce', 20, 100)` is `{ kind: 'package', from: 109, prefix: '@preview/ce' }`;
@@ -68,26 +68,26 @@ export function typstCompletions(deps: { files(): string[]; currentFile(): strin
     - `pathCandidates('', files, 'chapters/a.typ', 'include')` is `['b.typ']` (relative to the file's folder, never the file itself);
     - `pathCandidates('/', files, 'chapters/a.typ', 'image')` is `['/images/x.png']`;
     - `pathCandidates('', files, 'main.typ', 'bibliography')` is `['refs.bib']`.
-- [ ] Run them and see them fail.
-- [ ] Implement. Context rules, checked on the text before the cursor on the current line:
+- [x] Run them and see them fail.
+- [x] Implement. Context rules, checked on the text before the cursor on the current line:
   1. `/#?import\s+"(@preview\/[^"]*)$/` gives `package`;
   2. `/\b(image|read|bibliography)\(\s*"([^"]*)$/` and `/#?(include|import)\s+"([^"]*)$/` give `path`;
   3. `/\bsym\.([A-Za-z0-9.]*)$/` gives `sym`;
   4. anything else gives `none`.
 
   `from` is the absolute position where the prefix starts. Path candidates: with a leading `/`, every matching project path with `/` in front; otherwise paths under the current file's folder, relative to it. Sorted A–Z.
-- [ ] `completions.ts`: one CodeMirror `CompletionSource` that uses the context. Package options come from cached packages (`PackageCache.list()`, as `specString`) and specs already used in the project. Symbol options are left to M4-T02 (`symbols` is optional here).
-- [ ] `snippets.ts`, offered when the context is `none` and the word before the cursor starts a label (use `snippetCompletion` from `@codemirror/autocomplete`):
+- [x] `completions.ts`: one CodeMirror `CompletionSource` that uses the context. Package options come from cached packages (`PackageCache.list()`, as `specString`) and specs already used in the project. Symbol options are left to M4-T02 (`symbols` is optional here).
+- [x] `snippets.ts`, offered when the context is `none` and the word before the cursor starts a label (use `snippetCompletion` from `@codemirror/autocomplete`):
   - `heading`: `= ${title}`
   - `figure`: `#figure(\n  image("${path}"),\n  caption: [${caption}],\n) <${label}>`
   - `table`: `#table(\n  columns: ${2},\n  [${a}], [${b}],\n)`
   - `equation`: `$ ${x} $`
   - `import`: `#import "${path}": ${items}`
   - `show rule`: `#show ${selector}: it => ${it}`
-- [ ] Write `autocomplete.spec.ts`:
+- [x] Write `autocomplete.spec.ts`:
   - `completes image paths`: in the multi-file fixture project, type `#image("` in `main.typ`; the completion list shows `images/fig.svg` and `images/photo.png`; Enter inserts the first.
   - `completes a snippet`: type `fig`, choose `figure`; the editor contains `#figure(`.
-- [ ] Checks (all five). Record, then commit: `feat(editor): path, package and snippet autocomplete [M4-T01]`
+- [x] Checks (all five). Record, then commit: `feat(editor): path, package and snippet autocomplete [M4-T01]`
 
 **Done when:** the tests pass.
 
@@ -112,16 +112,16 @@ export function openSymbolPicker(insert: (text: string) => void): Promise<void>;
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Find the symbol data for the engine's Typst version. Download `https://raw.githubusercontent.com/typst/typst/v${ENGINE.typstVersion}/Cargo.lock` and read the `codex` version (for Typst 0.15.1 it is `0.3.0`). The data is `https://raw.githubusercontent.com/typst/codex/v<codex version>/src/modules/sym.txt`. Record both in `DECISIONS.md`. `scripts/symbols.mjs` does these downloads; CI never runs it.
-- [ ] `parseSymTxt` rules (the format of codex 0.3.0):
+- [x] Brief.
+- [x] Find the symbol data for the engine's Typst version. Download `https://raw.githubusercontent.com/typst/typst/v${ENGINE.typstVersion}/Cargo.lock` and read the `codex` version (for Typst 0.15.1 it is `0.3.0`). The data is `https://raw.githubusercontent.com/typst/codex/v<codex version>/src/modules/sym.txt`. Record both in `DECISIONS.md`. `scripts/symbols.mjs` does these downloads; CI never runs it.
+- [x] `parseSymTxt` rules (the format of codex 0.3.0):
   1. Skip empty lines and lines whose trimmed text starts with `//`. Remove a trailing comment: whitespace followed by `//` to the end of the line.
   2. A line `@deprecated: …` marks the next symbol line as deprecated. Deprecated symbols are left out. A deprecation before a base symbol also drops all its variants.
   3. A line ending in `{` opens a submodule; its name becomes a prefix (`gender {` gives `gender.`). A line `}` closes it.
   4. A line whose trimmed text starts with `.` is a variant: its name is the current base name plus that text (`.r` under `arrow` gives `arrow.r`). Any other line starts a new base symbol: `<name>` or `<name> <value>`.
   5. Only entries with a value are output.
   6. Values: `\u{HEX}` becomes that code point; `\vs{text}` becomes U+FE0E; `\vs{emoji}` becomes U+FE0F; `\vs{N}` becomes U+FE00 + N − 1.
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `scripts/symbols.test.ts`, on the generated `src/app/editor/symbols.json`:
     - it has exactly 1,189 entries;
     - it contains `['arrow.r', '→']`, `['alpha', 'α']`, `['paren.r', ')']`, `['brace.r', '}']`, `['space.nobreak', ' ']`, `['gt.closed', '⊳']`, `['gender.female', '♀︎']`, `['control.dc.one', '␑']`, `['slash', '/']` and `['infinity', '∞']`;
@@ -131,9 +131,9 @@ export function openSymbolPicker(insert: (text: string) => void): Promise<void>;
   - `symbols.spec.ts`:
     - `sym completions`: type `$ sym.arrow.` and the list contains `arrow.r` with its glyph.
     - `symbol picker inserts`: open `dialog-symbols` (palette command "Insert symbol…" if M4-T04 is done, else the editor corner-strip button), search `infinity`, click it; the editor contains `#sym.infinity`.
-- [ ] Run `npm run symbols` to generate `symbols.json`, then run the tests and see them pass. (`symbolInsertText`: inside math, meaning an odd count of `$` not preceded by `\`, or right after `#`, insert `sym.<name>`; otherwise `#sym.<name>`.)
-- [ ] Copy the Apache-2.0 licence text for codex to `public/LICENSES/codex-Apache-2.0.txt`. `symbols.json` loads only through dynamic `import()`.
-- [ ] Checks (all five). Record, then commit: `feat(editor): symbol data, sym completions and symbol picker [M4-T02]`
+- [x] Run `npm run symbols` to generate `symbols.json`, then run the tests and see them pass. (`symbolInsertText`: inside math, meaning an odd count of `$` not preceded by `\`, or right after `#`, insert `sym.<name>`; otherwise `#sym.<name>`.)
+- [x] Copy the Apache-2.0 licence text for codex to `public/LICENSES/codex-Apache-2.0.txt`. `symbols.json` loads only through dynamic `import()`.
+- [x] Checks (all five). Record, then commit: `feat(editor): symbol data, sym completions and symbol picker [M4-T02]`
 
 **Done when:** the tests pass; `symbols.json` is in a lazy chunk.
 
@@ -157,17 +157,17 @@ export function buildOutline(mainFile: string, read: (path: string) => string | 
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `extractHeadings('= Intro\nText\n== Method <m>\n```\n= not a heading\n```\n// = comment\n#heading(level: 3)[Deep]', 'main.typ')` gives `[{ level: 1, text: 'Intro', path: 'main.typ', line: 1 }, { level: 2, text: 'Method', path: 'main.typ', line: 3 }, { level: 3, text: 'Deep', path: 'main.typ', line: 8 }]`;
   - lines inside `/* … */` are skipped;
   - `resolveRelative('x/main.typ', 'chapters/a.typ')` is `'x/chapters/a.typ'`; `resolveRelative('x/main.typ', '/b.typ')` is `'b.typ'`; `resolveRelative('x/main.typ', '../y.typ')` is `'y.typ'`; `resolveRelative('main.typ', '../y.typ')` is `null`;
   - `includeTargets('#include "chapters/a.typ"\n#include "/b.typ"', 'x/main.typ')` is `['x/chapters/a.typ', 'b.typ']`;
   - `buildOutline`: `main.typ` includes `a.typ` and `b.typ`, and `a.typ` includes `main.typ`; the result lists main's headings, then a's, then b's, and ends.
-- [ ] Run them and see them fail. Implement. Headings: a line matching `/^\s*(=+)\s+(.+?)\s*(<[\w:.-]+>)?\s*$/`, or `#heading(` with an optional `level: N` and a `[text]` body (level 1 by default).
-- [ ] Outline view: `explorer-mode-outline` shows the headings indented by level. Clicking one opens the file in a tab and moves the cursor to the line. The outline rebuilds after each compile, from the texts in memory.
-- [ ] `outline.spec.ts`: `outline lists headings across includes` (Thesis template: chapter headings appear in order); `clicking a heading jumps to it` (`status-cursor` shows its line).
-- [ ] Checks (all five). Record, then commit: `feat(explorer): outline from headings across includes [M4-T03]`
+- [x] Run them and see them fail. Implement. Headings: a line matching `/^\s*(=+)\s+(.+?)\s*(<[\w:.-]+>)?\s*$/`, or `#heading(` with an optional `level: N` and a `[text]` body (level 1 by default).
+- [x] Outline view: `explorer-mode-outline` shows the headings indented by level. Clicking one opens the file in a tab and moves the cursor to the line. The outline rebuilds after each compile, from the texts in memory.
+- [x] `outline.spec.ts`: `outline lists headings across includes` (Thesis template: chapter headings appear in order); `clicking a heading jumps to it` (`status-cursor` shows its line).
+- [x] Checks (all five). Record, then commit: `feat(explorer): outline from headings across includes [M4-T03]`
 
 **Done when:** the tests pass.
 
@@ -199,8 +199,8 @@ export function openPalette(mode: 'commands' | 'files' | 'search'): void;   // d
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `fuzzy.test.ts`. The algorithm, case-insensitive and greedy from the left: for each query character, find its next occurrence at index `i`; add 1, plus 5 if `i` directly follows the previous match, plus 3 if `i` is 0 or follows one of `/ . _ -` or a space; no occurrence gives `null`.
     - `fuzzyScore('main', 'main.typ')` is `22`;
     - `fuzzyScore('main', 'chapters/domain.typ')` is `19`;
@@ -213,13 +213,13 @@ export function openPalette(mode: 'commands' | 'files' | 'search'): void;   // d
     - `quick open ranks exact names first`: in a project with `main.typ` and `chapters/domain.typ`, Mod+P, type `main`; the first result is `main.typ`; Enter opens it.
     - `find in project lists hits`: Mod+Shift+F, type `lorem`; results are grouped by file; clicking one moves `status-cursor` to its line.
     - `F1 opens the palette`.
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - The palette dialog (`dialog-palette`): one input, a result list with `role="listbox"`, Up and Down to move, Enter to run, Esc to close. Commands are ranked by `fuzzyScore` on their title; files by `fuzzyScore` on their path; search mode debounces 150 ms and calls `searchProject`.
   - Shortcuts: Mod+Shift+P and F1 (commands), Mod+P (files), Mod+Shift+F (search).
   - Register these commands: Compile now, Export PDF, Export project as zip, New file, New folder, Import files…, Import folder…, Import zip…, Templates…, Settings…, Storage…, Trash…, History of this file…, Toggle Explorer, Make available offline, Copy diagnostic info, and (if M4-T02 is done) Insert symbol…
   - Copy diagnostic info writes `diagnosticInfo(…)` to the clipboard. `lastError` is the last message shown through `MSG.engineFailed`, `MSG.compileTimeout` or a caught error.
-- [ ] Checks (all five). Record, then commit: `feat(app): command palette, quick open and find in project [M4-T04]`
+- [x] Checks (all five). Record, then commit: `feat(app): command palette, quick open and find in project [M4-T04]`
 
 **Done when:** the tests pass; the palette loads lazily.
 
@@ -245,8 +245,8 @@ export const SHORTCUT_HELP: readonly { keys: string; action: string }[];
 New message: `formatFailed: "Couldn't format this file. Fix the errors first."`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Install `@typstyle/typstyle-wasm-bundler@0.15.3`. Its entry file imports the `.wasm` as an ES module, which Vite doesn't support without a plugin. Don't import the entry. Instead:
+- [x] Brief.
+- [x] Install `@typstyle/typstyle-wasm-bundler@0.15.3`. Its entry file imports the `.wasm` as an ES module, which Vite doesn't support without a plugin. Don't import the entry. Instead:
   ```ts
   import wasmUrl from '@typstyle/typstyle-wasm-bundler/typstyle_wasm_bg.wasm?url';
   const glue = await import('@typstyle/typstyle-wasm-bundler/typstyle_wasm_bg.js');
@@ -256,7 +256,7 @@ New message: `formatFailed: "Couldn't format this file. Fix the errors first."`
   // then glue.format(text, { tab_spaces: 2, max_width: 100 })
   ```
   `src/types/typstyle.d.ts` declares the module `@typstyle/typstyle-wasm-bundler/typstyle_wasm_bg.js` with `__wbg_set_wasm(exports: WebAssembly.Exports): void` and `format(text: string, config: { tab_spaces?: number; max_width?: number }): string`. Check these names in `node_modules` first (AGENTS.md §9.7) and record the approach in `DECISIONS.md`.
-- [ ] Write the failing tests:
+- [x] Write the failing tests:
   - `wrap-marks.test.ts`:
     - `toggleMarks('hello world', 6, 11, '*')` is `{ from: 6, to: 11, insert: '*world*', selFrom: 7, selTo: 12 }`;
     - `toggleMarks('hello *world*', 7, 12, '*')` removes the marks: `{ from: 6, to: 13, insert: 'world', selFrom: 6, selTo: 11 }`;
@@ -267,13 +267,13 @@ New message: `formatFailed: "Couldn't format this file. Fix the errors first."`
     - `bold and italic shortcuts`: select a word, press Mod+B; it's wrapped in `*`.
     - `spellcheck setting`: turn on Settings → Editor → Spellcheck; `.cm-content` has `spellcheck="true"`; it persists after a reload.
   - `help.spec.ts`: `#btn-help` is visible and opens `dialog-help`; pressing `?` outside the editor opens it too; the table lists `Mod+Shift+E` and `Alt/Option+Shift+F`; axe is clean with it open.
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - Format (Alt/Option+Shift+F, `btn-format`, palette "Format document"): if the last compile reported an error in this file, or `format` throws, show `MSG.formatFailed` and change nothing. Otherwise replace the whole document in one transaction, then put the cursor back at the same line and column, clamped.
   - Mod+B and Mod+I run `toggleMarks` with `*` and `_`.
   - Settings → Editor section: Spellcheck (`SETTINGS_KEYS.spellcheck`, off by default, through a CodeMirror compartment with `EditorView.contentAttributes`) and Font size (12–20 px, default 14, `SETTINGS_KEYS.fontSize`, through the CSS variable `--editor-font-size`).
   - Help: port gati-chitra's `help.ts` layout. `SHORTCUT_HELP` holds every row of spec §9.6, plus `Mod+Shift+F` (Find in project). Unhide `#btn-help`.
-- [ ] Checks (all five). Record, then commit: `feat(editor): formatter, spellcheck toggle and emphasis shortcuts [M4-T05]`
+- [x] Checks (all five). Record, then commit: `feat(editor): formatter, spellcheck toggle and emphasis shortcuts [M4-T05]`
 
 **Done when:** the tests pass; the formatter's JS and WASM load only on first use.
 
@@ -296,8 +296,8 @@ export function exportPages(opts: { format: 'png' | 'svg'; scale: 1 | 2 | 3; pag
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `export-images.test.ts`:
     - `pageFileName('academic-paper', 0, 12, 'png')` is `'academic-paper-p01.png'`; `pageFileName('academic-paper', 9, 120, 'svg')` is `'academic-paper-p010.svg'`;
     - `clampScale(595.28, 841.89, 2)` is `2`;
@@ -305,10 +305,10 @@ export function exportPages(opts: { format: 'png' | 'svg'; scale: 1 | 2 | 3; pag
   - `export-images.spec.ts`:
     - `exports the current page as PNG`: choose `export-png` at 2×, current page; the download is `academic-paper-p01.png`; it starts with the PNG signature; the width in its IHDR chunk is within 1 of `Math.round(595.28 * PREVIEW.pxPerPt * 2)`.
     - `exports all pages as SVG in a zip`: choose `export-svg`, all pages; the download is `academic-paper-svg.zip`; unzipped with fflate it holds one `.svg` per page; none contains `<script`.
-- [ ] Run them and see them fail.
-- [ ] Implement. SVG comes from `engine.renderPages` (already `js: false`). PNG: put the SVG in a `Blob` of type `image/svg+xml`, load it into an `Image` from an object URL, draw it on a canvas sized `Math.round(widthPt * PREVIEW.pxPerPt * scale)` × the same for the height, take `canvas.toBlob('image/png')`, and revoke the URL. typst.ts stays in the worker. One page gives one file; several pages give `<slug>-png.zip` or `<slug>-svg.zip` through the zip worker. Downloads use `downloadBlob`.
-- [ ] Record in `DECISIONS.md` that PNG is rasterised from the worker's SVG on the page, which spec v3.0 §6.8 describes.
-- [ ] Checks (all five). Record, then commit: `feat(export): PNG and SVG page export [M4-T06]`
+- [x] Run them and see them fail.
+- [x] Implement. SVG comes from `engine.renderPages` (already `js: false`). PNG: put the SVG in a `Blob` of type `image/svg+xml`, load it into an `Image` from an object URL, draw it on a canvas sized `Math.round(widthPt * PREVIEW.pxPerPt * scale)` × the same for the height, take `canvas.toBlob('image/png')`, and revoke the URL. typst.ts stays in the worker. One page gives one file; several pages give `<slug>-png.zip` or `<slug>-svg.zip` through the zip worker. Downloads use `downloadBlob`.
+- [x] Record in `DECISIONS.md` that PNG is rasterised from the worker's SVG on the page, which spec v3.0 §6.8 describes.
+- [x] Checks (all five). Record, then commit: `feat(export): PNG and SVG page export [M4-T06]`
 
 **Done when:** the tests pass.
 
@@ -329,12 +329,12 @@ export function openPresent(engine: Pick<EngineClient, 'renderPages'>, sizes: Pa
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `present-nav.test.ts`: `nextPresentPage(0, 'ArrowRight', 3)` is 1; `nextPresentPage(2, ' ', 3)` is 2; `nextPresentPage(1, 'PageUp', 3)` is 0; `nextPresentPage(1, 'End', 3)` is 2; an unknown key returns the current page.
   - `present.spec.ts`: with the Slides template, `btn-present` opens a full-screen overlay showing page 1; ArrowRight shows page 2; Esc closes it. `btn-invert` toggles the class `pages-inverted` on `preview`, and the choice survives a reload.
-- [ ] Run them and see them fail. Implement. The overlay asks for full screen and still works if `requestFullscreen` rejects. It renders the current page, and the next one ahead of time, through `renderPages`. Inverted pages use `filter: invert(1) hue-rotate(180deg)` on page elements, stored under `SETTINGS_KEYS.invert`. Register the commands "Present" and "Invert pages" if M4-T04 is done.
-- [ ] Checks (all five). Record, then commit: `feat(preview): present mode and inverted pages [M4-T07]`
+- [x] Run them and see them fail. Implement. The overlay asks for full screen and still works if `requestFullscreen` rejects. It renders the current page, and the next one ahead of time, through `renderPages`. Inverted pages use `filter: invert(1) hue-rotate(180deg)` on page elements, stored under `SETTINGS_KEYS.invert`. Register the commands "Present" and "Invert pages" if M4-T04 is done.
+- [x] Checks (all five). Record, then commit: `feat(preview): present mode and inverted pages [M4-T07]`
 
 **Done when:** the tests pass.
 
@@ -363,18 +363,18 @@ New messages:
 - `shareInvalid: "This share link is damaged or too large, so it wasn't opened."`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests (`share.test.ts`; Node has `CompressionStream` with `deflate-raw`):
+- [x] Brief.
+- [x] Write the failing tests (`share.test.ts`; Node has `CompressionStream` with `deflate-raw`):
   - round trip for `= Hello` and for `नमस्ते 😀`;
   - the payload matches `/^[A-Za-z0-9_-]+$/`;
   - `rejects oversized share payloads`: a payload of 32,001 characters fails with `too-long` before any decoding; a payload made in the test by deflating 2 MiB of `a` with `CompressionStream('deflate-raw')` and base64url-encoding it (short, but it inflates past 1 MiB) fails with `too-large`, and decoding stops reading once it passes `LIMITS.shareMaxBytes`;
   - `'!!!'` fails with `invalid`;
   - `readShareHash('#share=abc')` is `'abc'`; `readShareHash('#other')` is `null`;
   - `shareUrl('https://ucorz.github.io/Mudrak/#x', 'abc')` is `'https://ucorz.github.io/Mudrak/#share=abc'`.
-- [ ] Run them and see them fail. Implement. Decoding checks the length first, then base64url, then inflates with `DecompressionStream('deflate-raw')` while counting bytes, then decodes UTF-8 with `fatal: true`.
-- [ ] `share-ui.ts`: `btn-share` in the dock copies `shareUrl(…)` for a single-file project and shows `MSG.shareCopied`; it shows `MSG.shareMultiFile` or `MSG.shareTooLong` otherwise. On startup, if the hash holds `#share=`, decode it and create a project named "Shared document" (origin `'link'`, sync off) with the text as `main.typ`, then clear the hash with `history.replaceState`. On `ShareError`, show `MSG.shareInvalid` and open the last project instead. Register the command "Copy share link" if M4-T04 is done.
-- [ ] Write `share.spec.ts` (Chromium, with clipboard permissions): copy a link from a one-file project; open it in a new page; a project "Shared document" opens with the same text; the address bar has no hash afterwards. Also `damaged link shows a message`: open `./#share=!!!` and see `MSG.shareInvalid`.
-- [ ] Checks (all five). Record, then commit: `feat(share): share links for single-file documents [M4-T08]`
+- [x] Run them and see them fail. Implement. Decoding checks the length first, then base64url, then inflates with `DecompressionStream('deflate-raw')` while counting bytes, then decodes UTF-8 with `fatal: true`.
+- [x] `share-ui.ts`: `btn-share` in the dock copies `shareUrl(…)` for a single-file project and shows `MSG.shareCopied`; it shows `MSG.shareMultiFile` or `MSG.shareTooLong` otherwise. On startup, if the hash holds `#share=`, decode it and create a project named "Shared document" (origin `'link'`, sync off) with the text as `main.typ`, then clear the hash with `history.replaceState`. On `ShareError`, show `MSG.shareInvalid` and open the last project instead. Register the command "Copy share link" if M4-T04 is done.
+- [x] Write `share.spec.ts` (Chromium, with clipboard permissions): copy a link from a one-file project; open it in a new page; a project "Shared document" opens with the same text; the address bar has no hash afterwards. Also `damaged link shows a message`: open `./#share=!!!` and see `MSG.shareInvalid`.
+- [x] Checks (all five). Record, then commit: `feat(share): share links for single-file documents [M4-T08]`
 
 **Done when:** the tests pass; shared projects are never synced.
 
@@ -417,25 +417,25 @@ New messages:
 - `folderGone: "This folder can't be found. It may have been moved or deleted."`
 
 **Steps:**
-- [ ] Brief and scratch plan (a tier-3 task).
-- [ ] Write the failing unit tests:
+- [x] Brief and scratch plan (a tier-3 task).
+- [x] Write the failing unit tests:
   - `folder-scan.test.ts`:
     - `diffScan` with known `{a: (1, 1), b: (1, 1)}` and scanned `{a: (1, 1), b: (2, 5), c: (1, 1)}` gives `{ added: ['c'], removed: [], changed: ['b'] }`; a missing `a` lands in `removed`;
     - `externalChangeAction`: `{ changedOnDisk: false }` gives `none`; `{ changedOnDisk: true, localDirty: false }` gives `reload`; `{ changedOnDisk: true, localDirty: true }` gives `conflict`.
   - `store-router.test.ts` (fake stores record calls): for a project whose `folderFor` returns methods, `writeText`, `listFiles` and `renamePath` go to the folder methods; project methods (`listProjects`, `createProject`, `updateProject`) and every call for other projects go to the IndexedDB store.
-- [ ] Run them and see them fail. Implement them.
-- [ ] Implement `FolderStore`:
+- [x] Run them and see them fail. Implement them.
+- [x] Implement `FolderStore`:
   - The disk holds the content. IndexedDB holds the metadata as `FileEntry` records with neither `text` nor `blob`, so file ids survive renames. It also holds trashed copies (with content) and the known `size` and `lastModified` per path, under the `kv` key `folderScan:<projectId>`.
   - `scan()` walks the folder with the same rules as import: `isIgnoredPath`, `checkPath` and the size limits. Skipped paths aren't shown.
   - `readFile` reads from disk and classifies with `classifyFile`. `writeText` and `writeBinary` write with `createWritable()`, then update `size`, `sha256`, `updatedAt` and the known scan info.
   - `renamePath` copies, then removes the old entry. `trashPath` copies the content into an IndexedDB trash record, then removes the file from disk. `restorePath` writes it back.
-- [ ] Open flow (`src/app/folder-projects.ts`, Chromium only, shown when `'showDirectoryPicker' in window`):
+- [x] Open flow (`src/app/folder-projects.ts`, Chromium only, shown when `'showDirectoryPicker' in window`):
   - `menu-open-folder` calls `showDirectoryPicker({ mode: 'readwrite' })`, stores the handle in the `handles` store, and creates a project with `storage: 'folder'`, `origin: 'folder'` and `folderHandleKey`.
   - On reopen, `queryPermission({ mode: 'readwrite' })`; if it isn't `'granted'`, show `MSG.folderPermission` with a button that calls `requestPermission` from the click.
   - While the project is open: scan on window focus, and every `TIMING.folderPollMs` while the page is visible. For each changed file, apply `externalChangeAction`: reload the tab, or open the conflict dialog with `otherLabel: 'disk'`. Before each write, `isChangedOnDisk` decides whether to write or open the conflict dialog.
-- [ ] The conflict dialog (`dialog-conflicts`, generic, reused in M5-T07): one row per item. Text items get a read-only side-by-side diff (`@codemirror/merge`, lazy). Other items show size and date. Each row has Keep local, Keep <otherLabel> version, Keep both; plus "Apply to all".
-- [ ] Test hook: in e2e mode only, `window.__mudrak.openFolderForTest(handle)` opens a folder project from any directory handle (the tests use an OPFS directory as a stand-in, since Playwright can't drive the folder picker).
-- [ ] Write `live-folder.spec.ts`:
+- [x] The conflict dialog (`dialog-conflicts`, generic, reused in M5-T07): one row per item. Text items get a read-only side-by-side diff (`@codemirror/merge`, lazy). Other items show size and date. Each row has Keep local, Keep <otherLabel> version, Keep both; plus "Apply to all".
+- [x] Test hook: in e2e mode only, `window.__mudrak.openFolderForTest(handle)` opens a folder project from any directory handle (the tests use an OPFS directory as a stand-in, since Playwright can't drive the folder picker).
+- [x] Write `live-folder.spec.ts`:
   - `round-trips edits to disk` (Chromium): create an OPFS folder with `main.typ`, open it through the test hook, type in the editor; within 2 s the OPFS file holds the new text.
   - `reloads an external change` (Chromium): write the OPFS file from the test; trigger a `focus` event; the editor shows the new text.
   - `conflict when both changed` (Chromium): change the OPFS file, then type in the editor before the next scan; `dialog-conflicts` opens with "Keep disk version".
@@ -461,13 +461,13 @@ export function setupFileLaunch(env: { launchQueue?: LaunchQueue; onFiles(files:
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests (`file-launch.test.ts`, with a fake `launchQueue` whose handles return `File` objects):
+- [x] Brief.
+- [x] Write the failing tests (`file-launch.test.ts`, with a fake `launchQueue` whose handles return `File` objects):
   - `routeLaunchedFile('paper.typ')` is `'typ'`; `'Project.ZIP'` is `'zip'`; `'notes.txt'` is `'ignore'`;
   - `setupFileLaunch` passes the launched files to `onFiles`, and does nothing without a `launchQueue`.
-- [ ] Run them and see them fail. Implement. A `.typ` file opens as a new project named after the file (without the extension), with that file as the main file. A `.zip` goes through the zip import as a new project.
-- [ ] Add to the manifest: `"file_handlers": [{ "action": "./", "accept": { "text/plain": [".typ"], "application/zip": [".zip"] } }]`. `check-dist.mjs` checks both extensions are present.
-- [ ] Checks (all five). Record, then commit: `feat(app): open .typ and .zip files from the OS [M4-T10]`
+- [x] Run them and see them fail. Implement. A `.typ` file opens as a new project named after the file (without the extension), with that file as the main file. A `.zip` goes through the zip import as a new project.
+- [x] Add to the manifest: `"file_handlers": [{ "action": "./", "accept": { "text/plain": [".typ"], "application/zip": [".zip"] } }]`. `check-dist.mjs` checks both extensions are present.
+- [x] Checks (all five). Record, then commit: `feat(app): open .typ and .zip files from the OS [M4-T10]`
 
 **Done when:** the tests pass.
 
@@ -478,14 +478,14 @@ export function setupFileLaunch(env: { launchQueue?: LaunchQueue; onFiles(files:
 **Tier:** 2 · **Depends on:** all M4 tasks · **Read:** spec §17 (M4 gates); this file's Review focus
 
 **Steps:**
-- [ ] Brief.
-- [ ] Every M4 feature has a palette command and every new shortcut is in `SHORTCUT_HELP`. Add what's missing, with a test in `palette.spec.ts` that lists the expected command titles.
-- [ ] Run `npm run check:dist`: the initial JS budget is unchanged from M3 (within 2 KB), and every new chunk is under 80 KB gzip.
-- [ ] Run `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix failures with `systematic-debugging`.
-- [ ] Confirm each Review focus item has a passing test; name the tests in `handoff.md`.
+- [x] Brief.
+- [x] Every M4 feature has a palette command and every new shortcut is in `SHORTCUT_HELP`. Add what's missing, with a test in `palette.spec.ts` that lists the expected command titles.
+- [x] Run `npm run check:dist`: the initial JS budget is unchanged from M3 (within 2 KB), and every new chunk is under 80 KB gzip.
+- [x] Run `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix failures with `systematic-debugging`.
+- [x] Confirm each Review focus item has a passing test; name the tests in `handoff.md`.
 - [ ] Get a cross-review of the milestone (index prompt 2.5.1) and fix the findings (2.5.2).
 - [ ] Set `package.json` to version `0.4.0`. Commit: `release: v0.4.0 editor power and local folders [M4-T11]`. Tag it: `git tag v0.4.0`.
-- [ ] Stop and list the owner's manual checks:
+- [x] Stop and list the owner's manual checks:
   - in Chrome on the Mac, open a real Typst folder with "Open local folder…", edit, and confirm the file changes on disk; edit it in another editor and confirm Mudrak reloads it;
   - install Mudrak as an app in Chrome and double-click a `.typ` file to open it;
   - merge, push and check the deploy.

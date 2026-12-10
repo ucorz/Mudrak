@@ -4,6 +4,7 @@ import { MSG } from '../core/messages';
 import type { EngineClient } from '../engine/client';
 import { openMudrakDb } from '../storage/db';
 import { createIdbStore } from '../storage/idb-store';
+import { createPackageCache } from '../storage/packages';
 import { connectProjectEngine } from './project-engine';
 
 // M3-T07: re-opening the project in the engine (after a restart, or a font pack downloaded or removed)
@@ -100,5 +101,21 @@ describe('connectProjectEngine', () => {
     stop = true;
     expect(await projectEngine.compile()).toBeNull();
     expect(guarded).toEqual(['guard', 'compile main.typ', 'guard', 'compile main.typ']);
+  });
+
+  // M4-T01: autocomplete offers the cached packages, then those the project's files name.
+  it('lists cached package specs, then the specs the open files name', async () => {
+    const db = await openMudrakDb(`mudrak-pe-${Math.random()}`);
+    await createPackageCache(db, { blobs: true }).put({ spec: 'preview/cetz/0.4.2', tarGz: new Blob([new Uint8Array([1])]), size: 1, imports: [] }, 1);
+    const texts: Record<string, string> = { 'main.typ': '#import "@preview/hello:0.1.0": *', 'ch.typ': '#import "@preview/cetz:0.4.2"\n#import "@preview/b:1.0.0"' };
+    const projectEngine = connectProjectEngine({
+      db, store: null, projectId: null, notify: () => undefined, warm: () => undefined,
+      engine: { openProject: () => undefined, addPackage: () => undefined, compile: async () => ({ ok: true, ms: 1, pages: [], diagnostics: [], missingPackages: [] }) },
+      offline: { setMissingPackages: () => undefined, app: () => ({ swActive: false, warm: null }) },
+      session: { mainFile: () => 'main.typ', openPath: () => 'main.typ', text: path => texts[path] },
+      flush: async () => undefined, recompile: () => undefined,
+    });
+    await projectEngine.open([{ path: 'main.typ', text: texts['main.typ'] }, { path: 'ch.typ', text: texts['ch.typ'] }, { path: 'a.png', blob: new Blob([]) }]);
+    expect(await projectEngine.packageSpecs()).toEqual(['@preview/cetz:0.4.2', '@preview/hello:0.1.0', '@preview/cetz:0.4.2', '@preview/b:1.0.0']);
   });
 });

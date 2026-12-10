@@ -135,3 +135,14 @@
 .template-card h3 { margin: 0; font-size: var(--font-size-sm); }
 .template-card p { grid-column: 1; margin: 0; color: var(--text-muted); }
 .template-card button { grid-column: 2; grid-row: 1 / span 2; }
+
+/* ---- Outline (M4-T03): headings indented by level ---- */
+.outline-list { display: flex; flex-direction: column; gap: 1px; margin: 0; padding: 4px 6px; list-style: none; }
+.outline-list:empty { display: none; }
+.outline-item {
+  display: block; width: 100%; min-height: 28px; padding: 4px 8px 4px calc(8px + var(--outline-depth, 0) * 14px);
+  border: 0; border-radius: 6px; background: transparent; color: var(--text-main); font: inherit; font-size: var(--font-size-sm);
+  text-align: left; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.outline-item:hover { background: var(--card-background-muted); }
+.outline-item:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: -2px; }

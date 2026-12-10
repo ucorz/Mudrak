@@ -359,7 +359,7 @@ If a name already exists when importing into an existing project, ask: Replace, 
 ### 7.3 "Works offline after loading" (core requirement)
 
 A project is offline-ready when all of these hold:
-- the shell, engine and default-font caches are complete (§8);
+- the shell, engine, default-font and tools caches are complete (§8);
 - every referenced package is in IndexedDB;
 - project fonts are stored.
 
@@ -403,17 +403,18 @@ Every unsupported item is hidden, never shown disabled without explanation.
 | `mudrak-shell-<buildId>` | `index.html`, `404.html`, JS/CSS chunks, icons, manifest, templates, `about.html`, `privacy.html` (never `.wasm`, `fonts/` or `font-packs/`) | At install (small) |
 | `mudrak-engine-<engineId>` | compiler and renderer `.wasm` | At first use (cache-first), and ensured by "warm offline" |
 | `mudrak-fonts-<fontsId>` | default font files and `fonts/manifest.json` | Lazily, and ensured by "warm offline" |
+| `mudrak-tools-<toolsId>` | every other `.wasm`: lazily loaded tools such as the formatter (added 2026-12-09, M4-C1, so a tool update doesn't download the engine again) | At first use, and ensured by "warm offline" |
 
-- The ids are hashes of each list's URLs and file contents, computed at build time. An app deploy changes only `buildId`, so the engine and fonts are reused.
+- The ids are hashes of each list's URLs and file contents, computed at build time. An app deploy changes only `buildId`, so the engine, fonts and tools are reused.
 - **activate:** delete only caches whose name starts with `mudrak-` and isn't current. Never touch other apps' caches on a shared origin.
 - **fetch:**
-  - Same-origin GET inside the scope only. The SW answers only navigations to Mudrak's own `index.html` and URLs in its three cache lists; everything else passes through. Its scope is `/Mudrak/`, so other ucorz apps' URLs never reach it.
+  - Same-origin GET inside the scope only. The SW answers only navigations to Mudrak's own `index.html` and URLs in its four cache lists; everything else passes through. Its scope is `/Mudrak/`, so other ucorz apps' URLs never reach it.
   - Navigations are network-first with a 3 s timeout, falling back to the cached `index.html`.
-  - Everything else in the three caches is cache-first.
+  - Everything else in the four caches is cache-first.
   - Cross-origin requests bypass the SW. Packages and Google responses are data and go to IndexedDB, not Cache Storage.
 - **Messages:**
   - `{ type: 'skipWaiting' }`.
-  - `{ type: 'warmOffline' }`: fetch any missing engine or font URLs (the list is embedded at build) and post `{ type: 'warmProgress', done, total }` to clients.
+  - `{ type: 'warmOffline' }`: fetch any missing engine, font or tool URLs (the list is embedded at build) and post `{ type: 'warmProgress', done, total }` to clients.
 - The SW registers in production only (`?sw=1` turns it on for tests, as in gati-chitra). `sw.js` stays ≤ 6 KB gzip.
 
 ### 8.2 Updates
@@ -847,7 +848,7 @@ Mudrak/                                appProperties tsRole=root
 
 | Budget | Value | Checked by |
 |---|---|---|
-| Initial JS (gzip) | ≤ 150 KB | `check:dist` |
+| Initial JS (gzip) | ≤ 155 KB (150 KB until 2026-12-09; owner's decision, DECISIONS.md M4-B1) | `check:dist` |
 | Any lazy JS chunk (gzip) | ≤ 80 KB | `check:dist` |
 | `engine.worker` JS chunk (gzip, WASM excluded) | ≤ 120 KB | `check:dist` |
 | CSS (gzip) | ≤ 30 KB | `check:dist` |

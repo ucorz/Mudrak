@@ -1,10 +1,42 @@
 import { SETTINGS_KEYS } from '../../core/constants';
+import { editorPrefs, FONT_SIZES, setEditorPrefs } from '../editor/editor-prefs';
 import { getSetting, setSetting } from '../settings';
 import { registerSettingsSection } from './settings';
 
-// The sections every build has: Packages and Storage (M3-T06), and Fonts (M3-T07). Loaded with the
-// dialog, on first use.
+// Spellcheck and font size (M4-T05). The open editor follows each change at once (editor-prefs.ts).
+function renderEditorSection(container: HTMLElement): void {
+  const prefs = editorPrefs();
+  const label = document.createElement('label');
+  label.className = 'settings-switch';
+  const spellcheck = document.createElement('input');
+  spellcheck.type = 'checkbox';
+  spellcheck.setAttribute('role', 'switch');
+  spellcheck.dataset.testid = 'setting-spellcheck';
+  spellcheck.checked = prefs.spellcheck;
+  spellcheck.addEventListener('change', () => setEditorPrefs({ spellcheck: spellcheck.checked }));
+  const text = document.createElement('span');
+  text.textContent = 'Spellcheck';
+  label.append(spellcheck, text);
+  const hint = document.createElement('p');
+  hint.className = 'settings-hint';
+  hint.textContent = "Uses your browser's spellchecker, which doesn't know Typst markup.";
+  const field = document.createElement('label');
+  field.className = 'settings-field';
+  const name = document.createElement('span');
+  name.textContent = 'Font size';
+  const size = document.createElement('select');
+  size.dataset.testid = 'setting-font-size';
+  for (let px = FONT_SIZES.min; px <= FONT_SIZES.max; px += 1) size.add(new Option(`${px} px`, String(px)));
+  size.value = String(prefs.fontSize);
+  size.addEventListener('change', () => setEditorPrefs({ fontSize: Number(size.value) }));
+  field.append(name, size);
+  container.append(label, hint, field);
+}
+
+// The sections every build has: Editor (M4-T05), Packages and Storage (M3-T06), and Fonts (M3-T07).
+// Loaded with the dialog, on first use.
 export function registerDefaultSections(openStorage: (() => void) | undefined, closeSettings: () => void, openFonts?: () => void): void {
+  registerSettingsSection({ id: 'editor', title: 'Editor', render: renderEditorSection });
   registerSettingsSection({
     id: 'packages',
     title: 'Packages',

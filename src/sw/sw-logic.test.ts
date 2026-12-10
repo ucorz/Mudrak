@@ -6,12 +6,15 @@ const lists: CacheLists = {
   shell: ['/Mudrak/', '/Mudrak/index.html', '/Mudrak/assets/index-1.js'],
   engine: ['/Mudrak/assets/typst_ts_web_compiler_bg-x.wasm'],
   fonts: ['/Mudrak/fonts/manifest.json'],
+  tools: ['/Mudrak/assets/typstyle_wasm_bg-y.wasm'],
 };
 const get = (url: string, mode = 'cors') => ({ url, method: 'GET', mode });
 
 describe('cache names', () => {
   it('names each cache after its list id', () => {
-    expect(cacheNamesFor({ buildId: 'b', engineId: 'e', fontsId: 'f' })).toEqual({ shell: 'mudrak-shell-b', engine: 'mudrak-engine-e', fonts: 'mudrak-fonts-f' });
+    expect(cacheNamesFor({ buildId: 'b', engineId: 'e', fontsId: 'f', toolsId: 't' })).toEqual({
+      shell: 'mudrak-shell-b', engine: 'mudrak-engine-e', fonts: 'mudrak-fonts-f', tools: 'mudrak-tools-t',
+    });
   });
 
   it('deletes only old Mudrak caches', () => {
@@ -29,9 +32,10 @@ describe('classifyRequest', () => {
     expect(classifyRequest(get(`${scope}assets/index-1.js`), scope, lists)).toBe('shell');
   });
 
-  it('knows engine and font files', () => {
+  it('knows engine, font and tool files', () => {
     expect(classifyRequest(get(`${scope}assets/typst_ts_web_compiler_bg-x.wasm`), scope, lists)).toBe('engine');
     expect(classifyRequest(get(`${scope}fonts/manifest.json`), scope, lists)).toBe('fonts');
+    expect(classifyRequest(get(`${scope}assets/typstyle_wasm_bg-y.wasm`), scope, lists)).toBe('tools');
   });
 
   it('passes everything else through', () => {
@@ -64,12 +68,13 @@ describe('freshness', () => {
 // WebKit's HTTP cache won't keep the 30 MB compiler, so every visit downloaded it again: the engine
 // and fonts must come from the worker's own caches, each from the cache named after its list.
 describe('cache-first files', () => {
-  const names = cacheNamesFor({ buildId: 'b', engineId: 'e', fontsId: 'f' });
+  const names = cacheNamesFor({ buildId: 'b', engineId: 'e', fontsId: 'f', toolsId: 't' });
 
-  it('serves shell, engine and font files from their own caches', () => {
+  it('serves shell, engine, font and tool files from their own caches', () => {
     expect(cacheNameFor('shell', names)).toBe('mudrak-shell-b');
     expect(cacheNameFor('engine', names)).toBe('mudrak-engine-e');
     expect(cacheNameFor('fonts', names)).toBe('mudrak-fonts-f');
+    expect(cacheNameFor('tools', names)).toBe('mudrak-tools-t');
   });
 
   it('leaves navigations and other requests to their own handling', () => {
@@ -78,7 +83,7 @@ describe('cache-first files', () => {
   });
 
   it('classifies a GET for engine and font files, and passes a POST', () => {
-    const m3Lists: CacheLists = { shell: ['/Mudrak/index.html'], engine: ['/Mudrak/assets/c.wasm'], fonts: ['/Mudrak/fonts/x.otf'] };
+    const m3Lists: CacheLists = { shell: ['/Mudrak/index.html'], engine: ['/Mudrak/assets/c.wasm'], fonts: ['/Mudrak/fonts/x.otf'], tools: [] };
     expect(classifyRequest(get(`${scope}assets/c.wasm`), scope, m3Lists)).toBe('engine');
     expect(classifyRequest(get(`${scope}fonts/x.otf`), scope, m3Lists)).toBe('fonts');
     expect(classifyRequest({ url: `${scope}assets/c.wasm`, method: 'POST', mode: 'cors' }, scope, m3Lists)).toBe('pass');
@@ -103,7 +108,8 @@ describe('cache-first files', () => {
     expect(MISS_REQUEST).toEqual({ cache: 'no-cache' });
   });
 
-  it('keeps the engine and font caches when only the app changes', () => {
-    expect(cachesToDelete(['mudrak-shell-a', 'mudrak-engine-e', 'mudrak-fonts-f'], ['mudrak-shell-b', 'mudrak-engine-e', 'mudrak-fonts-f'])).toEqual(['mudrak-shell-a']);
+  it('keeps the engine, font and tool caches when only the app changes', () => {
+    const kept = ['mudrak-engine-e', 'mudrak-fonts-f', 'mudrak-tools-t'];
+    expect(cachesToDelete(['mudrak-shell-a', ...kept], ['mudrak-shell-b', ...kept])).toEqual(['mudrak-shell-a']);
   });
 });

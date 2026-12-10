@@ -2,8 +2,10 @@ import './preview.css';
 import { PREVIEW, SETTINGS_KEYS } from '../../core/constants';
 import { MSG } from '../../core/messages';
 import { engineErrorText } from '../../core/offline-state';
+import type { PageSize } from '../../core/types';
 import { type CompileResult, type EngineClient, EngineRestartedError } from '../../engine/client';
 import engineSizes from '../../../scripts/engine-sizes.json';
+import { registerCommand } from '../commands';
 import { getJsonSetting, setJsonSetting } from '../settings';
 import { installLinkGuard, LOCATION_EVENT, type PreviewLocation } from './links';
 import { createPageView } from './pages';
@@ -11,6 +13,7 @@ import { fitPageZoom, fitWidthZoom, nextZoom } from './zoom';
 
 export interface PreviewApi {
   show(result: CompileResult): Promise<void>; setZoom(z: number | 'fit-width' | 'fit-page'): void; goToPage(i: number): void; currentPage(): number; engineRestarted(): void;
+  pageSizes(): PageSize[];   // the pages shown, for image export (M4-T06)
   holdPages(): void;   // a watchdog stop: the pages shown stay until the next good document (M3-T08)
 }
 type ZoomMode = number | 'fit-width' | 'fit-page';
@@ -40,6 +43,10 @@ const MARKUP =
   '<div class="preview-float preview-fit" role="group" aria-label="Fit">' +
   button('btn-fit-width', 'Fit width', '<path d="M3 12h18M7 8l-4 4 4 4M17 8l4 4-4 4"/>', ' aria-pressed="false"') +
   button('btn-fit-page', 'Fit page', '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>', ' aria-pressed="false"') +
+  button('btn-present', 'Present', '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>') +
+  '</div>' +
+  '<div class="preview-float preview-invert" role="group" aria-label="Page colours">' +
+  button('btn-invert', 'Invert pages', '<circle cx="12" cy="12" r="9"/><path d="M12 3a9 9 0 0 1 0 18z" fill="currentColor"/>', ' aria-pressed="false"') +
   '</div>' +
   '<div class="preview-float preview-zoom" role="group" aria-label="Zoom">' +
   button('btn-zoom-out', 'Zoom out', '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6"/>') +
@@ -183,6 +190,26 @@ export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMe
   find('btn-next-page').addEventListener('click', () => scrollToPage(current + 1));
   fitWidth.addEventListener('click', () => setZoom('fit-width'));
   fitPage.addEventListener('click', () => setZoom('fit-page'));
+  // Present mode and inverted pages (M4-T07). Present loads on first use; the inversion is a filter
+  // on the pages (spec §6.7), kept as a setting.
+  const pageSizes = () => Array.from({ length: view.pageCount() }, (_, i) => view.pageSize(i)).filter((s): s is PageSize => s !== undefined);
+  const present = () => {
+    const sizes = pageSizes();
+    if (sizes.length > 0) void import('./present').then(m => m.openPresent(engine, sizes, current), () => undefined);
+  };
+  const invertButton = find<HTMLButtonElement>('btn-invert');
+  const setInverted = (on: boolean) => {
+    scroller.classList.toggle('pages-inverted', on);
+    invertButton.setAttribute('aria-pressed', String(on));
+    setJsonSetting(SETTINGS_KEYS.invert, on);
+  };
+  setInverted(getJsonSetting<unknown>(SETTINGS_KEYS.invert, false) === true);
+  // WebKit doesn't focus a clicked button, and present mode gives the focus back to what had it.
+  const presentButton = find<HTMLButtonElement>('btn-present');
+  presentButton.addEventListener('click', () => { presentButton.focus(); present(); });
+  invertButton.addEventListener('click', () => setInverted(!scroller.classList.contains('pages-inverted')));
+  registerCommand({ id: 'present', title: 'Present', run: present });
+  registerCommand({ id: 'invert-pages', title: 'Invert pages', run: () => setInverted(!scroller.classList.contains('pages-inverted')) });
   find('btn-zoom-in').addEventListener('click', () => setZoom(nextZoom(zoom, 1)));
   find('btn-zoom-out').addEventListener('click', () => setZoom(nextZoom(zoom, -1)));
   badge.addEventListener('click', () => el.ownerDocument.getElementById('diagnostics-summary')?.scrollIntoView({ block: 'nearest' }));
@@ -236,6 +263,7 @@ export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMe
     setZoom,
     goToPage: index => scrollToPage(index),
     currentPage: () => current,
+    pageSizes,
     engineRestarted: watchEngine,
     holdPages: () => view.hold(),
   };

@@ -90,11 +90,11 @@ test('emoji pack downloads on request', async ({ page }) => {
 
 test("font packs aren't precached", async ({ request }) => {
   const sw = await (await request.get('sw.js')).text();
-  const json = /\{"shell":\[[^\]]*\],"engine":\[[^\]]*\],"fonts":\[[^\]]*\]\}/.exec(sw)?.[0];
+  const json = /\{"shell":\[[^\]]*\],"engine":\[[^\]]*\],"fonts":\[[^\]]*\],"tools":\[[^\]]*\]\}/.exec(sw)?.[0];
   expect(json, 'the cache lists in sw.js').toBeDefined();
-  const lists = JSON.parse(json ?? '{}') as Record<'shell' | 'engine' | 'fonts', string[]>;
-  for (const name of ['shell', 'engine', 'fonts'] as const) {
-    expect(lists[name].length, name).toBeGreaterThan(0);
+  const lists = JSON.parse(json ?? '{}') as Record<'shell' | 'engine' | 'fonts' | 'tools', string[]>;
+  for (const name of ['shell', 'engine', 'fonts'] as const) expect(lists[name].length, name).toBeGreaterThan(0);
+  for (const name of ['shell', 'engine', 'fonts', 'tools'] as const) {
     expect(lists[name].filter(url => url.includes('font-packs/')), name).toEqual([]);
   }
   // The files are on the site all the same, for the Fonts dialog to fetch.

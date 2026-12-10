@@ -13,6 +13,7 @@ import type { Diagnostic, ProjectId } from '../core/types';
 import { createEngineClient, type EngineClient } from '../engine/client';
 import { isStorageFull } from '../storage/errors';
 import { createChannel } from '../storage/locks';
+import { registerAppCommands } from './app-commands';
 import { createBusyTracker } from './busy';
 import { mountChrome } from './chrome';
 import { createCompileControl } from './compile-control';
@@ -28,7 +29,7 @@ import { mountTabs, type TabsApi } from './editor/tabs';
 import { type LayoutApi, mountLayout } from './layout';
 import { setMessageElement, showMessage } from './message';
 import { type PreviewApi, mountPreview } from './preview/preview';
-import { createAutosave, openForBoot } from './project-loader';
+import { createAutosave, openForBoot, saveOnLeave, takeShareHash } from './project-loader';
 import { connectProjectEngine } from './project-engine';
 import { safeStore, setSetting } from './settings';
 import { listenForShortcuts } from './shortcut-listener';
@@ -104,9 +105,9 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   const { opened, store, askPersistence, openStorage } = storage;
   exposeTestHook({ store });
   const early = await stealIfAsked(saved);
-  // The project used last, or "Academic Paper" on a first visit (spec §9.5). A browser that blocks
-  // IndexedDB still gets the template, unsaved, with a warning.
-  const project = await openForBoot(store, absolute(import.meta.env.BASE_URL));
+  // A share link's document, else the project used last, or "Academic Paper" on a first visit (spec
+  // §9.4, §9.5). A browser that blocks IndexedDB still gets it, unsaved, with a warning.
+  const project = await openForBoot(store, absolute(import.meta.env.BASE_URL), takeShareHash(window));
   if (project.warning) showMessage(project.warning);
   // Another tab editing this project makes this one read-only, with "Edit here instead".
   const lock = await takeProjectLock(project.projectId, early);
@@ -115,6 +116,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   if (!editing && root && project.projectId) showOtherTabBanner(root, project.projectId);
   let lastDiagnostics: Diagnostic[] = [];
   const diagnosticsFor = (path: string) => lastDiagnostics.filter(d => !d.package && d.path === path);
+  let paths = project.files.map(f => f.path);   // the project's files, for path autocomplete
   // The open project: which file is in the editor, the main file, and the latest text of each file.
   // After a file action it brings the engine, the editor and the tree up to date (M2-T07).
   const session = createSession(project, {
@@ -125,6 +127,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     view: {
       showDoc: path => tabs?.showText(path),
       showTree(files, folders, main, open, moved) {
+        paths = files;
         tabs?.sync(files, moved);
         explorer?.show(files, folders, main);
         explorer?.select(tabs?.active() ?? open);
@@ -171,6 +174,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
       autosave.change(text);
     },
     onCursor: (line, col) => status.setCursor(line, col),
+    complete: { files: () => paths, currentFile: () => session.openPath(), packageSpecs: () => projectEngine.packageSpecs() },
     ...(opened && project.projectId && editing ? { onHistory: () => safety?.openHistory(), onDropFiles: dt => projectUi.importDrop?.(dt) } : {}),
     onImage: async file => {
       if (!store || !project.projectId) return null;
@@ -212,8 +216,8 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   // The Explorer with the file and project actions, import, templates and project export.
   const projectUi = mountProjectUi({
     el: ui.explorer, store, projectId: project.projectId, projectName: project.name, editing, session,
-    base: absolute(import.meta.env.BASE_URL), switchTo, flush: () => autosave.flush(), openFile: path => void openFile(path), notify: showMessage, copied: notices.copied, openStorage, offline: projectEngine.offline, engine: projectEngine,
-    shownPath: () => tabs?.active() ?? session.openPath(),
+    base: absolute(import.meta.env.BASE_URL), switchTo, flush: () => autosave.flush(), openFile: (path, line) => void openFile(path, line), notify: showMessage, copied: notices.copied, openStorage, offline: projectEngine.offline, engine: projectEngine,
+    shownPath: () => tabs?.active() ?? session.openPath(), pending: () => autosave.pending(), folders: storage.folders, readOnly: () => editor.setReadOnly(true),
     ...(safety ? { openTrash: safety.openTrash } : {}), busy,
   });
   storage.booted();
@@ -221,9 +225,12 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   const exporter = projectUi.exporter;
   explorer.show(project.files.map(f => f.path), project.folders, session.mainFile());
   explorer.select(session.openPath());
-  async function openFile(path: string): Promise<void> {
+  // A heading in the Outline (M4-T03) or a hit in find in project (M4-T04) opens its file at its place.
+  async function openFile(path: string, line?: number, col = 1): Promise<void> {
     await tabs?.open(path);
-    if (tabs?.active() === session.openPath()) editor.focus();
+    if (tabs?.active() !== session.openPath()) return;
+    if (line) editor.goTo(line, col);
+    else editor.focus();
   }
   let firstPreview = true;
   // After the first successful compile the service worker stores the rest of the engine and fonts
@@ -246,6 +253,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
       }, () => showMessage(engineErrorText(navigator.onLine)));
       if (result.ok) askWarmUp();
       diagnostics?.show(result.diagnostics);
+      explorer?.refreshOutline();
       lastDiagnostics = result.diagnostics;
       editor.setDiagnostics(diagnosticsFor(session.openPath()));
       status.setCompileMs(result.ms);
@@ -254,7 +262,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
 
   const exportPdf = mountPdfExport({
     dockActions: ui.dockActions, client, mainFile: () => session.mainFile(), projectName: project.name,
-    exporter, framed, notify: showMessage, failure: MSG.engineFailed,
+    exporter, framed, notify: showMessage, failure: MSG.engineFailed, preview: view, share: { files: () => paths, text: path => session.text(path) },
   });
 
   status.setText(mainText);
@@ -277,16 +285,12 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     },
     exportPdf: () => void exportPdf(),
   };
-  // A pending save is started when the page is hidden. Saving is asynchronous (the hash comes first),
-  // so a reload or close while one is pending asks first instead of losing the last keystrokes.
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') void autosave.flush();
+  const texts = () => paths.flatMap(path => { const text = session.text(path); return text === undefined ? [] : [{ path, text }]; });
+  registerAppCommands(window, {
+    ...actions, toggleExplorer: ui.toggleExplorer, openHistory: safety ? () => safety.openHistory() : undefined,
+    workspace: { files: () => paths, texts, open: (path, line, col) => void openFile(path, line, col) },
   });
-  window.addEventListener('beforeunload', e => {
-    if (!autosave.pending()) return;
-    void autosave.flush();
-    e.preventDefault();
-  });
+  saveOnLeave(autosave, document, window);
 }
 
 // e2e tests that open their own documents wait for `booted`, so startup can't replace them.

@@ -4,15 +4,19 @@ import type { ProjectId } from '../core/types';
 import { isStorageFull } from '../storage/errors';
 import type { ProjectStore } from '../storage/project-store';
 import type { BusyTracker } from './busy';
+import { registerCommand } from './commands';
 import type { FontsDialogDeps } from './dialogs/fonts';
-import { mountTemplatesDialog } from './dialogs/templates';
+import { lazyOpen } from './lazy';
 import { downloadBlob } from './download';
 import { createProjectExporter, type ProjectExporter } from './export-project';
 import { createFileActions } from './explorer/actions';
+import { type LaunchQueue, setupFileLaunch } from './file-launch';
 import { type ExplorerApi, mountExplorer } from './explorer/explorer';
-import { mountImport } from './import-ui';
+import type { FolderProjects } from './folder-projects';
+import { launchImporter, mountImport } from './import-ui';
 import type { ProjectEngine } from './project-engine';
 import type { ProjectOffline } from './project-offline';
+import { tabStorage } from './read-only';
 import { openSettingsDialog } from './settings-ui';
 import { createUntitled } from './project-loader';
 import type { Session } from './session';
@@ -24,7 +28,7 @@ import type { Session } from './session';
 export interface ProjectUiDeps {
   el: HTMLElement; store: ProjectStore | null; projectId: ProjectId | null; projectName: string; editing: boolean;
   session: Session; base: string;
-  switchTo(id: ProjectId): Promise<void>; flush(): Promise<void>; openFile(path: string): void; notify(text: string): void;
+  switchTo(id: ProjectId): Promise<void>; flush(): Promise<void>; openFile(path: string, line?: number): void; notify(text: string): void;
   shownPath(): string;    // the file in the active tab, text or not
   openStorage?(): void;   // the Storage dialog (M2-T14), from the switcher's "Storage…"
   openTrash?(): void;     // the Trash dialog (M2-T13), from the switcher's "Trash…"
@@ -32,6 +36,9 @@ export interface ProjectUiDeps {
   offline?: ProjectOffline | null;   // packages: download after an import, "Make available offline", the badge (M3-T06)
   copied?(): void;       // the project zip was exported: a safe copy (M3-T09)
   engine?: Pick<ProjectEngine, 'reopen' | 'fontPacks'>;   // fonts: the Fonts dialog stores packs and opens the project again (M3-T07)
+  folders?: FolderProjects | null;   // live local folders: opening one, and watching the open one (M4-T09)
+  pending?(): boolean;               // keystrokes not saved yet: a file changed on disk then needs a choice
+  readOnly?(): void;                 // the open folder can't be read, so the editor takes no typing
 }
 
 // The Fonts dialog (M3-T07) and its download code load on first use, so they stay out of the first download.
@@ -50,7 +57,6 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
   const { store, projectId, session, switchTo, notify } = deps;
   const stored = store && projectId ? { store, projectId } : null;
   let explorer: ExplorerApi | null = null;
-  let templates: { open(): void } | null = null;
   const packs = deps.engine?.fontPacks;
   const openFonts = stored && packs && deps.engine ? fontsOpener({
     packs, base: deps.base, notify, reopen: deps.engine.reopen, ...(deps.busy ? { busy: deps.busy } : {}),
@@ -69,27 +75,50 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
   const exporter = stored ? createProjectExporter({
     ...stored, flush: deps.flush, openPath: deps.shownPath, download: downloadBlob, notify, ...(deps.copied ? { copied: deps.copied } : {}),
   }) : null;
+  const failedToStore = (err: unknown) => notify(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked);
+  const makeOffline = () => void deps.offline?.make().catch(failedToStore);
+  // The Templates dialog loads when first opened (spec §13).
+  const openTemplates = store ? lazyOpen(() => import('./dialogs/templates').then(m => m.mountTemplatesDialog({ base: deps.base, store, switchTo: id => void switchTo(id), notify })), () => notify(MSG.openFailed)) : null;
+  const openSettings = () => openSettingsDialog(deps.openStorage, notify, openFonts);
+  const folders = deps.folders;
+  const openFolder = folders?.canOpen && importer ? () => folders.open(switchTo) : null;
   explorer = mountExplorer(deps.el, {
     projectName: deps.projectName,
     projectId,
     store,
     fileActions,
     importMenu: importer?.menu ?? [],
+    ...(openFolder ? { openFolder } : {}),
     projectMenu: [
       ...(exporter ? [{ label: 'Download project', run: () => void exporter.zip() }] : []),
-      ...(deps.offline && deps.editing ? [{ label: 'Make available offline', run: () => void deps.offline?.make().catch((err: unknown) => notify(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked)) }] : []),
+      ...(deps.offline && deps.editing ? [{ label: 'Make available offline', run: makeOffline }] : []),
     ],
     ...(deps.offline ? { badge: p => deps.offline?.badge(p) ?? Promise.resolve(null) } : {}),
-    ...(store ? { onTemplates: () => (templates ??= mountTemplatesDialog({ base: deps.base, store, switchTo: id => void switchTo(id), notify })).open() } : {}),
+    ...(openTemplates ? { onTemplates: openTemplates } : {}),
     onOpen: deps.openFile,
+    outline: { mainFile: () => session.mainFile(), text: path => session.text(path), jump: (path, line) => deps.openFile(path, line) },
     onSwitch: id => void switchTo(id),
     actions: store ? [{
       id: 'new-project',
       label: 'New project',
-      run: () => void createUntitled(store).then(p => switchTo(p.id), (err: unknown) => notify(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked)),
+      run: () => void createUntitled(store).then(p => switchTo(p.id), failedToStore),
     }, ...(deps.openTrash ? [{ id: 'trash', label: 'Trash…', run: deps.openTrash }] : []),
     ...(deps.openStorage ? [{ id: 'storage', label: 'Storage…', run: deps.openStorage }] : []),
-    { id: 'settings', label: 'Settings…', run: () => openSettingsDialog(deps.openStorage, notify, openFonts) }] : [],
+    { id: 'settings', label: 'Settings…', run: openSettings }] : [],
   });
+  // Files opened from the OS (M4-T10) are imported like any other. Each becomes a new project, which
+  // needs no lock, so a tab that can't edit its project takes them too (M4 review).
+  const launched = importer?.launched ?? (stored ? launchImporter({ ...stored, notify, openProject: id => void switchTo(id), ...(deps.busy ? { busy: deps.busy } : {}) }) : null);
+  if (launched) setupFileLaunch({ launchQueue: (window as { launchQueue?: LaunchQueue }).launchQueue, onFiles: launched, handled: tabStorage() });
+  // The palette's commands (M4-T04) for what this module mounts, under the same conditions.
+  for (const item of importer?.menu ?? []) registerCommand({ id: `import-${item.label.replace('…', '').toLowerCase()}`, title: `Import ${item.label.toLowerCase()}`, run: item.run });
+  if (openTemplates) registerCommand({ id: 'templates', title: 'Templates…', run: openTemplates });
+  if (store) registerCommand({ id: 'settings', title: 'Settings…', run: openSettings });
+  if (store && deps.openStorage) registerCommand({ id: 'storage', title: 'Storage…', run: deps.openStorage });
+  if (store && deps.openTrash) registerCommand({ id: 'trash', title: 'Trash…', run: deps.openTrash });
+  if (exporter) registerCommand({ id: 'export-zip', title: 'Export project as zip', run: () => void exporter.zip() });
+  if (deps.offline && deps.editing) registerCommand({ id: 'make-offline', title: 'Make available offline', run: makeOffline });
+  if (openFolder) registerCommand({ id: 'open-folder', title: 'Open folder (live)…', run: openFolder });
+  folders?.watch({ projectId, editing: deps.editing, session, pending: deps.pending ?? (() => false), switchTo, ...(deps.readOnly ? { readOnly: deps.readOnly } : {}) });
   return { explorer, exporter, importDrop: importer?.drop ?? null };
 }

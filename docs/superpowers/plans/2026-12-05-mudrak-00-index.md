@@ -157,7 +157,7 @@ If a version can't be installed, take the nearest patch release of the same mino
 
 | Item | Limit (gzip) |
 |---|---|
-| Initial JS | ≤ 150 KB |
+| Initial JS | ≤ 155 KB (150 KB until 2026-12-09, owner's decision) |
 | Any lazy JS chunk | ≤ 80 KB |
 | `engine.worker` JS chunk (WASM excluded) | ≤ 120 KB |
 | CSS total | ≤ 30 KB |

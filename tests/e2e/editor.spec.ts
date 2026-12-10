@@ -76,3 +76,20 @@ test('the wrap toggle is remembered', async ({ page }) => {
   await page.reload();
   await expect(page.getByTestId('wrap-toggle').locator('input')).not.toBeChecked();
 });
+
+// M4-H2: the auto-closed pair goes away together, as in CodeMirror's own setup (spec §9.1 auto-close).
+test('Backspace between an auto-closed pair deletes both', async ({ page }) => {
+  await page.goto('./');
+  // Auto-close comes with the language chunk, which is there by the first preview.
+  await expect(firstPage(page)).toBeVisible({ timeout: 60_000 });
+  await openEditorAtEnd(page);
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('x(');
+  await expect(page.locator('.cm-activeLine')).toHaveText('x()');
+  await page.keyboard.press('Backspace');
+  await expect(page.locator('.cm-activeLine')).toHaveText('x');
+  await page.keyboard.type('[');
+  await expect(page.locator('.cm-activeLine')).toHaveText('x[]');
+  await page.keyboard.press('Backspace');
+  await expect(page.locator('.cm-activeLine')).toHaveText('x');
+});

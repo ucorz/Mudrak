@@ -11,7 +11,9 @@ const BASE = (() => {
   return base.endsWith('/') ? base : `${base}/`;
 })();
 const KB = 1024;
-const BUDGET = { initialJs: 150 * KB, lazyChunk: 80 * KB, worker: 120 * KB, css: 30 * KB, sw: 6 * KB, wasmRatio: 1.1 };
+// Initial JS: 150 KB until 2026-12-09, raised to 155 KB by the owner after M4 moved its dialogs out
+// of the first download (DECISIONS.md, M4-B1).
+const BUDGET = { initialJs: 155 * KB, lazyChunk: 80 * KB, worker: 120 * KB, css: 30 * KB, sw: 6 * KB, wasmRatio: 1.1 };
 // Spec §12.2's policy, its lines joined on single spaces (a copy, independent of the build plugin).
 const POLICY = [
   "default-src 'self';",
@@ -114,6 +116,10 @@ const sum = set => [...set].reduce((total, f) => total + gz(f), 0);
 const initialSize = sum(initial);
 const workerSize = sum(worker);
 if (entries.length === 0) fail('index.html has no module script');
+// The formatter loads on first use (M4-T05): none of its code is in the first download.
+for (const file of initial) if (/typstyle/.test(file) || readFileSync(join(DIST, file), 'utf8').includes('__wbg_set_wasm')) fail(`initial JS: ${file} holds the formatter`);
+// So does a live folder's store (M4-T09); only the folder store writes files (`createWritable`).
+for (const file of initial) if (readFileSync(join(DIST, file), 'utf8').includes('createWritable')) fail(`initial JS: ${file} holds the live-folder store`);
 if (initialSize > BUDGET.initialJs) fail(`initial JS is ${kb(initialSize)}, over ${kb(BUDGET.initialJs)}`);
 if (workerSize > BUDGET.worker) fail(`the engine worker JS is ${kb(workerSize)}, over ${kb(BUDGET.worker)}`);
 let largestLazy = 0;
@@ -141,14 +147,14 @@ for (const [name, key] of [['typst_ts_web_compiler_bg', 'compiler'], ['typst_ts_
 
 // The shell list built into sw.js: every URL exists, and none is WASM or a font.
 const sw = existsSync(join(DIST, 'sw.js')) ? readFileSync(join(DIST, 'sw.js'), 'utf8') : '';
-const listsJson = /\{"shell":\[[^\]]*\],"engine":\[[^\]]*\],"fonts":\[[^\]]*\]\}/.exec(sw)?.[0];
+const listsJson = /\{"shell":\[[^\]]*\],"engine":\[[^\]]*\],"fonts":\[[^\]]*\],"tools":\[[^\]]*\]\}/.exec(sw)?.[0];
 if (!listsJson) {
   fail('sw.js has no cache lists');
 } else {
-  const { shell, engine, fonts } = JSON.parse(listsJson);
+  const { shell, engine, fonts, tools } = JSON.parse(listsJson);
   // The engine and font caches hold exactly the two WASM files and the default fonts with their
-  // manifest (spec §8.1), and every URL the warm-up fetches exists.
-  for (const url of [...engine, ...fonts]) {
+  // manifest (spec §8.1), the tools cache only other WASM, and every URL the warm-up fetches exists.
+  for (const url of [...engine, ...fonts, ...tools]) {
     if (!url.startsWith(BASE) || !files.includes(url.slice(BASE.length))) fail(`cache lists: ${url} is not in dist/`);
   }
   const one = re => engine.filter(url => re.test(url.slice(BASE.length))).length === 1;
@@ -156,9 +162,15 @@ if (!listsJson) {
   if (engine.length !== 2 || !both) fail(`engine list: expected one compiler and one renderer WASM, got ${JSON.stringify(engine)}`);
   const expectedFonts = [...FONT_FILES.map(file => `${BASE}fonts/${file}`), `${BASE}fonts/manifest.json`].sort();
   if (JSON.stringify([...fonts].sort()) !== JSON.stringify(expectedFonts)) fail(`fonts list: expected the ${FONT_FILES.length} default fonts and fonts/manifest.json, got ${JSON.stringify(fonts)}`);
-  // The other way round too: every built script, style and asset is in the shell (WASM has its own cache).
+  for (const url of tools) if (!url.endsWith('.wasm') || /\/typst_ts_[^/]*$/.test(url)) fail(`tools list: ${url} is not a tool's WASM`);
+  if (!tools.some(url => /\/typstyle_wasm_bg-[^/]+\.wasm$/.test(url))) fail(`tools list: no formatter WASM (M4-T05), got ${JSON.stringify(tools)}`);
+  // The other way round too: every built script, style and asset is in the shell, and every WASM in
+  // the engine or tools list.
   for (const file of files.filter(f => f.startsWith('assets/') && !f.endsWith('.wasm') && !f.endsWith('.map'))) {
     if (!shell.includes(BASE + file)) fail(`shell list: ${file} is missing`);
+  }
+  for (const file of files.filter(f => f.endsWith('.wasm'))) {
+    if (!engine.includes(BASE + file) && !tools.includes(BASE + file)) fail(`cache lists: ${file} is in neither the engine nor the tools list`);
   }
   for (const url of shell) {
     if (!url.startsWith(BASE)) fail(`shell list: ${url} is outside BASE_PATH`);
@@ -167,6 +179,11 @@ if (!listsJson) {
     if (file.endsWith('.wasm') || /^(fonts|font-packs)\//.test(file)) fail(`shell list: ${url} belongs in the engine or font cache`);
   }
 }
+
+// The OS file handlers (spec §7.2, M4-T10): the installed app opens .typ and .zip files.
+const appManifest = JSON.parse(readFileSync(join(DIST, 'manifest.webmanifest'), 'utf8'));
+const handled = (appManifest.file_handlers ?? []).flatMap(handler => Object.values(handler.accept ?? {}).flat());
+for (const ext of ['.typ', '.zip']) if (!handled.includes(ext)) fail(`manifest: file_handlers don't accept ${ext}`);
 
 console.log(`initial JS ${kb(initialSize)} · worker JS ${kb(workerSize)} · largest lazy chunk ${kb(largestLazy)} · CSS ${kb(cssSize)} · sw.js ${kb(swSize)} (gzip)`);
 if (problems.length > 0) {

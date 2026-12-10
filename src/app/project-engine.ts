@@ -6,6 +6,7 @@ import type { CompileResult, EngineClient } from '../engine/client';
 import { createZipClient, type ZipClient } from '../import/zip-client';
 import type { MudrakSchema } from '../storage/db';
 import { createFontStore, type FontStore } from '../storage/fonts';
+import { scanPackageSpecs, specFromKey, specString } from '../core/packages-scan';
 import { createPackageCache } from '../storage/packages';
 import type { ProjectStore } from '../storage/project-store';
 import type { ProjectId } from '../core/types';
@@ -26,6 +27,7 @@ export interface ProjectEngine {
   offline: ProjectOffline | null;   // packages and offline use of the open project (M3-T06)
   fontPacks: FontStore | null;      // the downloaded font packs (M3-T07)
   reportUnreadable(paths: string[]): void;   // stored files that can't be read: said once per file
+  packageSpecs(): Promise<string[]>;   // for autocomplete (M4-T01): cached packages, and those the files name
 }
 
 export function connectProjectEngine(deps: {
@@ -97,5 +99,12 @@ export function connectProjectEngine(deps: {
     offline,
     fontPacks,
     reportUnreadable,
+    async packageSpecs() {
+      const cached = cache ? await cache.list() : [];
+      return [
+        ...cached.flatMap(entry => { const spec = specFromKey(entry.spec); return spec ? [specString(spec)] : []; }),
+        ...sources().files.flatMap(file => scanPackageSpecs(file.text)),
+      ];
+    },
   };
 }
