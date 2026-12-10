@@ -417,25 +417,25 @@ New messages:
 - `folderGone: "This folder can't be found. It may have been moved or deleted."`
 
 **Steps:**
-- [ ] Brief and scratch plan (a tier-3 task).
-- [ ] Write the failing unit tests:
+- [x] Brief and scratch plan (a tier-3 task).
+- [x] Write the failing unit tests:
   - `folder-scan.test.ts`:
     - `diffScan` with known `{a: (1, 1), b: (1, 1)}` and scanned `{a: (1, 1), b: (2, 5), c: (1, 1)}` gives `{ added: ['c'], removed: [], changed: ['b'] }`; a missing `a` lands in `removed`;
     - `externalChangeAction`: `{ changedOnDisk: false }` gives `none`; `{ changedOnDisk: true, localDirty: false }` gives `reload`; `{ changedOnDisk: true, localDirty: true }` gives `conflict`.
   - `store-router.test.ts` (fake stores record calls): for a project whose `folderFor` returns methods, `writeText`, `listFiles` and `renamePath` go to the folder methods; project methods (`listProjects`, `createProject`, `updateProject`) and every call for other projects go to the IndexedDB store.
-- [ ] Run them and see them fail. Implement them.
-- [ ] Implement `FolderStore`:
+- [x] Run them and see them fail. Implement them.
+- [x] Implement `FolderStore`:
   - The disk holds the content. IndexedDB holds the metadata as `FileEntry` records with neither `text` nor `blob`, so file ids survive renames. It also holds trashed copies (with content) and the known `size` and `lastModified` per path, under the `kv` key `folderScan:<projectId>`.
   - `scan()` walks the folder with the same rules as import: `isIgnoredPath`, `checkPath` and the size limits. Skipped paths aren't shown.
   - `readFile` reads from disk and classifies with `classifyFile`. `writeText` and `writeBinary` write with `createWritable()`, then update `size`, `sha256`, `updatedAt` and the known scan info.
   - `renamePath` copies, then removes the old entry. `trashPath` copies the content into an IndexedDB trash record, then removes the file from disk. `restorePath` writes it back.
-- [ ] Open flow (`src/app/folder-projects.ts`, Chromium only, shown when `'showDirectoryPicker' in window`):
+- [x] Open flow (`src/app/folder-projects.ts`, Chromium only, shown when `'showDirectoryPicker' in window`):
   - `menu-open-folder` calls `showDirectoryPicker({ mode: 'readwrite' })`, stores the handle in the `handles` store, and creates a project with `storage: 'folder'`, `origin: 'folder'` and `folderHandleKey`.
   - On reopen, `queryPermission({ mode: 'readwrite' })`; if it isn't `'granted'`, show `MSG.folderPermission` with a button that calls `requestPermission` from the click.
   - While the project is open: scan on window focus, and every `TIMING.folderPollMs` while the page is visible. For each changed file, apply `externalChangeAction`: reload the tab, or open the conflict dialog with `otherLabel: 'disk'`. Before each write, `isChangedOnDisk` decides whether to write or open the conflict dialog.
-- [ ] The conflict dialog (`dialog-conflicts`, generic, reused in M5-T07): one row per item. Text items get a read-only side-by-side diff (`@codemirror/merge`, lazy). Other items show size and date. Each row has Keep local, Keep <otherLabel> version, Keep both; plus "Apply to all".
-- [ ] Test hook: in e2e mode only, `window.__mudrak.openFolderForTest(handle)` opens a folder project from any directory handle (the tests use an OPFS directory as a stand-in, since Playwright can't drive the folder picker).
-- [ ] Write `live-folder.spec.ts`:
+- [x] The conflict dialog (`dialog-conflicts`, generic, reused in M5-T07): one row per item. Text items get a read-only side-by-side diff (`@codemirror/merge`, lazy). Other items show size and date. Each row has Keep local, Keep <otherLabel> version, Keep both; plus "Apply to all".
+- [x] Test hook: in e2e mode only, `window.__mudrak.openFolderForTest(handle)` opens a folder project from any directory handle (the tests use an OPFS directory as a stand-in, since Playwright can't drive the folder picker).
+- [x] Write `live-folder.spec.ts`:
   - `round-trips edits to disk` (Chromium): create an OPFS folder with `main.typ`, open it through the test hook, type in the editor; within 2 s the OPFS file holds the new text.
   - `reloads an external change` (Chromium): write the OPFS file from the test; trigger a `focus` event; the editor shows the new text.
   - `conflict when both changed` (Chromium): change the OPFS file, then type in the editor before the next scan; `dialog-conflicts` opens with "Keep disk version".

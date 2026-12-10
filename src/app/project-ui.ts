@@ -12,6 +12,7 @@ import { createProjectExporter, type ProjectExporter } from './export-project';
 import { createFileActions } from './explorer/actions';
 import { type LaunchQueue, setupFileLaunch } from './file-launch';
 import { type ExplorerApi, mountExplorer } from './explorer/explorer';
+import type { FolderProjects } from './folder-projects';
 import { mountImport } from './import-ui';
 import type { ProjectEngine } from './project-engine';
 import type { ProjectOffline } from './project-offline';
@@ -34,6 +35,9 @@ export interface ProjectUiDeps {
   offline?: ProjectOffline | null;   // packages: download after an import, "Make available offline", the badge (M3-T06)
   copied?(): void;       // the project zip was exported: a safe copy (M3-T09)
   engine?: Pick<ProjectEngine, 'reopen' | 'fontPacks'>;   // fonts: the Fonts dialog stores packs and opens the project again (M3-T07)
+  folders?: FolderProjects | null;   // live local folders: opening one, and watching the open one (M4-T09)
+  pending?(): boolean;               // keystrokes not saved yet: a file changed on disk then needs a choice
+  readOnly?(): void;                 // the open folder can't be read, so the editor takes no typing
 }
 
 // The Fonts dialog (M3-T07) and its download code load on first use, so they stay out of the first download.
@@ -75,12 +79,15 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
   // The Templates dialog loads when first opened (spec §13).
   const openTemplates = store ? lazyOpen(() => import('./dialogs/templates').then(m => m.mountTemplatesDialog({ base: deps.base, store, switchTo: id => void switchTo(id), notify })), () => notify(MSG.openFailed)) : null;
   const openSettings = () => openSettingsDialog(deps.openStorage, notify, openFonts);
+  const folders = deps.folders;
+  const openFolder = folders?.canOpen && importer ? () => folders.open(switchTo) : null;
   explorer = mountExplorer(deps.el, {
     projectName: deps.projectName,
     projectId,
     store,
     fileActions,
     importMenu: importer?.menu ?? [],
+    ...(openFolder ? { openFolder } : {}),
     projectMenu: [
       ...(exporter ? [{ label: 'Download project', run: () => void exporter.zip() }] : []),
       ...(deps.offline && deps.editing ? [{ label: 'Make available offline', run: makeOffline }] : []),
@@ -108,5 +115,7 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
   if (store && deps.openTrash) registerCommand({ id: 'trash', title: 'Trash…', run: deps.openTrash });
   if (exporter) registerCommand({ id: 'export-zip', title: 'Export project as zip', run: () => void exporter.zip() });
   if (deps.offline && deps.editing) registerCommand({ id: 'make-offline', title: 'Make available offline', run: makeOffline });
+  if (openFolder) registerCommand({ id: 'open-folder', title: 'Open folder (live)…', run: openFolder });
+  folders?.watch({ projectId, editing: deps.editing, session, pending: deps.pending ?? (() => false), switchTo, ...(deps.readOnly ? { readOnly: deps.readOnly } : {}) });
   return { explorer, exporter, importDrop: importer?.drop ?? null };
 }

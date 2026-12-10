@@ -34,8 +34,10 @@ const LATER: Record<string, string> = { sync: 'Google Drive sync arrives in a la
 const button = (id: string, label: string, icon: string) =>
   `<button type="button" class="icon-btn action-btn" data-testid="${id}">${SVG(icon)}<span class="action-label">${label}</span></button>`;
 
-export function mountExplorer(el: HTMLElement, opts: { projectName: string; projectId?: ProjectId | null; store: ProjectStore | null; onOpen(path: string): void; onSwitch(id: ProjectId): void; actions: SwitcherAction[]; fileActions: FileActions | null; importMenu: MenuItem[]; projectMenu: MenuItem[]; onTemplates?(): void; badge?(p: Project): Promise<string | null>; outline?: OutlineSource }): ExplorerApi {
+export function mountExplorer(el: HTMLElement, opts: { projectName: string; projectId?: ProjectId | null; store: ProjectStore | null; onOpen(path: string): void; onSwitch(id: ProjectId): void; actions: SwitcherAction[]; fileActions: FileActions | null; importMenu: MenuItem[]; projectMenu: MenuItem[]; onTemplates?(): void; openFolder?(): void; badge?(p: Project): Promise<string | null>; outline?: OutlineSource }): ExplorerApi {
   const fileOps = opts.fileActions;
+  // A live local folder (M4-T09) is opened from the Import menu, where the browser can (Chromium).
+  const importMenu = opts.openFolder ? [...opts.importMenu, { label: 'Open folder (live)…', testid: 'menu-open-folder', run: opts.openFolder }] : opts.importMenu;
   el.innerHTML =
     '<div class="explorer">' +
     '<div class="explorer-switcher"><div class="switcher-host"></div>' +
@@ -47,7 +49,7 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; proj
     (fileOps ? '<div class="explorer-actions" role="group" aria-label="Files">' +
       button('btn-new-file', 'New file', '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 11v6M9 14h6"/>') +
       button('btn-new-folder', 'New folder', '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10v6M9 13h6"/>') +
-      (opts.importMenu.length ? button('btn-import', 'Import', '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/>') : '') +
+      (importMenu.length ? button('btn-import', 'Import', '<path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/>') : '') +
       (opts.onTemplates ? button('btn-templates', 'Templates', '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>') : '') +
       '</div>' : '') +
     '</div>' +
@@ -157,7 +159,7 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; proj
   importButton?.setAttribute('aria-haspopup', 'menu');
   importButton?.addEventListener('click', () => {
     const box = importButton.getBoundingClientRect();
-    openMenu({ x: box.left, y: box.bottom + 4 }, opts.importMenu, { label: 'Import', returnFocus: importButton });
+    openMenu({ x: box.left, y: box.bottom + 4 }, importMenu, { label: 'Import', returnFocus: importButton });
   });
 
   // The project's own actions, beside the switcher. Rename puts a name field in the switcher's place.

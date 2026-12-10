@@ -43,6 +43,8 @@ export const MSG = {
   shareTooLong: 'This document is too long for a share link. Export it as a zip instead.',
   shareMultiFile: 'Share links work for single-file projects. Export this project as a zip instead.',
   shareInvalid: "This share link is damaged or too large, so it wasn't opened.",
+  folderPermission: 'Mudrak needs permission to open this folder again. Click to allow.',
+  folderGone: "This folder can't be found. It may have been moved or deleted.",
   nameTaken: 'A file or folder with that name already exists.',
   nameInvalid: "That name can't be used. Choose a shorter name without / or \\.",
   skipTooLarge: (limit: string) => `Too large (limit ${limit})`,

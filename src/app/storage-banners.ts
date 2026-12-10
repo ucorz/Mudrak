@@ -3,7 +3,9 @@ import { MSG } from '../core/messages';
 import { type MudrakSchema, openMudrakDbOrFallback } from '../storage/db';
 import { createIdbStore } from '../storage/idb-store';
 import type { ProjectStore } from '../storage/project-store';
+import { createStoreRouter } from '../storage/store-router';
 import { requestPersistence } from '../storage/usage';
+import { type FolderProjects, mountFolderProjects } from './folder-projects';
 import { lazyOpen } from './lazy';
 import { withProjectEvents } from './read-only';
 
@@ -41,23 +43,27 @@ export function persistenceAsker(enabled: boolean): () => void {
 // The page's storage (spec §8.4): IndexedDB, or the same schema in memory with the banner when the
 // browser blocks it; the store, which tells other tabs about project changes and, once the page has
 // booted, asks for persistence after a project is created; and the Storage dialog, built when first
-// opened. Moved out of main.ts to keep it short.
+// opened. A live-folder project's files go to its folder (M4-T09) through the store router. Moved
+// out of main.ts to keep it short.
 export async function openProjectStorage(opts: { root: HTMLElement | null; notify(text: string): void; projectsChanged(): void }): Promise<{
-  opened: { db: IDBPDatabase<MudrakSchema>; persistent: boolean } | null; store: ProjectStore | null;
+  opened: { db: IDBPDatabase<MudrakSchema>; persistent: boolean } | null; store: ProjectStore | null; folders: FolderProjects | null;
   askPersistence(): void; openStorage: (() => void) | undefined; setCanWrite(on: boolean): void; booted(): void;
 }> {
   const opened = await openMudrakDbOrFallback().catch(() => null);
   let isBooted = false;
   let canWrite = false;   // this tab edits the project; a read-only tab can't empty Trash
   const askPersistence = persistenceAsker(opened?.persistent === true);
-  const store = opened ? withProjectEvents(createIdbStore(opened.db), () => {
+  const changed = () => {
     opts.projectsChanged();
     if (isBooted) askPersistence();
-  }) : null;
+  };
+  const idb = opened ? createIdbStore(opened.db) : null;
+  const folders = opened && idb ? await mountFolderProjects({ db: opened.db, idb, root: opts.root, notify: opts.notify, changed }).catch(() => null) : null;
+  const store = idb ? withProjectEvents(folders ? createStoreRouter(idb, folders.folderFor) : idb, changed) : null;
   // The dialog loads when first opened (spec §13).
   const openStorage = opened && store
     ? lazyOpen(() => import('./dialogs/storage').then(m => m.mountStorageDialog({ db: opened.db, store, inMemory: !opened.persistent, notify: opts.notify, canEmptyTrash: () => canWrite })), () => opts.notify(MSG.openFailed))
     : undefined;
   if (opened && !opened.persistent && opts.root && openStorage) showStorageBanner(opts.root, openStorage);
-  return { opened, store, askPersistence, openStorage, setCanWrite: on => { canWrite = on; }, booted: () => { isBooted = true; } };
+  return { opened, store, folders, askPersistence, openStorage, setCanWrite: on => { canWrite = on; }, booted: () => { isBooted = true; } };
 }

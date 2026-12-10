@@ -118,6 +118,8 @@ const workerSize = sum(worker);
 if (entries.length === 0) fail('index.html has no module script');
 // The formatter loads on first use (M4-T05): none of its code is in the first download.
 for (const file of initial) if (/typstyle/.test(file) || readFileSync(join(DIST, file), 'utf8').includes('__wbg_set_wasm')) fail(`initial JS: ${file} holds the formatter`);
+// So does a live folder's store (M4-T09); only the folder store writes files (`createWritable`).
+for (const file of initial) if (readFileSync(join(DIST, file), 'utf8').includes('createWritable')) fail(`initial JS: ${file} holds the live-folder store`);
 if (initialSize > BUDGET.initialJs) fail(`initial JS is ${kb(initialSize)}, over ${kb(BUDGET.initialJs)}`);
 if (workerSize > BUDGET.worker) fail(`the engine worker JS is ${kb(workerSize)}, over ${kb(BUDGET.worker)}`);
 let largestLazy = 0;

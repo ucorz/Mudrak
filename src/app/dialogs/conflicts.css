@@ -1,0 +1,13 @@
+/* ---- Conflicts (M4-T09, spec §11.4): the dialog scrolls as a whole, so nothing inside it is a
+   scroll region of its own, and each row's choices come before its diff. ---- */
+.conflicts-dialog { width: min(960px, 94vw); }
+.conflicts-intro { margin: 0; }
+.conflicts-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 16px; }
+.conflict-row { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.conflict-row p { margin: 0; }
+.conflict-path { font-weight: 700; overflow-wrap: anywhere; color: var(--text-main); }
+.conflict-kind, .conflict-meta { color: var(--text-muted); }
+.conflict-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.conflict-actions [aria-pressed="true"] { border-color: var(--focus-ring); background: color-mix(in srgb, var(--focus-ring) 14%, transparent); }
+.conflict-diff { min-width: 0; border: 1px solid var(--line); border-radius: 8px; }
+.conflicts-all { display: flex; align-items: center; gap: 6px; }
