@@ -46,9 +46,11 @@ export function mountPdfExport(deps: {
     const sizes = deps.preview.pageSizes();
     if (deps.framed || sizes.length === 0) return;
     const pages = which === 'all' ? sizes.map((_, i) => i) : [Math.min(deps.preview.currentPage(), sizes.length - 1)];
+    // A chunk that can't load (offline before it was cached) says so, not the browser's import error.
+    const loaded = await import('./export-images').catch(() => null);
+    if (!loaded) return deps.notify(MSG.openFailed);
     try {
-      const { exportPages } = await import('./export-images');
-      const out = await exportPages({ format, scale, pages, slug: slugify(deps.projectName), sizes }, { engine: deps.client, zip: (zip ??= createZipClient()) });
+      const out = await loaded.exportPages({ format, scale, pages, slug: slugify(deps.projectName), sizes }, { engine: deps.client, zip: (zip ??= createZipClient()) });
       downloadBlob(new Blob([out.blob], { type: 'application/octet-stream' }), out.name);
     } catch (err) {
       deps.notify(exportFailureText(err, deps.failure));

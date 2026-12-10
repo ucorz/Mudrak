@@ -28,6 +28,10 @@ export function openPresent(engine: Pick<EngineClient, 'renderPages'>, sizes: Pa
   step.setAttribute('aria-live', 'polite');
   overlay.append(image, step);
   document.body.append(overlay);
+  // Full screen keeps the focus in the overlay. Without it (refused, or an embed that doesn't allow it)
+  // Tab would reach the page behind and Enter its buttons, so that page is inert until this closes.
+  const behind = [...document.body.children].filter((el): el is HTMLElement => el instanceof HTMLElement && el !== overlay && !el.inert);
+  for (const el of behind) el.inert = true;
 
   const urls = new Map<number, Promise<string>>();
   const urlFor = (index: number) => {
@@ -72,6 +76,7 @@ export function openPresent(engine: Pick<EngineClient, 'renderPages'>, sizes: Pa
     document.removeEventListener('fullscreenchange', onFullscreen);
     if (document.fullscreenElement === overlay) void document.exitFullscreen().catch(() => undefined);
     overlay.remove();
+    for (const el of behind) el.inert = false;
     for (const url of urls.values()) void url.then(u => URL.revokeObjectURL(u), () => undefined);
     returnFocus?.focus();
   }

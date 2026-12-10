@@ -2,8 +2,9 @@ import { readFileSync } from 'node:fs';
 import type { Page } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { PREVIEW } from '../../src/core/constants';
+import { MSG } from '../../src/core/messages';
 import { expect, test } from '../support/csp';
-import { recordDownloadTypes } from '../support/projects';
+import { openWith, recordDownloadTypes } from '../support/projects';
 
 // PNG and SVG page export (spec §6.8, M4-T06). A fresh context opens the Academic Paper template.
 test.describe.configure({ timeout: 120_000 });
@@ -54,4 +55,39 @@ test('exports all pages as SVG in a zip', async ({ page }) => {
     expect(svg).toContain('<svg');
     expect(svg).not.toContain('<script');
   }
+});
+
+// Review focus 4 end to end (M4 review): at 3× this page would be 20,000 px wide, past the 16,384 px a
+// canvas side may have, so the PNG comes out as wide as a canvas allows.
+test('a page too wide for a canvas exports at the widest allowed', async ({ page }) => {
+  await openWith(page, { 'main.typ': '#set page(width: 5000pt, height: 100pt)\nWide' });
+  await expect(page.locator('[data-testid="page"] svg').first()).toBeVisible({ timeout: 60_000 });
+  await choose(page, '3', 'current');
+  const downloading = page.waitForEvent('download');
+  await page.getByTestId('export-png').click();
+  const bytes = readFileSync(await (await downloading).path());
+  expect(bytes.subarray(12, 16).toString('latin1')).toBe('IHDR');
+  expect(bytes.readUInt32BE(16)).toBeLessThanOrEqual(16_384);
+  expect(bytes.readUInt32BE(16)).toBeGreaterThan(16_000);
+});
+
+// M4 review: a failure is told in Mudrak's own words (MSG), not the browser's.
+test("a page the browser can't draw as a PNG says so", async ({ page }) => {
+  await ready(page);
+  await page.evaluate(() => { HTMLImageElement.prototype.decode = () => Promise.reject(new DOMException('The source image cannot be decoded.', 'EncodingError')); });
+  await choose(page, '1', 'current');
+  await page.getByTestId('export-png').click();
+  await expect(page.getByTestId('dock-message')).toHaveText(MSG.imageExportFailed);
+});
+
+test.describe('without the service worker', () => {
+  // The worker would serve the chunk from its cache; without it the request can be made to fail.
+  test.use({ serviceWorkers: 'block' });
+  test("image export that can't load says so", async ({ page }) => {
+    await page.route(/export-images-[\w-]+\.js$/, route => route.abort());
+    await ready(page);
+    await choose(page, '1', 'current');
+    await page.getByTestId('export-png').click();
+    await expect(page.getByTestId('dock-message')).toHaveText(MSG.openFailed);
+  });
 });

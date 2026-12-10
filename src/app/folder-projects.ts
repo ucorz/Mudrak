@@ -4,6 +4,7 @@ import { MSG } from '../core/messages';
 import type { FileEntry, ProjectId } from '../core/types';
 import type { MudrakSchema } from '../storage/db';
 import type { FileMethods } from '../storage/folder-store';
+import { isStorageFull } from '../storage/errors';
 import type { ProjectStore } from '../storage/project-store';
 import type { FolderGuard, FolderSession } from './folder-watch';
 import { setSetting } from './settings';
@@ -71,7 +72,7 @@ export async function mountFolderProjects(deps: {
     if (!code) return { kind: 'failed' };
     const [{ createFolderStore }, { guardFolder }] = code;
     const guard = guardFolder(createFolderStore(projectId, handle, db), {
-      db, projectId, lost: kind => showBlocked(projectId, kind === 'gone' ? { kind } : { kind, handle }),
+      db, projectId, lost: kind => showBlocked(projectId, kind === 'gone' ? { kind } : { kind, handle }), notify: deps.notify,
     });
     return { kind: 'open', guard };
   }
@@ -160,7 +161,9 @@ export async function mountFolderProjects(deps: {
       const picking = window.showDirectoryPicker({ mode: 'readwrite' });
       void picking.then(create).then(switchTo, (err: unknown) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        deps.notify(err instanceof Error ? err.message : MSG.openFailed);
+        // In Mudrak's words, not the browser's or the database's (M4 review). Telling a folder that went
+        // missing apart would need the disk code, which loads only with a folder project.
+        deps.notify(isStorageFull(err) ? MSG.storageFull : MSG.folderOpenFailed);
       });
     },
     // Only the tab that edits the project scans the folder and writes to it.

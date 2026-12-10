@@ -18,3 +18,13 @@ export function fuzzyScore(query: string, target: string): number | null {
   }
   return score;
 }
+
+// Quick open's score for a path (M4 review): the better of the whole path and its file name. Scanning
+// the path alone takes a folder's letters first, so `main` found `examples/main.typ` worse (14) than
+// `chapters/domain.typ` (19).
+export function pathScore(query: string, path: string): number | null {
+  const whole = fuzzyScore(query, path);
+  const name = fuzzyScore(query, path.slice(path.lastIndexOf('/') + 1));
+  if (whole === null) return name;
+  return name === null ? whole : Math.max(whole, name);
+}

@@ -13,9 +13,10 @@ import { createFileActions } from './explorer/actions';
 import { type LaunchQueue, setupFileLaunch } from './file-launch';
 import { type ExplorerApi, mountExplorer } from './explorer/explorer';
 import type { FolderProjects } from './folder-projects';
-import { mountImport } from './import-ui';
+import { launchImporter, mountImport } from './import-ui';
 import type { ProjectEngine } from './project-engine';
 import type { ProjectOffline } from './project-offline';
+import { tabStorage } from './read-only';
 import { openSettingsDialog } from './settings-ui';
 import { createUntitled } from './project-loader';
 import type { Session } from './session';
@@ -105,8 +106,10 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
     ...(deps.openStorage ? [{ id: 'storage', label: 'Storage…', run: deps.openStorage }] : []),
     { id: 'settings', label: 'Settings…', run: openSettings }] : [],
   });
-  // Files opened from the OS (M4-T10) are imported like any other, in a tab that can edit.
-  if (importer) setupFileLaunch({ launchQueue: (window as { launchQueue?: LaunchQueue }).launchQueue, onFiles: importer.launched });
+  // Files opened from the OS (M4-T10) are imported like any other. Each becomes a new project, which
+  // needs no lock, so a tab that can't edit its project takes them too (M4 review).
+  const launched = importer?.launched ?? (stored ? launchImporter({ ...stored, notify, openProject: id => void switchTo(id), ...(deps.busy ? { busy: deps.busy } : {}) }) : null);
+  if (launched) setupFileLaunch({ launchQueue: (window as { launchQueue?: LaunchQueue }).launchQueue, onFiles: launched, handled: tabStorage() });
   // The palette's commands (M4-T04) for what this module mounts, under the same conditions.
   for (const item of importer?.menu ?? []) registerCommand({ id: `import-${item.label.replace('…', '').toLowerCase()}`, title: `Import ${item.label.toLowerCase()}`, run: item.run });
   if (openTemplates) registerCommand({ id: 'templates', title: 'Templates…', run: openTemplates });

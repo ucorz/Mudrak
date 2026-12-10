@@ -15,7 +15,8 @@ import { setSetting } from './settings';
 const STEAL_KEY = 'mudrak:steal';
 const SAVE_WAIT_MS = 2000;
 
-function tabStorage(): Storage | null {
+// The tab's own sessionStorage, or null where the browser refuses it. Also keeps the launch record (M4 review).
+export function tabStorage(): Storage | null {
   try {
     return window.sessionStorage;
   } catch {

@@ -1,4 +1,5 @@
 import { PREVIEW } from '../core/constants';
+import { MSG } from '../core/messages';
 import type { PageSize } from '../core/types';
 import type { EngineClient } from '../engine/client';
 import type { ZipClient } from '../import/zip-client';
@@ -33,6 +34,7 @@ export function withoutSelectionLayer(svg: string): string {
 }
 
 // The page is drawn on white, as Typst's own PNG export does for a page without a fill of its own.
+// A browser that can't draw or encode it gets Mudrak's message, not its own (M4 review).
 export async function rasterizeSvg(svg: string, widthPt: number, heightPt: number, scale: number): Promise<Blob> {
   const s = clampScale(widthPt, heightPt, scale);
   const width = Math.round(widthPt * PREVIEW.pxPerPt * s);
@@ -41,17 +43,17 @@ export async function rasterizeSvg(svg: string, widthPt: number, heightPt: numbe
   try {
     const image = new Image();
     image.src = url;
-    await image.decode();
+    await image.decode().catch(() => { throw new Error(MSG.imageExportFailed); });
     const canvas = document.createElement('canvas');
     canvas.width = width;
     canvas.height = height;
     const context = canvas.getContext('2d');
-    if (!context) throw new Error('This browser could not draw the page.');
+    if (!context) throw new Error(MSG.imageExportFailed);
     context.fillStyle = '#ffffff';
     context.fillRect(0, 0, width, height);
     context.drawImage(image, 0, 0, width, height);
     return await new Promise<Blob>((resolve, reject) => {
-      canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error('This browser could not make the PNG.'))), 'image/png');
+      canvas.toBlob(blob => (blob ? resolve(blob) : reject(new Error(MSG.imageExportFailed))), 'image/png');
     });
   } finally {
     URL.revokeObjectURL(url);

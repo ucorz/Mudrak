@@ -48,6 +48,18 @@ test('format failure keeps the text', async ({ page }) => {
   expect(await lines(page)).toEqual(['#let x = (']);
 });
 
+// Review focus 3, the other branch (M4 review): with no compile to report errors first, typstyle itself
+// refuses the text. The engine's WASM never arrives, so no compile runs.
+test('format failure keeps the text when typstyle refuses it', async ({ page }) => {
+  await page.route('**/typst_ts_web_compiler_bg*.wasm', route => route.abort());
+  await openWith(page, { 'main.typ': '#let x = (' });
+  await page.getByTestId('editor').click();
+  await page.keyboard.press('Alt+Shift+F');
+  await expect(page.getByTestId('dock-message')).toHaveText(MSG.formatFailed);
+  expect(await lines(page)).toEqual(['#let x = (']);
+  await expect(page.getByTestId('diagnostics-summary')).not.toHaveText(/error/);
+});
+
 test('bold and italic shortcuts', async ({ page }) => {
   await openWith(page, { 'main.typ': 'hello world' });
   await page.getByTestId('editor').click();

@@ -40,6 +40,34 @@ test('quick open ranks exact names first', async ({ page }) => {
   await expect(activeTab(page)).toHaveAttribute('data-path', 'main.typ');
 });
 
+// M4 review: the file name counts, so an exact name in a folder beats a shorter path that only
+// contains the letters (Review focus 5; the list is sorted by length before ranking).
+test('quick open ranks a nested exact name above a fuzzy match', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Main', 'a/domain.typ': '= Domain', 'examples/main.typ': '= Example' });
+  await press(page, 'ControlOrMeta+P');
+  await page.keyboard.type('main');
+  await expect(options(page)).toHaveText(['main.typ', 'examples/main.typ', 'a/domain.typ']);
+});
+
+// M4 review: the palette doesn't open over another dialog, such as the conflict dialog, which waits for
+// an answer before a save. The palette is loaded first, so it would open at once; had it opened over
+// Help, Escape would close the palette and leave Help open.
+test('palette shortcuts do nothing while another dialog is open', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Main' });
+  await press(page, 'F1');
+  await page.keyboard.press('Escape');
+  await expect(palette(page)).toBeHidden();
+  const help = page.getByTestId('dialog-help');
+  for (const keys of ['F1', 'ControlOrMeta+Shift+P', 'ControlOrMeta+P', 'ControlOrMeta+Shift+F']) {
+    await page.locator('#btn-help').click();
+    await expect(help).toBeVisible();
+    await page.keyboard.press(keys);
+    await page.keyboard.press('Escape');
+    await expect(help, keys).toBeHidden();
+    await expect(palette(page), keys).toBeHidden();
+  }
+});
+
 test('find in project lists hits', async ({ page }) => {
   await openWith(page, { 'main.typ': '= Main\nLorem here', 'notes.typ': 'one\ntwo\nlorem ipsum' });
   await press(page, 'ControlOrMeta+Shift+F');

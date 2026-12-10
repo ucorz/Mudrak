@@ -14,10 +14,33 @@ export function routeLaunchedFile(name: string): 'typ' | 'zip' | 'ignore' {
   return 'ignore';
 }
 
-export function setupFileLaunch(env: { launchQueue?: LaunchQueue; onFiles(files: File[]): void }): void {
+// Chromium has sent a window's last launch again whenever the window reloads (a blink-dev PSA of
+// February 2026 proposes to stop; which version does isn't known). A launched file opens by reloading
+// into its new project, so without a record it would be imported again at every reload. The record is
+// the window's own (sessionStorage), and a launch from the OS opens a new window (the manifest asks for
+// no other `launch_handler`), so the same files arriving here again can only be a resend.
+export type LaunchRecord = Pick<Storage, 'getItem' | 'setItem'>;
+const HANDLED_KEY = 'mudrak:launched';
+
+function launchKey(files: File[]): string {
+  return JSON.stringify(files.map(f => [f.name, f.size, f.lastModified]));
+}
+
+// The record is only a guard: storage that refuses (blocked, or full) lets the launch through.
+function alreadyHandled(handled: LaunchRecord | null | undefined, key: string): boolean {
+  try {
+    if (handled?.getItem(HANDLED_KEY) === key) return true;
+    handled?.setItem(HANDLED_KEY, key);
+  } catch {
+    return false;
+  }
+  return false;
+}
+
+export function setupFileLaunch(env: { launchQueue?: LaunchQueue; onFiles(files: File[]): void; handled?: LaunchRecord | null }): void {
   env.launchQueue?.setConsumer(async params => {
     const files = await Promise.all((params.files ?? []).map(handle => handle.getFile().catch(() => null)));
     const read = files.filter((f): f is File => f !== null);
-    if (read.length > 0) env.onFiles(read);
+    if (read.length > 0 && !alreadyHandled(env.handled, launchKey(read))) env.onFiles(read);
   });
 }

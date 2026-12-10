@@ -31,6 +31,34 @@ test('present mode shows one page at a time', async ({ page }) => {
   await expect(page.getByTestId('btn-present')).toBeFocused();
 });
 
+// M4 review: the page behind Present mode takes no focus, so Tab and Enter can't reach its buttons,
+// and the palette doesn't open over it. Leaving gives the page back as it was. Full screen alone keeps
+// the focus in the overlay in all three browsers, so the browser refuses it here, as an embed without
+// allowfullscreen does. The palette is loaded first, so it would open at once.
+test('present mode keeps the keyboard to itself without full screen', async ({ page }) => {
+  await page.addInitScript(() => { Element.prototype.requestFullscreen = () => Promise.reject(new TypeError('Full screen refused')); });
+  await openSlides(page);
+  await page.keyboard.press('F1');
+  await expect(page.getByTestId('dialog-palette').getByRole('combobox')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.getByTestId('btn-present').click();
+  await expect(overlay(page)).toBeVisible();
+  const outside = () => page.evaluate(() => {
+    const active = document.activeElement;
+    return active !== null && active !== document.body && active.closest('.present-overlay') === null;
+  });
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('Tab');
+    expect(await outside(), `Tab ${i + 1}`).toBe(false);
+  }
+  await page.keyboard.press('F1');
+  await expect(page.getByTestId('dialog-palette')).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(overlay(page)).toHaveCount(0);
+  await expect(page.locator('[inert]')).toHaveCount(0);
+  await expect(page.getByTestId('btn-present')).toBeFocused();
+});
+
 test('invert pages toggles and survives a reload', async ({ page }) => {
   await openSlides(page);
   const preview = page.getByTestId('preview');

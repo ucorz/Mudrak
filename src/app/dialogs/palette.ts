@@ -1,10 +1,10 @@
 import './palette.css';
-import { fuzzyScore } from '../../core/fuzzy';
+import { fuzzyScore, pathScore } from '../../core/fuzzy';
 import { type SearchHit, searchProject } from '../../core/search';
 import { listCommands, workspace } from '../commands';
 
 // The palette (spec §9.2, M4-T04): one dialog with three modes. Commands are ranked by fuzzyScore on
-// their titles, files on their paths, and find in project runs searchProject 150 ms after the last
+// their titles, files by pathScore (the path or its file name, whichever scores better), and find in project runs searchProject 150 ms after the last
 // keystroke, with the hits grouped by file. Up and Down move, Enter runs, Esc closes; a click runs
 // too. The dialog closes before an action runs, so an action may open a dialog of its own.
 
@@ -22,9 +22,9 @@ const MAC = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator
 const keys = (shortcut: string) => shortcut.replace('Mod', MAC ? '⌘' : 'Ctrl');
 
 // Best score first; ties keep the given order.
-function ranked<T>(items: T[], query: string, text: (item: T) => string): T[] {
+function ranked<T>(items: T[], score: (item: T) => number | null): T[] {
   return items
-    .map((item, i) => ({ item, i, score: fuzzyScore(query, text(item)) }))
+    .map((item, i) => ({ item, i, score: score(item) }))
     .filter((r): r is { item: T; i: number; score: number } => r.score !== null)
     .sort((a, b) => b.score - a.score || a.i - b.i)
     .map(r => r.item);
@@ -105,10 +105,10 @@ function build() {
     let shown: HTMLElement[] = [];
     let note = '';
     if (mode === 'commands') {
-      shown = ranked(listCommands(), query, c => c.title).map(c => option({ label: c.title, ...(c.shortcut ? { detail: keys(c.shortcut) } : {}), run: () => void c.run() }));
+      shown = ranked(listCommands(), c => fuzzyScore(query, c.title)).map(c => option({ label: c.title, ...(c.shortcut ? { detail: keys(c.shortcut) } : {}), run: () => void c.run() }));
     } else if (mode === 'files') {
       const files = ws ? [...ws.files()].sort((a, b) => a.length - b.length || (a < b ? -1 : 1)) : [];
-      shown = ranked(files, query, f => f).slice(0, MAX_FILES).map(path => option({ label: path, run: () => ws?.open(path) }));
+      shown = ranked(files, f => pathScore(query, f)).slice(0, MAX_FILES).map(path => option({ label: path, run: () => ws?.open(path) }));
     } else {
       // Files A–Z, so the groups keep one order whatever order the store lists them in.
       const texts = ws ? [...ws.texts()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)) : [];

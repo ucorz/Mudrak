@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import { describe, expect, it } from 'vitest';
+import { MSG } from '../core/messages';
 import { fakeRoot, listPaths, putFile, readText } from '../../tests/support/fake-fs';
 import { openMudrakDb } from '../storage/db';
 import { PathExistsError } from '../storage/errors';
@@ -54,6 +55,31 @@ async function guarded(answer: ConflictChoice | (() => Promise<ConflictChoice>),
 const settle = () => new Promise(resolve => setTimeout(resolve, 5));
 
 describe('guardFolder', () => {
+  // M4 review: a scan that fails for a reason other than a missing folder or permission (a database
+  // that refuses the write, say) is tried again at the next poll, and said once when it keeps failing.
+  it('says once when scans keep failing for another reason, and says nothing while they work', async () => {
+    const db = await openMudrakDb(`folder-watch-failing-${Math.random()}`);
+    const root = fakeRoot();
+    await putFile(root, 'main.typ', '= Start');
+    const { id } = await addFolderProject(db, { name: 'Thesis', handle: root });
+    const real = createFolderStore(id, root, db);
+    let failing = true;
+    const store = { ...real, scan: () => (failing ? Promise.reject(new Error('The transaction was aborted.')) : real.scan()) };
+    const lost: string[] = [];
+    const said: string[] = [];
+    const guard = guardFolder(store, { db, projectId: id, lost: kind => { lost.push(kind); }, notify: text => { said.push(text); } });
+    for (let i = 0; i < 2; i++) await guard.scan();
+    expect(said).toEqual([]);
+    for (let i = 0; i < 4; i++) await guard.scan();
+    expect(said).toEqual([MSG.folderScanFailed]);
+    failing = false;
+    await guard.scan();
+    failing = true;
+    for (let i = 0; i < 3; i++) await guard.scan();
+    expect(said).toEqual([MSG.folderScanFailed, MSG.folderScanFailed]);
+    expect(lost).toEqual([]);
+  });
+
   it('saves straight to disk when the disk has not changed', async () => {
     const { root, asked, save } = await guarded('keep-both');
     await save('= Mine');

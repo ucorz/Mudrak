@@ -7,7 +7,17 @@ import { helpKey, type PaletteShortcut, shortcutFor, type Shortcut } from './sho
 // The palette's shortcuts open it in their mode (M4-T04); the palette loads on first use.
 const PALETTE = { palette: 'commands', quickOpen: 'files', findInProject: 'search' } as const;
 const isPalette = (s: Shortcut | PaletteShortcut): s is PaletteShortcut => s in PALETTE;
-const openPalette = (s: PaletteShortcut) => void import('./dialogs/palette').then(m => m.openPalette(PALETTE[s]), () => undefined);
+// Once loaded, the module is kept, so a shortcut opens the palette in the key's own task: the keys
+// typed next can't reach the page behind it.
+let palette: typeof import('./dialogs/palette') | null = null;
+const openPalette = (s: PaletteShortcut) => {
+  if (palette) palette.openPalette(PALETTE[s]);
+  else void import('./dialogs/palette').then(m => { palette = m; m.openPalette(PALETTE[s]); }, () => undefined);
+};
+// Another dialog waits for an answer (the conflict dialog holds a save until then), so the palette
+// doesn't open over it, nor over Present mode, whose page behind is inert (M4 review). The palette
+// itself may switch mode.
+const otherDialogOpen = (doc: Document) => doc.querySelector('dialog[open]:not(.palette-dialog), [aria-modal="true"]') !== null;
 
 // Help and shortcuts (M4-T05) loads on first opening: from the header's Help button, `?` while
 // nothing is being typed and no dialog is open, or the palette.
@@ -32,7 +42,7 @@ export function listenForShortcuts(doc: Document, actions: () => Record<Shortcut
     if (!shortcut) return;
     e.preventDefault();
     e.stopPropagation();
-    if (isPalette(shortcut)) openPalette(shortcut);
-    else actions()?.[shortcut]();
+    if (!isPalette(shortcut)) actions()?.[shortcut]();
+    else if (!otherDialogOpen(doc)) openPalette(shortcut);
   }, true);
 }

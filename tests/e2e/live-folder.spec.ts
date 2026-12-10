@@ -56,6 +56,15 @@ test.describe('in Chromium', () => {
     await expect(page.getByTestId('menu-open-folder')).toHaveText('Open folder (live)…');
   });
 
+  // M4 review: a folder that can't be opened is told in Mudrak's words, not the browser's.
+  test("a folder that can't be opened says so", async ({ page }) => {
+    await page.goto('./?e2e=1');
+    await page.evaluate(() => { window.showDirectoryPicker = () => Promise.reject(new DOMException('Raw browser text', 'SecurityError')); });
+    await page.getByTestId('btn-import').click();
+    await page.getByTestId('menu-open-folder').click();
+    await expect(page.getByTestId('dock-message')).toHaveText(MSG.folderOpenFailed);
+  });
+
   test('round-trips edits to disk', async ({ page }) => {
     await openFolder(page, 'round-trip', { 'main.typ': '= From disk' });
     await expect(page.locator('.cm-content')).toHaveText('= From disk');

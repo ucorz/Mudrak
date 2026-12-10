@@ -1,6 +1,7 @@
 import type { IDBPDatabase } from 'idb';
 import { TIMING } from '../core/constants';
 import { sha256Hex } from '../core/hash';
+import { MSG } from '../core/messages';
 import { numberedPath } from '../core/paths';
 import type { FileEntry, ProjectId } from '../core/types';
 import type { MudrakSchema } from '../storage/db';
@@ -10,6 +11,7 @@ import { keepInTrash } from '../storage/folder-records';
 import { conflictCopyName, externalChangeAction } from '../storage/folder-scan';
 import type { FileMethods, FolderStore } from '../storage/folder-store';
 import { saveVersion } from '../storage/history';
+import { noteError } from './message';
 import type { ConflictChoice, ConflictItem } from './dialogs/conflicts';
 import type { Session } from './session';
 import { e2eNumber, exposeTestHook } from './test-hook';
@@ -35,12 +37,15 @@ export interface FolderGuard {
 type Ask = (items: ConflictItem[], opts: { otherLabel: 'disk' }) => Promise<Map<string, ConflictChoice>>;
 type Local = { text?: string; blob?: Blob };
 
+const FAILED_SCANS_BEFORE_NOTICE = 3;   // 15 s at the 5 s poll
+
 const openDialog: Ask = async (items, opts) => (await import('./dialogs/conflicts')).openConflictDialog(items, opts);
 const under = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`);
 const sizeOf = (local: Local) => (local.text !== undefined ? new TextEncoder().encode(local.text).byteLength : local.blob?.size ?? 0);
 
 export function guardFolder(store: FolderStore, deps: {
   db: IDBPDatabase<MudrakSchema>; projectId: ProjectId; lost(kind: 'gone' | 'permission'): void; ask?: Ask; now?(): Date;
+  notify?(text: string): void;   // scans that keep failing for another reason (M4 review)
 }): FolderGuard {
   const { db, projectId: id } = deps;
   const ask = deps.ask ?? openDialog;
@@ -171,14 +176,23 @@ export function guardFolder(store: FolderStore, deps: {
   });
 
   let stopped = false;
+  let failedScans = 0;
   const scan = () => run(async () => {
     if (stopped) return;
     try {
       mark(await store.scan());
       scans += 1;
+      failedScans = 0;
     } catch (err) {
       const kind = isNotFound(err) ? 'gone' : err instanceof DOMException && (err.name === 'NotAllowedError' || err.name === 'SecurityError') ? 'permission' : null;
-      if (!kind) return;
+      // Any other failure (a database that refuses the write, say) may pass, so the next poll tries
+      // again. Saves still check the disk first. One that persists is said once, until a scan works.
+      if (!kind) {
+        noteError(err instanceof Error ? err.message : String(err));
+        failedScans += 1;
+        if (failedScans === FAILED_SCANS_BEFORE_NOTICE) deps.notify?.(MSG.folderScanFailed);
+        return;
+      }
       stopped = true;
       deps.lost(kind);
     }
