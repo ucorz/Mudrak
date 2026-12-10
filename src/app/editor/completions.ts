@@ -6,6 +6,10 @@ import { snippetsAt } from './snippets';
 // Autocomplete for Typst (spec §9.1, M4-T01): project paths, package specs, sym.* names and snippets,
 // from one source. The editor loads this chunk lazily, with the language.
 
+// The palette's "Show completions" (M4-T11) opens the list through this chunk, so the editor's own
+// chunk doesn't take in @codemirror/autocomplete.
+export { startCompletion } from '@codemirror/autocomplete';
+
 // `symbols` gives [name, character] pairs; without it they come from the generated symbol data.
 export interface CompletionDeps {
   files(): string[];

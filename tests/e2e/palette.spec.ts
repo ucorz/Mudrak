@@ -101,6 +101,63 @@ test('the palette lists the registered commands and passes axe', async ({ page }
   expect(results.violations).toEqual([]);
 });
 
+// M4-T11: each M4 feature can be found and run from the palette. Live folders need Chromium (M4-T09).
+const M4_COMMANDS = ['Show completions', 'Insert symbol…', 'Show outline', 'Quick open…', 'Find in project…', 'Format document', 'Toggle spellcheck', 'Export pages as PNG or SVG…', 'Present', 'Invert pages', 'Copy share link', 'Help and keyboard shortcuts'];
+const command = (page: Page, title: string) => options(page).filter({ has: page.locator('.palette-label').getByText(title, { exact: true }) });
+// Quick open… and Find in project… open the palette again, so whether it closed is checked per test.
+async function runCommand(page: Page, title: string): Promise<void> {
+  await press(page, 'F1');
+  await page.keyboard.type(title.replace('…', ''));
+  await command(page, title).click();
+}
+
+test('every M4 feature has a palette command', async ({ page, browserName }) => {
+  await openWith(page, { 'main.typ': '= Main' });
+  await press(page, 'F1');
+  for (const title of [...M4_COMMANDS, ...(browserName === 'chromium' ? ['Open folder (live)…'] : [])]) {
+    await expect(command(page, title)).toHaveCount(1);
+  }
+});
+
+test('Quick open… and Find in project… open their palette modes', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Main', 'chapters/a.typ': 'lorem' });
+  await runCommand(page, 'Quick open…');
+  await expect(palette(page)).toHaveAttribute('aria-label', 'Quick open');
+  await expect(palette(page).getByRole('combobox')).toHaveAttribute('placeholder', 'Type a file name');
+  await expect(options(page).filter({ hasText: 'chapters/a.typ' })).toHaveCount(1);
+  await page.keyboard.press('Escape');
+  await runCommand(page, 'Find in project…');
+  await expect(palette(page)).toHaveAttribute('aria-label', 'Find in project');
+  await expect(palette(page).getByRole('combobox')).toHaveAttribute('placeholder', 'Search the project');
+  await page.keyboard.type('lorem');
+  await expect(palette(page).getByRole('group', { name: 'chapters/a.typ' })).toBeVisible();
+});
+
+test('Show outline brings back a closed Explorer on its Outline', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Intro\n== Method' });
+  const explorer = page.getByTestId('card-explorer');
+  if (await explorer.isVisible()) await page.keyboard.press('ControlOrMeta+Backslash');
+  await expect(explorer).toBeHidden();
+  await runCommand(page, 'Show outline');
+  await expect(palette(page)).toBeHidden();
+  await expect(explorer).toBeVisible();
+  await expect(page.getByTestId('explorer-mode-outline')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.locator('#explorer-pane-outline')).toContainText('Method');
+});
+
+test('Toggle spellcheck and Show completions act on the editor', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Main\n' });
+  const content = page.locator('.cm-content');
+  await expect(content).toHaveAttribute('spellcheck', 'false');
+  await runCommand(page, 'Toggle spellcheck');
+  await expect(content).toHaveAttribute('spellcheck', 'true');
+  await content.click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await runCommand(page, 'Show completions');
+  await expect(page.locator('.cm-tooltip-autocomplete')).toBeVisible();
+  await expect(content).toBeFocused();
+});
+
 test('Insert symbol… from the palette opens the symbol picker', async ({ page }) => {
   await openWith(page, { 'main.typ': '= Main' });
   await press(page, 'F1');

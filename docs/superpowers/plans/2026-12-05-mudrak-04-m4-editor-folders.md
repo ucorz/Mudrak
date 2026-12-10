@@ -478,14 +478,14 @@ export function setupFileLaunch(env: { launchQueue?: LaunchQueue; onFiles(files:
 **Tier:** 2 · **Depends on:** all M4 tasks · **Read:** spec §17 (M4 gates); this file's Review focus
 
 **Steps:**
-- [ ] Brief.
-- [ ] Every M4 feature has a palette command and every new shortcut is in `SHORTCUT_HELP`. Add what's missing, with a test in `palette.spec.ts` that lists the expected command titles.
-- [ ] Run `npm run check:dist`: the initial JS budget is unchanged from M3 (within 2 KB), and every new chunk is under 80 KB gzip.
-- [ ] Run `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix failures with `systematic-debugging`.
-- [ ] Confirm each Review focus item has a passing test; name the tests in `handoff.md`.
+- [x] Brief.
+- [x] Every M4 feature has a palette command and every new shortcut is in `SHORTCUT_HELP`. Add what's missing, with a test in `palette.spec.ts` that lists the expected command titles.
+- [x] Run `npm run check:dist`: the initial JS budget is unchanged from M3 (within 2 KB), and every new chunk is under 80 KB gzip.
+- [x] Run `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix failures with `systematic-debugging`.
+- [x] Confirm each Review focus item has a passing test; name the tests in `handoff.md`.
 - [ ] Get a cross-review of the milestone (index prompt 2.5.1) and fix the findings (2.5.2).
 - [ ] Set `package.json` to version `0.4.0`. Commit: `release: v0.4.0 editor power and local folders [M4-T11]`. Tag it: `git tag v0.4.0`.
-- [ ] Stop and list the owner's manual checks:
+- [x] Stop and list the owner's manual checks:
   - in Chrome on the Mac, open a real Typst folder with "Open local folder…", edit, and confirm the file changes on disk; edit it in another editor and confirm Mudrak reloads it;
   - install Mudrak as an app in Chrome and double-click a `.typ` file to open it;
   - merge, push and check the deploy.

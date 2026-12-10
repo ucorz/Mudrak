@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '../support/csp';
+import { SETTINGS_KEYS } from '../../src/core/constants';
+import type { Hook } from '../support/projects';
 
 const CARDS = ['card-explorer', 'card-editor', 'card-preview'];
 
@@ -28,6 +30,29 @@ test.describe('phone layout', () => {
       return el.scrollWidth <= window.innerWidth;
     });
     expect(noSideScroll).toBe(true);
+  });
+
+  // M4-T11: on a phone (a tablet with a keyboard, say) the palette's Show outline brings the Files
+  // panel forward, or choosing the Outline tab would show nothing.
+  test('Show outline from the palette shows the Explorer panel', async ({ page }) => {
+    // Stored and opened here, not with openWith, which waits for the tree that a phone hides.
+    await page.goto('./?e2e=1');
+    await page.evaluate(async key => {
+      await (window as unknown as { __mudrak: Hook }).__mudrak.booted;
+      const { store } = (window as unknown as { __mudrak: Hook }).__mudrak;
+      const project = await store.createProject({ name: 'Outline', origin: 'new', mainFile: 'main.typ', folders: [], files: [{ path: 'main.typ', text: '= Intro\n== Method' }] });
+      localStorage.setItem(key, project.id);
+    }, SETTINGS_KEYS.currentProject);
+    await page.reload();
+    await expect(page.locator('.cm-content')).toContainText('Method');
+    await expect(page.getByTestId('card-explorer')).toBeHidden();
+    await page.keyboard.press('F1');
+    await expect(page.getByTestId('dialog-palette').getByRole('combobox')).toBeFocused();
+    await page.keyboard.type('show outline');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('card-explorer')).toBeVisible();
+    await expect(page.getByTestId('phone-tab-files')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('#explorer-pane-outline')).toContainText('Method');
   });
 
   // A recompile while the editor tab is open (the preview hidden) keeps the page being read.

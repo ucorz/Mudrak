@@ -32,6 +32,9 @@ const typing = (target: EventTarget | null) => target instanceof HTMLElement && 
 export function listenForShortcuts(doc: Document, actions: () => Record<Shortcut, () => void> | null): void {
   doc.getElementById('btn-help')?.addEventListener('click', openHelp);
   registerCommand({ id: 'help', title: 'Help and keyboard shortcuts', shortcut: '?', run: openHelp });
+  // The palette closes before a command runs, so these two open it again in their own mode (M4-T11).
+  registerCommand({ id: 'quick-open', title: 'Quick open…', shortcut: 'Mod+P', run: () => openPalette('quickOpen') });
+  registerCommand({ id: 'find-in-project', title: 'Find in project…', shortcut: 'Mod+Shift+F', run: () => openPalette('findInProject') });
   doc.addEventListener('keydown', e => {
     if (helpKey(e, typing(e.target) || doc.querySelector('dialog[open]') !== null)) {
       e.preventDefault();

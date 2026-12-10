@@ -11,7 +11,7 @@ import { showMessage } from '../message';
 import { getJsonSetting, setJsonSetting } from '../settings';
 import { formatKey } from '../shortcuts';
 import type { CompletionDeps } from './completions';
-import { applyFontSize, editorPrefs, onEditorPrefs } from './editor-prefs';
+import { applyFontSize, editorPrefs, onEditorPrefs, setEditorPrefs } from './editor-prefs';
 import { positionToOffset, toLintDiagnostics } from './lint';
 import { toggleMarks } from './wrap-marks';
 
@@ -212,6 +212,8 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
   const corner = cornerStrip(el, { toggle: on => api.setWrap(on), symbols: openSymbols, format, history: opts.onHistory });
   registerCommand({ id: 'insert-symbol', title: 'Insert symbol…', run: () => { if (!readOnlyOn) openSymbols(); } });
   registerCommand({ id: 'format', title: 'Format document', shortcut: 'Alt/Option+Shift+F', run: format });
+  registerCommand({ id: 'spellcheck', title: 'Toggle spellcheck', run: () => setEditorPrefs({ spellcheck: !editorPrefs().spellcheck }) });
+  if (deps) registerCommand({ id: 'show-completions', title: 'Show completions', shortcut: 'Ctrl+Space', run: () => void import('./completions').then(m => { if (!readOnlyOn) { view.focus(); m.startCompletion(view); } }, () => undefined) });
   onEditorPrefs(prefs => {
     spellcheckOn = prefs.spellcheck;
     view.dispatch({ effects: spellcheck.reconfigure(spellcheckAttrs(spellcheckOn)) });
