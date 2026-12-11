@@ -47,7 +47,15 @@ export function renderDriveSection(container: HTMLElement, deps: DriveSectionDep
   copy.type = 'button';
   copy.setAttribute('aria-label', 'Copy this site’s address');
   origin.append(copy);
-  container.append(field, save, error, confirm, origin, el('p', { className: 'settings-hint', text: MSG.addOrigin(deps.origin) }));
+  // Syncing 5 seconds after the last save (spec §11.4, M5-T06): on unless switched off here.
+  const auto = el('label', { className: 'settings-switch' });
+  const autoInput = el('input', { testid: 'setting-auto-sync' });
+  autoInput.type = 'checkbox';
+  autoInput.setAttribute('role', 'switch');
+  autoInput.checked = getSetting(SETTINGS_KEYS.autoSync) !== 'false';
+  autoInput.addEventListener('change', () => setSetting(SETTINGS_KEYS.autoSync, String(autoInput.checked)));
+  auto.append(autoInput, el('span', { text: 'Sync automatically' }));
+  container.append(field, save, error, confirm, origin, el('p', { className: 'settings-hint', text: MSG.addOrigin(deps.origin) }), auto);
 
   // An empty field goes back to the build's ID. Any change that swaps one working ID for another
   // waits for "Change Client ID".

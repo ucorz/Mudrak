@@ -34,6 +34,7 @@ function createDriveConnection(deps: DriveConnectionDeps): DriveConnection {
   let gis: GisOAuth2 | null = null;
   let preparedFor: string | null = null;
   let loading = false;
+  let waiting = false;   // the idle load is scheduled: Reconnect waits for it, so one click is enough
   let account: DriveAccount | null = null;
   const clientId = () => effectiveClientId(deps.buildClientId, getSetting(SETTINGS_KEYS.googleClientId));
   const optedIn = () => getSetting(SETTINGS_KEYS.driveOptIn) === 'true';
@@ -85,7 +86,7 @@ function createDriveConnection(deps: DriveConnectionDeps): DriveConnection {
     button() {
       if (tokens.state === 'connected') return null;
       const again = optedIn() || tokens.state === 'expired';
-      if (!gis) return { label: again ? MSG.driveReconnect : MSG.driveConnect, disabled: loading };
+      if (!gis) return { label: again ? MSG.driveReconnect : MSG.driveConnect, disabled: loading || waiting };
       return { label: again ? MSG.driveReconnect : MSG.driveContinue, disabled: false };
     },
     click() {
@@ -95,11 +96,17 @@ function createDriveConnection(deps: DriveConnectionDeps): DriveConnection {
     },
     disconnect,
     prepareWhenIdle() {
-      if (!optedIn() || !clientId()) return;
+      if (!optedIn() || !clientId() || gis || waiting) return;
+      waiting = true;
+      changed();
+      const start = () => {
+        waiting = false;
+        load();
+      };
       // Safari has no requestIdleCallback: there, two seconds stand in for idle.
       const idle = (deps.win as { requestIdleCallback?: Window['requestIdleCallback'] }).requestIdleCallback;
-      if (idle) idle.call(deps.win, load);
-      else deps.win.setTimeout(load, 2000);
+      if (idle) idle.call(deps.win, start);
+      else deps.win.setTimeout(start, 2000);
     },
     onChange(cb) {
       listeners.add(cb);

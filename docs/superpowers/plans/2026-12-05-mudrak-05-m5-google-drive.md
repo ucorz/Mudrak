@@ -344,16 +344,16 @@ New messages:
 - `syncOtherTab: 'Syncing runs in another Mudrak tab.'`
 
 **Steps:**
-- [ ] Brief and scratch plan (a tier-3 task).
-- [ ] Write the failing `sync-engine.test.ts` with the fake Drive's `fetch`, fake-indexeddb stores and a fixed clock. One test per `decide` row, each driving a real pass:
+- [x] Brief and scratch plan (a tier-3 task).
+- [x] Write the failing `sync-engine.test.ts` with the fake Drive's `fetch`, fake-indexeddb stores and a fixed clock. One test per `decide` row, each driving a real pass:
   - push, pull (and a `before-sync-overwrite` history entry exists), adopt, compare-content (fake with `omitSha256`), create-remote, create-local (the local file keeps the Drive file's `tsFile` as its id), trash-remote, trash-local, drop-record, and the three conflicts (nothing changes on either side, and the result lists them);
   - `renames follow tsFile`: a local rename moves the Drive file; a Drive-side rename (fake `updateMeta` with a new name) renames locally; both renamed keeps the local name and lists it in `bothRenamed`;
   - `lost create response makes no duplicate`: `failNext(503, { afterApply: true })` on the create; after the pass, the fake holds exactly one file with that `tsFile`;
   - `token expiry mid-sync recovers without duplicates`: call `expireToken()` after the second upload; the pass throws `DriveAuthError`; with a new token, a second pass finishes; every `tsFile` appears once;
   - `manifest is written last`: in `requests()`, the manifest upload comes after every file request; a pass that fails part-way writes no manifest;
   - empty local folders exist in Drive after a pass; a Drive folder whose local folder and files are gone is trashed.
-- [ ] Run it and see it fail.
-- [ ] Implement `syncProject` (split helpers into `sync-steps.ts` to stay under 300 lines per file):
+- [x] Run it and see it fail.
+- [x] Implement `syncProject` (split helpers into `sync-steps.ts` to stay under 300 lines per file):
   1. `ensureLayout`, `ensureProjectFolder`; store `driveFolderId` in `project.sync`.
   2. List remote files by `tsProject`; map them by `tsFile`, and compute paths with `remotePaths`.
   3. List local files (live and trashed) and records. A record whose file is trashed or gone is `deleted`.
@@ -361,14 +361,14 @@ New messages:
   5. Apply path changes matched by `tsFile`, using `record.remotePath` to tell which side moved.
   6. Make sure local folders exist in Drive; trash orphan Drive folders.
   7. Write the manifest last, set `project.sync.lastSyncAt`, call `markSafeCopy`.
-- [ ] `sync-controller.ts` (DOM):
+- [x] `sync-controller.ts` (DOM):
   - Per-project switch "Sync this project to Drive" in the Sync tab (default off; `project.sync.enabled`). Shared projects (origin `'link'`) can't be switched on.
   - Triggers: "Sync now", Mod+S, `SYNC.autoSyncDelayMs` after the last save (Settings switch "Sync automatically", `SETTINGS_KEYS.autoSync`, on by default), the `online` event, and window focus when the last sync was over `SYNC.focusResyncMs` ago. One pass at a time; a trigger during a pass queues one more.
   - Only the tab where `acquireSyncLeader` returns `leader: true` syncs. It posts `sync-status` on the channel; other tabs show it in their pill, with `MSG.syncOtherTab` as the tooltip.
   - Errors: `DriveAuthError` gives `reconnect-needed` (and `markExpired`); offline gives `offline`; other errors give `error`. Local edits are never touched by a failed pass.
   - Safe mode and framed pages don't sync. Passes run inside `busy.begin('sync')`.
-- [ ] `sync-pill.ts`: `sync-pill` in the dock shows `MSG.sync[status]`, with the last sync time as its tooltip.
-- [ ] Write `drive-sync.spec.ts` (fake GIS and fake Drive):
+- [x] `sync-pill.ts`: `sync-pill` in the dock shows `MSG.sync[status]`, with the last sync time as its tooltip.
+- [x] Write `drive-sync.spec.ts` (fake GIS and fake Drive):
   - `syncs a project`: switch sync on, "Sync now"; the fake holds `Mudrak/Projects/<name>/main.typ` with the right `appProperties`; the pill reads `Synced`.
   - `pulls a change from another device`: `editRemote(main)`, "Sync now"; the editor shows the new text.
   - `token expiry mid-sync recovers without duplicates`: `expireToken()` during a pass; the pill reads `Reconnect needed`; one click on Reconnect, then the pass finishes; every `tsFile` appears once in `files()`.

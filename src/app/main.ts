@@ -218,7 +218,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     el: ui.explorer, store, projectId: project.projectId, projectName: project.name, editing, session,
     base: absolute(import.meta.env.BASE_URL), switchTo, flush: () => autosave.flush(), openFile: (path, line) => void openFile(path, line), notify: showMessage, copied: notices.copied, openStorage, offline: projectEngine.offline, engine: projectEngine,
     shownPath: () => tabs?.active() ?? session.openPath(), pending: () => autosave.pending(), folders: storage.folders, readOnly: () => editor.setReadOnly(true),
-    ...(safety ? { openTrash: safety.openTrash } : {}), busy, driveOff: framed ? 'framed' : safe.on ? 'safe' : null,
+    ...(safety ? { openTrash: safety.openTrash } : {}), busy, driveOff: framed ? 'framed' : safe.on ? 'safe' : null, db: opened?.db ?? null,
   });
   storage.booted();
   explorer = projectUi.explorer;
@@ -280,7 +280,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   actions = {
     compile: compiles.compileNow,
     save: () => {
-      void autosave.flush().then(() => safety?.keeper.record(session.openPath(), 'save')).catch(() => undefined);
+      void autosave.flush().then(() => safety?.keeper.record(session.openPath(), 'save')).then(() => projectUi.syncNow()).catch(() => undefined);
       compiles.schedule(true);
     },
     exportPdf: () => void exportPdf(),

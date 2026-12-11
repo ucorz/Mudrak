@@ -1,14 +1,49 @@
 import './sync-view.css';
 import { MSG } from '../../core/messages';
+import type { IDBPDatabase } from 'idb';
+import type { ProjectId } from '../../core/types';
+import type { MudrakSchema } from '../../storage/db';
+import type { ProjectStore } from '../../storage/project-store';
+import type { BusyTracker } from '../busy';
 import { type DriveConnectionDeps, driveConnection } from '../drive-connect';
+import { createSyncController, type SyncController } from '../sync-controller';
+import { mountSyncPill } from '../sync-pill';
 
 // The Explorer's Sync tab (spec §10, §11.1; M5-T04): the Google Drive connection, with one button that
-// reads Connect, Continue or Reconnect, the account, and Disconnect. Later tasks add the project's
-// sync switch, the status pill and backups. Loaded on first view of the tab, or once the page is idle
-// for someone who connected before (prepareDrive).
+// reads Connect, Continue or Reconnect, the account, and Disconnect; then the project's sync switch and
+// Sync now (M5-T06), whose controller also puts the status pill in the dock. Later tasks add backups.
+// Loaded on first view of the tab, or at start for someone who connected before or a synced project.
 
 export type DriveOff = 'framed' | 'safe' | null;
-export interface SyncViewDeps extends DriveConnectionDeps { off: DriveOff; openSettings(): void }
+export interface SyncProjectDeps { projectId: ProjectId; store: ProjectStore; db: IDBPDatabase<MudrakSchema>; editing: boolean; busy?: BusyTracker; flush(): Promise<void>; resync(): Promise<void> }
+export interface SyncViewDeps extends DriveConnectionDeps { off: DriveOff; openSettings(): void; sync: SyncProjectDeps | null }
+
+// One controller a page, for the open project. Its pill shows in the dock while the project syncs.
+let controller: Promise<SyncController> | null = null;
+function syncController(deps: SyncViewDeps): Promise<SyncController> | null {
+  if (deps.off || !deps.sync) return null;
+  controller ??= createSyncController({ ...deps.sync, connection: driveConnection(deps), win: deps.win, notify: deps.notify }).then(c => {
+    const host = deps.doc.querySelector<HTMLElement>('.dock-header');
+    const pill = host ? mountSyncPill(host) : null;
+    const show = () => {
+      if (c.project()?.sync.enabled) pill?.show(c.status(), c.lastSyncAt(), c.follower());
+      else pill?.remove();
+    };
+    c.onChange(show);
+    show();
+    return c;
+  });
+  return controller;
+}
+
+// At start, for a project that syncs: the controller begins at once, so edits are synced.
+export function startSync(deps: SyncViewDeps): void {
+  prepareDrive(deps);
+  void syncController(deps);
+}
+export function syncNow(): void {
+  void controller?.then(c => c.syncNow());
+}
 
 // Framed pages and safe mode never load Google's script (spec §12.2 item 6, §8.5).
 export function prepareDrive(deps: SyncViewDeps): void {
@@ -82,5 +117,44 @@ export function mountSyncView(pane: HTMLElement, deps: SyncViewDeps): void {
     disconnect.hidden = tokenState !== 'connected' && tokenState !== 'expired';
   };
   connection.onChange(render);
+  render();
+  const sync = syncController(deps);
+  if (sync) void sync.then(c => mountProjectSync(view, c, button, line));
+}
+
+// "Sync this project to Drive" (off by default), Sync now and the last sync time. A shared project
+// (opened from a link) can't sync, and only the tab that edits the project can switch it.
+type Button = (testid: string, className: string, label: string, run: () => void) => HTMLButtonElement;
+function mountProjectSync(view: HTMLElement, c: SyncController, button: Button, line: (testid: string, className: string) => HTMLParagraphElement): void {
+  const part = document.createElement('div');
+  part.className = 'sync-project';
+  const label = document.createElement('label');
+  label.className = 'settings-switch';
+  const toggle = document.createElement('input');
+  toggle.type = 'checkbox';
+  toggle.setAttribute('role', 'switch');
+  toggle.dataset.testid = 'sync-project-switch';
+  toggle.addEventListener('change', () => void c.setEnabled(toggle.checked));
+  const text = document.createElement('span');
+  text.textContent = 'Sync this project to Drive';
+  label.append(toggle, text);
+  const shared = line('sync-shared', 'sync-note');
+  shared.textContent = "A project opened from a link can't sync. Duplicate it to sync a copy.";
+  const now = button('btn-sync-now', 'btn-secondary', 'Sync now', () => c.syncNow());
+  const last = line('sync-last', 'sync-note');
+  part.append(label, shared, now, last);
+  view.insertBefore(part, view.querySelector('[data-testid="drive-note"]'));
+  const render = () => {
+    const project = c.project();
+    const on = project?.sync.enabled === true;
+    toggle.checked = on;
+    toggle.disabled = !c.canEnable();
+    shared.hidden = project?.origin !== 'link';
+    now.hidden = !on;
+    const at = c.lastSyncAt();
+    last.textContent = at ? `Last synced ${new Date(at).toLocaleString()}` : '';
+    last.hidden = !on || !at;
+  };
+  c.onChange(render);
   render();
 }

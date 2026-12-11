@@ -1,8 +1,10 @@
+import type { IDBPDatabase } from 'idb';
 import { SETTINGS_KEYS } from '../core/constants';
 import { isFontPath } from '../core/font-packs';
 import { MSG } from '../core/messages';
 import type { ProjectId } from '../core/types';
 import { isStorageFull } from '../storage/errors';
+import type { MudrakSchema } from '../storage/db';
 import type { ProjectStore } from '../storage/project-store';
 import type { BusyTracker } from './busy';
 import { registerCommand } from './commands';
@@ -43,6 +45,7 @@ export interface ProjectUiDeps {
   pending?(): boolean;               // keystrokes not saved yet: a file changed on disk then needs a choice
   readOnly?(): void;                 // the open folder can't be read, so the editor takes no typing
   driveOff?: DriveOff;               // framed or in safe mode: Google Drive stays off (M5-T04)
+  db?: IDBPDatabase<MudrakSchema> | null;   // sync records, history and safe copies (M5-T06)
 }
 
 // The Fonts dialog (M3-T07) and its download code load on first use, so they stay out of the first download.
@@ -57,7 +60,7 @@ function fontsOpener(deps: FontsDialogDeps): () => void {
   };
 }
 
-export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; exporter: ProjectExporter | null; importDrop: ((dt: DataTransfer) => void) | null } {
+export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; exporter: ProjectExporter | null; importDrop: ((dt: DataTransfer) => void) | null; syncNow(): void } {
   const { store, projectId, session, switchTo, notify } = deps;
   const stored = store && projectId ? { store, projectId } : null;
   let explorer: ExplorerApi | null = null;
@@ -85,10 +88,19 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
   const openTemplates = store ? lazyOpen(() => import('./dialogs/templates').then(m => m.mountTemplatesDialog({ base: deps.base, store, switchTo: id => void switchTo(id), notify })), () => notify(MSG.openFailed)) : null;
   const openSettings = () => openSettingsDialog(deps.openStorage, notify, openFonts);
   // The Sync tab (M5-T04) loads on its first view. Someone who connected Drive before gets Google's
-  // sign-in script once the page is idle, so Reconnect needs one click.
-  const syncDeps = { off: deps.driveOff ?? null, doc: document, win: window, buildClientId: String(import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ''), notify, openSettings };
-  const syncView = () => import('./explorer/sync-view');
-  if (!syncDeps.off && getSetting(SETTINGS_KEYS.driveOptIn) === 'true') void syncView().then(m => m.prepareDrive(syncDeps), () => undefined);
+  // sign-in script once the page is idle, so Reconnect needs one click; a project that syncs starts
+  // its sync controller at once, so its edits are synced (M5-T06).
+  const db = deps.db;
+  const sync = stored && db ? { ...stored, db, editing: deps.editing, ...(deps.busy ? { busy: deps.busy } : {}), flush: deps.flush, resync: async () => { await session.resync(); } } : null;
+  const syncDeps = { off: deps.driveOff ?? null, doc: document, win: window, buildClientId: String(import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ''), notify, openSettings, sync };
+  let syncModule: typeof import('./explorer/sync-view') | null = null;
+  const syncView = () => import('./explorer/sync-view').then(m => (syncModule = m));
+  if (!syncDeps.off) {
+    void (stored ? stored.store.getProject(stored.projectId) : Promise.resolve(undefined)).then(p => {
+      if (p?.sync.enabled) return syncView().then(m => m.startSync(syncDeps));
+      if (getSetting(SETTINGS_KEYS.driveOptIn) === 'true') return syncView().then(m => m.prepareDrive(syncDeps));
+    }).catch(() => undefined);
+  }
   const folders = deps.folders;
   const openFolder = folders?.canOpen && importer ? () => folders.open(switchTo) : null;
   explorer = mountExplorer(deps.el, {
@@ -130,5 +142,5 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
   if (deps.offline && deps.editing) registerCommand({ id: 'make-offline', title: 'Make available offline', run: makeOffline });
   if (openFolder) registerCommand({ id: 'open-folder', title: 'Open folder (live)…', run: openFolder });
   folders?.watch({ projectId, editing: deps.editing, session, pending: deps.pending ?? (() => false), switchTo, ...(deps.readOnly ? { readOnly: deps.readOnly } : {}) });
-  return { explorer, exporter, importDrop: importer?.drop ?? null };
+  return { explorer, exporter, importDrop: importer?.drop ?? null, syncNow: () => syncModule?.syncNow() };
 }
