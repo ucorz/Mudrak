@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-11 M6-T04 — Claude Code / Opus 5.5
+- Done: `a11y.spec.ts` (axe in every state and dialog, light and dark; contrast; keyboard-only flow; focus in dialogs; live regions; reduced motion) and `tests/support/contrast.ts`; fixed a focus trap for modal dialogs (`dialog-focus.ts`), a live region on the sync pill, and reduced motion everywhere. **Not committed.** Patch `patches-m6/04-M6-T04.patch` (after 03), message `test(a11y): accessibility pass [M6-T04]`.
+- Files: tests/e2e/a11y.spec.ts, tests/support/contrast.ts, src/app/{dialog-focus.ts,chrome.ts,sync-pill.ts,style.css}; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (903 passed), lint ok, build ok, check:dist ok (initial JS 149.1 KB), e2e chromium (234 passed, 2 skipped); `a11y.spec.ts` in chromium, firefox and webkit 27 passed; `mobile.spec.ts` in mobile-chrome and mobile-safari 6 passed.
+- Decisions: two `M6-T04` lines.
+- Open / next: M6-T05 (performance).
+
 ## 2026-12-11 M6-T03 — Claude Code / Opus 5.5
 - Done: the README (what Mudrak is, features, the privacy table, local development, Google Cloud setup, GitHub Pages deploy, AI agents, licence), keeping the owner's two lines. **Not committed.** Patch `patches-m6/03-M6-T03.patch` (after 02), message `docs: README with setup, Google Cloud and deploy guides [M6-T03]`.
 - Files: README.md, src/repo.test.ts; plan checkboxes, DECISIONS.md, handoff.md.

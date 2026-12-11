@@ -101,6 +101,12 @@ dialog::backdrop { background: #00000066; }
 }
 @media (prefers-reduced-motion: reduce) {
   .action-btn, .action-label, .switch-track, .switch-track::after { transition: none; }
+  /* Everything else too (M6-T04): the header, links and theme switch came from gati-chitra with their
+     own transitions. Nothing in the app waits for an animation or transition to end. */
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important; scroll-behavior: auto !important;
+  }
 }
 
 /* The update toast sits above everything, including the preview's text layer (WebKit gave that layer

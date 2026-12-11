@@ -9,6 +9,8 @@ export function mountSyncPill(host: HTMLElement): SyncPill {
   const pill = document.createElement('span');
   pill.className = 'sync-pill';
   pill.dataset.testid = 'sync-pill';
+  // Screen readers hear each new status as it comes (spec §10 Accessibility).
+  pill.setAttribute('aria-live', 'polite');
   host.append(pill);
   return {
     show(status, lastSyncAt, otherTab) {

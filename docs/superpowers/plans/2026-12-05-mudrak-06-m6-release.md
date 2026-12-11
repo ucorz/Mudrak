@@ -125,16 +125,16 @@ Index §3 applies to every task. M6 adds four rules:
 - Modify: any `src/app` file needed to fix what the tests find
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the tests in `a11y.spec.ts` (each with `@axe-core/playwright`, tags `wcag2a` and `wcag2aa`, expecting zero violations unless noted):
+- [x] Brief.
+- [x] Write the tests in `a11y.spec.ts` (each with `@axe-core/playwright`, tags `wcag2a` and `wcag2aa`, expecting zero violations unless noted):
   - axe in each state: the empty project, editing with errors, every dialog open in turn (`dialog-export`, `dialog-templates`, `dialog-help`, `dialog-settings`, `dialog-import-report`, `dialog-name-conflict`, `dialog-conflicts`, `dialog-backups`, `dialog-storage`, `dialog-palette`, `dialog-symbols`, `dialog-history`, `dialog-trash`, `dialog-fonts`), the phone layout (390×844) and the dark scheme;
   - `contrast in both schemes`: with the ported `contrast.ts`, body text, muted text, the accent button, links and the sync pill reach 4.5:1 (text) or 3:1 (UI) in light and dark;
   - `keyboard-only flow`: with only the keyboard, create a project (switcher), add a file (Explorer), type in it, compile (Mod+Enter) and export a PDF (Mod+Shift+E); a download starts;
   - `dialogs trap and return focus`: open each dialog from a button with Enter; Tab stays inside; Esc closes it; focus returns to the button;
   - `status is announced`: `dock-message` and `sync-pill` sit in `aria-live="polite"` regions;
   - `reduced motion`: with `reducedMotion: 'reduce'`, no element has a running CSS animation or transition longer than 0.01 s.
-- [ ] Run them. Fix each failure in the app, not in the test, with `systematic-debugging` where the cause isn't obvious.
-- [ ] Checks (all five, e2e in Chromium, then `a11y.spec.ts` in Firefox and WebKit). Record, then commit: `test(a11y): accessibility pass [M6-T04]`
+- [x] Run them. Fix each failure in the app, not in the test, with `systematic-debugging` where the cause isn't obvious.
+- [x] Checks (all five, e2e in Chromium, then `a11y.spec.ts` in Firefox and WebKit). Record, then commit: `test(a11y): accessibility pass [M6-T04]`
 
 **Done when:** `a11y.spec.ts` passes in all desktop projects and `mobile.spec.ts` passes in both mobile projects.
 
