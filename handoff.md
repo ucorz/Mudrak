@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-11 M6-T01 — Claude Code / Opus 5.5
+- Done: `about.html` (the OAuth home page) and `privacy.html` (the spec §12.4 table, `drive.file`, packages.typst.org, deleting data), `site.css`, the `index.html` metadata (canonical, Open Graph, Twitter card, JSON-LD), `npm run og` and `og-image.png`, and `check-dist` rules for all of them. **Not committed.** M5 isn't committed either, so M6 goes as patches on top of M5's patch 11: `docs/superpowers/plans/scratch/patches-m6/01-M6-T01.patch`, message `feat(site): about and privacy pages, metadata and social image [M6-T01]`.
+- Files: public/{about.html,privacy.html,site.css,og-image.png}, scripts/{make-og.mjs,check-dist.mjs}, index.html, package.json (script `og`), tests/e2e/site-pages.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (897 passed), lint ok, build ok, check:dist ok (also `BASE_PATH=/Mudrak/`), e2e chromium (225 passed, 2 skipped); `site-pages.spec.ts` in chromium, firefox and webkit 12 passed; screenshots of both pages in the three browsers, light and dark, phone width, look the same.
+- Decisions: three `M6-T01` lines.
+- Open / next: M6-T02. For the owner: the Limited Use sentence on the privacy page; the placeholder ucorz logo is dark on the dark page (the real logo replaces it in M6-T07's list).
+
 ## 2026-12-11 M5-T10 — Claude Code / Opus 5.5
 - Done: the M5 release task except its commit and tag, which are the owner's: gates checked, version 0.5.0, the final five-browser run. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m5/11-M5-T10.patch` (after 10), message `release: v0.5.0 Google Drive [M5-T10]`, then `git tag v0.5.0` on that commit. All of M5 is patches 02–11 on `7f1eb67` (README in `patches-m5/`).
 - Files: package.json, package-lock.json; plan checkboxes, DECISIONS.md, handoff.md.

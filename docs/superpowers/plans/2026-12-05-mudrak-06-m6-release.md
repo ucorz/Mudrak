@@ -39,21 +39,21 @@ Index §3 applies to every task. M6 adds four rules:
 - Modify: `index.html` (description, author, canonical, Open Graph, Twitter card, JSON-LD), `scripts/check-dist.mjs`, `package.json` (script `og`)
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests in `site-pages.spec.ts`:
+- [x] Brief.
+- [x] Write the failing tests in `site-pages.spec.ts`:
   - `site pages have no scripts and no violations`: open `about.html` and `privacy.html`; each has zero `script` elements, its own CSP meta as the first element in `<head>`, no CSP violation (the shared fixture) and no axe violation.
   - `about page has what Google checks`: `about.html` shows the ucorz logo (`brand/ucorz.svg`), the name `Mudrak`, a one-paragraph description, a link to `privacy.html` and an "Open Mudrak" link to `./`, and the sentence that Mudrak isn't affiliated with Typst GmbH.
   - `privacy page has the data table`: `privacy.html` has one row per line of spec §12.4 (six rows), says that Drive access uses the `drive.file` scope, and names packages.typst.org.
   - `index has metadata`: the canonical link is `https://ucorz.github.io/Mudrak/` in a build with `VITE_SITE_URL` set; `og:image` ends with `og-image.png`; one `script[type="application/ld+json"]` holds a `SoftwareApplication` named `Mudrak`.
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - Both pages are plain HTML using `public/site.css` (the gati-chitra tokens copied in, dark mode from `prefers-color-scheme`, no web fonts beyond the system stack). Their CSP meta: `default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'`.
   - `privacy.html` holds the spec §12.4 data table, what Google Drive access can and can't see (`drive.file`), that there are no analytics or cookies, that package downloads reveal the package name and IP address to packages.typst.org, and how to delete data (Settings → Storage, or the browser's site data).
   - `index.html` metadata follows gati-chitra's, using `%VITE_SITE_URL%`: `og:title` `Mudrak · Ujjwal Chowdhury`, `og:site_name` `Ujjwal Chowdhury`, author `Ujjwal Chowdhury`, description from the manifest. The JSON-LD block is data, not script; `check-dist.mjs` allows exactly that one inline `<script type="application/ld+json">`.
   - Port `make-og.mjs` (Vite preview plus Playwright screenshot, 1200×630, the template compiled) and run `npm run og`.
   - `check-dist.mjs`: `dist/about.html` and `dist/privacy.html` exist, contain no `<script` and link each other as required; `dist/og-image.png` is 1200×630.
-- [ ] Run the humanizer on the visible text of both pages, then restore any changed URL or name.
-- [ ] Checks (all five). Record, then commit: `feat(site): about and privacy pages, metadata and social image [M6-T01]`
+- [x] Run the humanizer on the visible text of both pages, then restore any changed URL or name.
+- [x] Checks (all five). Record, then commit: `feat(site): about and privacy pages, metadata and social image [M6-T01]`
 
 **Done when:** the tests pass; both pages render the same in Chromium, Firefox and WebKit.
 
