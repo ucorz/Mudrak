@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-11 M6-T02 — Claude Code / Opus 5.5
+- Done: `SECURITY.md`, `PRIVACY.md`, `THIRD_PARTY_NOTICES.md` (with `npm run notices`), `RELEASE_CHECKLIST.md`, and their tests. **Not committed.** Patch `patches-m6/02-M6-T02.patch` (after 01), message `docs: security policy and third-party notices [M6-T02]`.
+- Files: SECURITY.md, PRIVACY.md, THIRD_PARTY_NOTICES.md, RELEASE_CHECKLIST.md, scripts/{third-party.mjs,third-party.d.mts,third-party.test.ts}, src/repo.test.ts, package.json (script `notices`); plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (902 passed), lint ok, build ok; `npm audit --omit=dev --audit-level=high` exit 0 (0 vulnerabilities); six mutations of the documents and the script each failed a test.
+- Decisions: two `M6-T02` lines.
+- Open / next: M6-T03 (README). For the owner: confirm the security contact address in `SECURITY.md`.
+
 ## 2026-12-11 M6-T01 — Claude Code / Opus 5.5
 - Done: `about.html` (the OAuth home page) and `privacy.html` (the spec §12.4 table, `drive.file`, packages.typst.org, deleting data), `site.css`, the `index.html` metadata (canonical, Open Graph, Twitter card, JSON-LD), `npm run og` and `og-image.png`, and `check-dist` rules for all of them. **Not committed.** M5 isn't committed either, so M6 goes as patches on top of M5's patch 11: `docs/superpowers/plans/scratch/patches-m6/01-M6-T01.patch`, message `feat(site): about and privacy pages, metadata and social image [M6-T01]`.
 - Files: public/{about.html,privacy.html,site.css,og-image.png}, scripts/{make-og.mjs,check-dist.mjs}, index.html, package.json (script `og`), tests/e2e/site-pages.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.

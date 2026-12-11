@@ -103,3 +103,18 @@ it('engine packages match ENGINE', () => {
     expect(pkg.dependencies?.[name], name).toBe(ENGINE.tsVersion);
   }
 });
+
+// M6-T02: the security policy, the privacy notice and the release checklist. The data rows come
+// from spec §12.4 itself, so the documents can't drift from it.
+it('security docs exist', () => {
+  const spec = read('docs/superpowers/specs/2026-12-05-mudrak-design.md');
+  const table = spec.slice(spec.indexOf('### 12.4'), spec.indexOf('## 13.'));
+  const rows = table.split('\n').filter(line => line.startsWith('| ') && !line.startsWith('| Data |'));
+  expect(rows).toHaveLength(6);
+  const headings = (file: string) => read(file).split('\n').filter(line => line.startsWith('## ')).map(line => line.slice(3));
+  expect(headings('SECURITY.md')).toEqual(expect.arrayContaining([
+    'Reporting a vulnerability', 'Supported versions', 'How Mudrak treats your data', "What's in scope", 'Built-in defences', 'Known limits',
+  ]));
+  for (const file of ['SECURITY.md', 'PRIVACY.md']) for (const row of rows) expect(read(file), `${file}: ${row}`).toContain(row);
+  expect(headings('RELEASE_CHECKLIST.md')).toEqual(expect.arrayContaining(['Automated', 'Manual', 'Google']));
+});
