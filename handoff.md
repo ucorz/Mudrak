@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-11 M6-T05 — Claude Code / Opus 5.5
+- Done: `ten-pages.typ` and two new Chromium tests in `perf.spec.ts` (`edit to preview p95 under 500 ms`: p95 about 47 ms after the debounce; `no long tasks during compile`: none). Every budget met; the sizes are recorded in `DECISIONS.md`. **Not committed.** Patch `patches-m6/05-M6-T05.patch` (after 04), message `perf: performance pass against budgets [M6-T05]`.
+- Files: tests/fixtures/docs/ten-pages.typ, tests/e2e/perf.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (903 passed), lint ok, build ok, check:dist ok, e2e chromium (236 passed, 2 skipped).
+- Decisions: three `M6-T05` lines (the fixture's line breaks, the measurements, the sizes).
+- Open / next: M6-T06 (landing page files).
+
 ## 2026-12-11 M6-T04 — Claude Code / Opus 5.5
 - Done: `a11y.spec.ts` (axe in every state and dialog, light and dark; contrast; keyboard-only flow; focus in dialogs; live regions; reduced motion) and `tests/support/contrast.ts`; fixed a focus trap for modal dialogs (`dialog-focus.ts`), a live region on the sync pill, and reduced motion everywhere. **Not committed.** Patch `patches-m6/04-M6-T04.patch` (after 03), message `test(a11y): accessibility pass [M6-T04]`.
 - Files: tests/e2e/a11y.spec.ts, tests/support/contrast.ts, src/app/{dialog-focus.ts,chrome.ts,sync-pill.ts,style.css}; plan checkboxes, DECISIONS.md, handoff.md.

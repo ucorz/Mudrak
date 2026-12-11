@@ -149,15 +149,15 @@ Index §3 applies to every task. M6 adds four rules:
 - Modify: `tests/e2e/perf.spec.ts`, any file needed to meet a budget, `DECISIONS.md`
 
 **Steps:**
-- [ ] Brief.
-- [ ] `ten-pages.typ`: `#set page(paper: "a4")`, then `#for i in range(10) [ = Section #i  #lorem(400) #pagebreak(weak: true) ]`, so it fills ten pages.
-- [ ] Add to `perf.spec.ts` (Chromium):
+- [x] Brief.
+- [x] `ten-pages.typ`: `#set page(paper: "a4")`, then `#for i in range(10) [ = Section #i  #lorem(400) #pagebreak(weak: true) ]`, so it fills ten pages.
+- [x] Add to `perf.spec.ts` (Chromium):
   - `edit to preview p95 under 500 ms`: with `ten-pages.typ` open, make 20 edits (one character each, 1 s apart); for each, measure from the keystroke plus `TIMING.compileDebounceMs` to the next changed page SVG; the 95th percentile is at most 500 ms.
   - `no long tasks during compile`: a `PerformanceObserver` for `longtask` sees no entry over 100 ms during 5 compiles of `ten-pages.typ`.
   - The two M1 tests (`editor ready under 1000 ms`, `first preview under 4000 ms`) still pass.
-- [ ] Run them. If one fails, find the cause with `systematic-debugging` and fix it (lazy-load more, move work to a worker, avoid layout thrash). If a timing is only flaky, record the median in `DECISIONS.md` and set the budget to 1.5× the median (spec §13). Never delete a check.
-- [ ] Run `npm run check:dist` and record the current sizes of every budget item in `DECISIONS.md`.
-- [ ] Checks (all five). Record, then commit: `perf: performance pass against budgets [M6-T05]`
+- [x] Run them. If one fails, find the cause with `systematic-debugging` and fix it (lazy-load more, move work to a worker, avoid layout thrash). If a timing is only flaky, record the median in `DECISIONS.md` and set the budget to 1.5× the median (spec §13). Never delete a check.
+- [x] Run `npm run check:dist` and record the current sizes of every budget item in `DECISIONS.md`.
+- [x] Checks (all five). Record, then commit: `perf: performance pass against budgets [M6-T05]`
 
 **Done when:** the tests pass and the sizes are recorded.
 
