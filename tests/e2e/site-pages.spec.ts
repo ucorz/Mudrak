@@ -34,6 +34,9 @@ test('about page has what Google checks', async ({ page }) => {
   await expect(page.getByRole('link', { name: 'Privacy' }).first()).toHaveAttribute('href', 'privacy.html');
   await expect(page.getByRole('link', { name: 'Open Mudrak' })).toHaveAttribute('href', './');
   await expect(page.locator('body')).toContainText('not affiliated with Typst GmbH');
+  // The bundled packages' licence texts (review M6-R).
+  await expect(page.getByRole('link', { name: 'Licences' })).toHaveAttribute('href', 'LICENSES/third-party.txt');
+  expect((await page.request.get('./LICENSES/third-party.txt')).ok()).toBe(true);
 });
 
 test('privacy page has the data table', async ({ page }) => {

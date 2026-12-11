@@ -12,6 +12,10 @@ test('the Help button and ? open Help and shortcuts', async ({ page }) => {
   await page.locator('#btn-help').click();
   await expect(help).toBeVisible();
   for (const keys of ['Mod+Shift+E', 'Alt/Option+Shift+F', 'Mod+Shift+F', 'Mod+B / Mod+I']) await expect(help.locator('kbd', { hasText: keys }).first()).toBeVisible();
+  // The about, privacy and licence pages are reachable from the app (review M6-R).
+  for (const [name, file] of [['About Mudrak', 'about.html'], ['Privacy', 'privacy.html'], ['Licences', 'LICENSES/third-party.txt']]) {
+    await expect(help.getByRole('link', { name, exact: true })).toHaveAttribute('href', new RegExp(`/${file.replace('.', '\\.')}$`));
+  }
   const results = await new AxeBuilder({ page }).include('[data-testid="dialog-help"]').withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(results.violations).toEqual([]);
   await page.keyboard.press('Escape');

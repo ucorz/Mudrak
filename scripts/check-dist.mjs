@@ -73,21 +73,24 @@ for (const file of htmlFiles) {
     }
     const attrs = tag.slice('<script'.length, -1);
     if (SRC.test(attrs)) continue;
-    if (/type=["']application\/ld\+json["']/.test(attrs) && file === 'index.html' && ++dataBlocks === 1) continue;
+    if (/\stype=["']application\/ld\+json["']/.test(attrs) && file === 'index.html' && ++dataBlocks === 1) continue;
     fail(`${file}: inline ${tag.slice(0, 80)}`);
   }
   for (const [tag] of html.matchAll(TAG)) {
     if (/\son[a-z]+\s*=/i.test(tag)) fail(`${file}: event handler attribute in ${tag.slice(0, 80)}`);
     for (const [, url] of tag.matchAll(/\b(?:src|href)="([^"]*)"/g)) {
       if (/^(?:[a-z]+:|#|$)/i.test(url)) continue;
-      if (url.startsWith('/') ? !url.startsWith(BASE) : url.startsWith('..')) fail(`${file}: ${url} is outside BASE_PATH ${BASE}`);
+      // Resolved against the page's own address, so `./../x` and `a/../../x` can't climb out either.
+      if (!new URL(url, `https://site.invalid${BASE}${file}`).pathname.startsWith(BASE)) fail(`${file}: ${url} is outside BASE_PATH ${BASE}`);
     }
   }
 }
 
 // The site pages Google's brand verification reads (spec §10, §18): both exist, about.html opens the
 // app and links the privacy page, and the privacy page links back.
-const LINKS = { 'about.html': ['./', 'privacy.html'], 'privacy.html': ['./', 'about.html'] };
+const LINKS = { 'about.html': ['./', 'privacy.html', 'LICENSES/third-party.txt'], 'privacy.html': ['./', 'about.html'] };
+// The bundled packages' licence texts ship with the site (review M6-R), linked from about.html.
+if (!files.includes('LICENSES/third-party.txt')) fail('LICENSES/third-party.txt is missing; run npm run notices');
 for (const [page, targets] of Object.entries(LINKS)) {
   if (!files.includes(page)) {
     fail(`${page} is missing`);

@@ -8,7 +8,8 @@ const FOCUSABLE = [
 ].join(', ');
 
 function focusables(dialog: HTMLDialogElement): HTMLElement[] {
-  return [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(el => el.getClientRects().length > 0 && !el.closest('[inert], [hidden]'));
+  // tabIndex -1 (a roving item in a list or grid) is reachable by arrows, not by Tab.
+  return [...dialog.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(el => el.tabIndex >= 0 && el.getClientRects().length > 0 && !el.closest('[inert], [hidden]'));
 }
 
 // The dialog Tab belongs to: the one holding focus, or else the last modal one opened.

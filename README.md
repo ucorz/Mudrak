@@ -18,7 +18,7 @@ Open it at <https://ucorz.github.io/Mudrak/>. More about it: <https://ucorz.gith
 
 ## Privacy
 
-Mudrak has no server of its own, no accounts, no analytics and no cookies.
+Mudrak has no server of its own, no accounts and no analytics, and it sets no cookies. Google's sign-in script loads only once you connect Drive (and on later visits until you disconnect).
 
 | Data | Where it goes |
 |---|---|

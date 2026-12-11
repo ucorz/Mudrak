@@ -33,6 +33,21 @@ test('CSP meta is first in head and exact', async ({ page }) => {
   await expect(page.locator('head meta[http-equiv="Content-Security-Policy"]')).toHaveAttribute('content', POLICY);
 });
 
+// Spec §12.2 item 6 (review M6-R): a framed copy changes nothing. It opens read-only, without taking
+// the project from another tab and without offering to.
+test('framed page edits nothing', async ({ page, baseURL }) => {
+  await page.setContent(`<iframe src="${baseURL}" width="1000" height="700"></iframe>`);
+  const app = page.frameLocator('iframe');
+  await expect(app.getByTestId('banner-framed')).toBeVisible();
+  await expect(app.locator('.cm-content')).toContainText('A Short Paper');
+  const before = await app.locator('.cm-content').textContent();
+  await app.locator('.cm-content').click();
+  await page.keyboard.type('typed');
+  await expect(app.locator('.cm-content')).toHaveText(before ?? '');
+  await expect(app.getByTestId('btn-new-file')).toHaveCount(0);
+  await expect(app.getByTestId('banner-other-tab')).toHaveCount(0);
+});
+
 test('framed page shows the banner', async ({ page, baseURL }) => {
   await page.setContent(`<iframe src="${baseURL}" width="1000" height="700"></iframe>`);
   const app = page.frameLocator('iframe');

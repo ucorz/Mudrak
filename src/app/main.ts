@@ -109,11 +109,11 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   // §9.4, §9.5). A browser that blocks IndexedDB still gets it, unsaved, with a warning.
   const project = await openForBoot(store, absolute(import.meta.env.BASE_URL), takeShareHash(window));
   if (project.warning) showMessage(project.warning);
-  // Another tab editing this project makes this one read-only, with "Edit here instead".
-  const lock = await takeProjectLock(project.projectId, early);
-  const editing = !lock || lock.held;
+  // Another tab editing this project makes this one read-only, with "Edit here instead"; a framed copy is read-only and takes no lock (spec §12.2 item 6).
+  const lock = framed ? null : await takeProjectLock(project.projectId, early);
+  const editing = !framed && (!lock || lock.held);
   storage.setCanWrite(editing);
-  if (!editing && root && project.projectId) showOtherTabBanner(root, project.projectId);
+  if (!editing && !framed && root && project.projectId) showOtherTabBanner(root, project.projectId);
   let lastDiagnostics: Diagnostic[] = [];
   const diagnosticsFor = (path: string) => lastDiagnostics.filter(d => !d.package && d.path === path);
   let paths = project.files.map(f => f.path);   // the project's files, for path autocomplete

@@ -39,9 +39,10 @@ These need the real Google Cloud project and a real Google account (spec §16, �
 - [ ] In Drive, Mudrak's folder holds the project with the expected file names, and each file's `sha256Checksum` is filled in (Drive's file details or the API explorer). Write the format you saw in `DECISIONS.md`.
 - [ ] "Disconnect" removes Mudrak from Google Account → Security → third-party access. Unticking Drive on Google's consent screen leaves Mudrak not connected, with a message.
 - [ ] Brand verification: Google Auth Platform → Branding shows the branding verified and published, the audience is "In production", and the consent screen shows "Mudrak" and the ucorz logo.
-- [ ] Landing page: <https://ucorz.github.io/> shows the ucorz page, `google<token>.html` sits at its root, and the property is verified in Google Search Console.
+- [ ] Landing page: <https://ucorz.github.io/> shows the ucorz page, `google<token>.html` sits at its root, and the property is verified in Google Search Console. The browser console shows no Content Security Policy message on it.
 
 ## Release
 
+- [ ] Private vulnerability reporting is on: repository Settings → Code security → Private vulnerability reporting (GitHub leaves it off; `SECURITY.md` relies on it).
 - [ ] The version in `package.json` is the release version, and the tag `v<version>` exists on the release commit.
 - [ ] The deploy workflow ran on `main` and the site above serves the new version.

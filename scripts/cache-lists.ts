@@ -7,7 +7,7 @@ import type { CacheLists } from '../src/sw/sw-logic';
 // so a tool update doesn't download the engine again either.
 
 const ENGINE_WASM = /(?:^|\/)typst_ts_[^/]*\.wasm$/;
-const SKIPPED = [/^sw\.js$/, /\.map$/, /^sitemap\.xml$/, /^og-image\.png$/, /^font-packs\//, /^fonts\/LICENSES\//, /^brand\/[^/]+\.png$/];
+const SKIPPED = [/^sw\.js$/, /\.map$/, /^sitemap\.xml$/, /^og-image\.png$/, /^font-packs\//, /^fonts\/LICENSES\//, /^LICENSES\/third-party\.txt$/, /^brand\/[^/]+\.png$/];
 
 export function splitCacheLists(files: string[], base: string): CacheLists {
   const root = base.endsWith('/') ? base : `${base}/`;

@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-11 M6-R — Claude Code / Opus 5.5
+- Done: the final whole-repository review (index prompt 2.5.1, a fresh Claude agent: the same family, so the cross-family review is still owed) and fixes for all 12 findings: a framed copy opens read-only; the privacy wording about Google's script on later visits; notices for the whole production tree with their licence texts shipped in `public/LICENSES/third-party.txt`; two `check-dist` holes; doc wording; Help links to the site pages; the focus trap's Tab order. **Not committed.** Patch `patches-m6/07-M6-R.patch` (after 06), message `fix: address review of M6 [M6-R]`.
+- Files: src/app/{main.ts,frame-guard.ts,help.ts,dialog-focus.ts}, scripts/{third-party.mjs,third-party.d.mts,third-party.test.ts,cache-lists.ts,cache-lists.test.ts,check-dist.mjs}, public/{about.html,privacy.html,LICENSES/third-party.txt}, tests/e2e/{security,site-pages,help}.spec.ts, SECURITY.md, PRIVACY.md, README.md, THIRD_PARTY_NOTICES.md, RELEASE_CHECKLIST.md; DECISIONS.md, handoff.md.
+- Checks: npm test (910 passed), lint ok, build ok, check:dist ok; security, site-pages, help and a11y specs pass in the browsers run (chromium, webkit, and firefox for security).
+- Decisions: two `M6-R` lines (one corrects the M6-T01 note about offline pages).
+- Open / next: M6-T07 (version 1.0.0, the Automated checklist from a clean checkout).
+
 ## 2026-12-11 M6-T06 — Claude Code / Opus 5.5
 - Done: the ucorz landing page files in `docs/landing/` (page, style, logo copy, `.nojekyll`, the owner's README) and their tests. **Not committed.** Patch `patches-m6/06-M6-T06.patch` (after 05), message `feat(landing): ucorz landing page files [M6-T06]`.
 - Files: docs/landing/{index.html,style.css,ucorz.svg,.nojekyll,README.md}, scripts/landing.test.ts, tests/e2e/landing.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.
