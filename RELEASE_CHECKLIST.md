@@ -6,14 +6,14 @@ Tick every box before the release tag. Write the evidence (the command and what 
 
 Run these from a clean checkout of the release branch.
 
-- [ ] `npm ci` succeeds.
-- [ ] `npm test` passes.
-- [ ] `npm run lint` passes.
-- [ ] `npm run build` passes with no type errors.
-- [ ] `npm run check:dist` passes, and again after `BASE_PATH=/Mudrak/ npm run build` with `BASE_PATH=/Mudrak/ npm run check:dist`.
-- [ ] `BASE_PATH=/Mudrak/ npm run test:e2e` passes in all five projects (chromium, firefox, webkit, mobile-chrome, mobile-safari).
-- [ ] `npm audit --omit=dev --audit-level=high` exits 0.
-- [ ] `git status` is clean; every task has its own commit; `DECISIONS.md` is reviewed.
+- [x] `npm ci` succeeds.
+- [x] `npm test` passes.
+- [x] `npm run lint` passes.
+- [x] `npm run build` passes with no type errors.
+- [x] `npm run check:dist` passes, and again after `BASE_PATH=/Mudrak/ npm run build` with `BASE_PATH=/Mudrak/ npm run check:dist`.
+- [x] `BASE_PATH=/Mudrak/ npm run test:e2e` passes in all five projects (chromium, firefox, webkit, mobile-chrome, mobile-safari).
+- [x] `npm audit --omit=dev --audit-level=high` exits 0.
+- [x] `git status` is clean; every task has its own commit; `DECISIONS.md` is reviewed. (v1.0.0: true of the clean checkout made from the per-task patches; the owner's commits make it true of the repository.)
 
 ## Manual
 

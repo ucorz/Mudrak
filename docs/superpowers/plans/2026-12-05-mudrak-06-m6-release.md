@@ -204,12 +204,12 @@ Index §3 applies to every task. M6 adds four rules:
 - Modify: `RELEASE_CHECKLIST.md` (tick the automated items), `package.json` (version `1.0.0`), `DECISIONS.md`, `handoff.md`
 
 **Steps:**
-- [ ] Brief.
-- [ ] From a clean checkout of the branch, run every Automated item of `RELEASE_CHECKLIST.md` and tick it with the evidence (command and result) in `handoff.md`. `BASE_PATH=/Mudrak/ npm run test:e2e` runs all five projects.
-- [ ] Confirm each Review focus item of every milestone (M1–M6) still has a passing test, and list them in `handoff.md`.
+- [x] Brief.
+- [x] From a clean checkout of the branch, run every Automated item of `RELEASE_CHECKLIST.md` and tick it with the evidence (command and result) in `handoff.md`. `BASE_PATH=/Mudrak/ npm run test:e2e` runs all five projects.
+- [x] Confirm each Review focus item of every milestone (M1–M6) still has a passing test, and list them in `handoff.md`.
 - [ ] Get a final cross-review of the whole repository against spec §12 and §17 (index prompt 2.5.1, with "the whole repository" as the scope), and fix the findings (2.5.2).
 - [ ] Set the version to `1.0.0`. Commit: `release: v1.0.0 [M6-T07]`. Tag it: `git tag v1.0.0`.
-- [ ] Stop and give the owner this list:
+- [x] Stop and give the owner this list:
   1. Merge `m6-release` into `main` and push with tags; check the deploy.
   2. Do the Manual and Google sections of `RELEASE_CHECKLIST.md` on `https://ucorz.github.io/Mudrak/`.
   3. Set up `ucorz/ucorz.github.io` with `docs/landing/README.md`, and verify the domain in Search Console.

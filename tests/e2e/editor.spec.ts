@@ -93,3 +93,20 @@ test('Backspace between an auto-closed pair deletes both', async ({ page }) => {
   await page.keyboard.press('Backspace');
   await expect(page.locator('.cm-activeLine')).toHaveText('x');
 });
+
+// A compile that changes nothing leaves the diagnostics list as it is (M6-T07): a keyboard user's
+// focus on an entry stays, and a click isn't lost to the list being rebuilt under it.
+test('an unchanged compile keeps the diagnostics list and its focus', async ({ page }) => {
+  await page.goto('./');
+  await expect(firstPage(page)).toBeVisible({ timeout: 60_000 });
+  await page.getByTestId('editor').click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  await page.keyboard.type('#let x =\n');
+  await expect(page.getByTestId('diagnostics-summary')).toHaveText('1 error');
+  const button = page.getByTestId('diagnostic-item').getByRole('button');
+  await button.focus();
+  await page.keyboard.press('ControlOrMeta+Enter');
+  await expect(page.getByTestId('diagnostics-summary')).toHaveText('1 error');
+  await page.waitForTimeout(1500);
+  await expect(button).toBeFocused();
+});

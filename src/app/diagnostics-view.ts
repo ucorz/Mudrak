@@ -50,9 +50,15 @@ function entry(d: Diagnostic, onSelect: (d: Diagnostic) => void): HTMLElement {
 }
 
 export function mountDiagnostics(summary: HTMLElement, list: HTMLElement, onSelect: (d: Diagnostic) => void): DiagnosticsView {
+  let shown = '';
   return {
     show(diagnostics) {
       summary.textContent = summarize(diagnostics);
+      // The same diagnostics as last time leave the list as it is, so focus on an entry stays and a
+      // click isn't lost to the list being rebuilt under it (M6-T07).
+      const key = JSON.stringify(diagnostics);
+      if (key === shown) return;
+      shown = key;
       list.replaceChildren(...diagnostics.map(d => {
         const li = document.createElement('li');
         li.dataset.testid = 'diagnostic-item';
