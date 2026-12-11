@@ -504,12 +504,12 @@ export function downloadProject(p: RemoteProject, deps: { drive: DriveClient; st
 **Tier:** 2 · **Depends on:** all M5 tasks · **Read:** spec §17 (M5 gates); this file's Review focus
 
 **Steps:**
-- [ ] Brief.
-- [ ] Check the gates: every `decide` row is exercised by a sync-engine test (list them in `handoff.md`), Review focus 1 and 2 pass, and `no Google request before Connect` passes.
-- [ ] Run `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix failures with `systematic-debugging`.
+- [x] Brief.
+- [x] Check the gates: every `decide` row is exercised by a sync-engine test (list them in `handoff.md`), Review focus 1 and 2 pass, and `no Google request before Connect` passes.
+- [x] Run `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix failures with `systematic-debugging`.
 - [ ] Get a cross-review of the milestone with spec §12 in hand, paying attention to token handling (index prompt 2.5.1), and fix the findings (2.5.2).
 - [ ] Set `package.json` to version `0.5.0`. Commit: `release: v0.5.0 Google Drive [M5-T10]`. Tag it: `git tag v0.5.0`.
-- [ ] Stop and list the owner's manual checks. They need a real Google Cloud project (README steps arrive in M6-T03; until then, spec §18):
+- [x] Stop and list the owner's manual checks. They need a real Google Cloud project (README steps arrive in M6-T03; until then, spec §18):
   - set the repository variable `VITE_GOOGLE_CLIENT_ID`, merge, push and wait for the deploy;
   - on `https://ucorz.github.io/Mudrak/`, connect a real Google account and sync a project; open the site in a second browser, connect and download the project; edit the same file in both and sync both to create a conflict, then resolve it; create a backup and restore it;
   - check in Drive that files have the expected names and that `sha256Checksum` is filled (Drive web UI → file details, or the Drive API explorer), and write what you saw in `DECISIONS.md`.
