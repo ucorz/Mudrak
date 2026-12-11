@@ -89,3 +89,15 @@ export function renderDriveSection(container: HTMLElement, deps: DriveSectionDep
     navigator.clipboard.writeText(deps.origin).then(() => { copy.textContent = 'Copied'; }, () => deps.notify(MSG.copyFailed));
   });
 }
+
+// Settings → Backups (M5-T08): older backups go to the Drive bin only once the user has said so here.
+export function renderBackupSection(container: HTMLElement): void {
+  const label = el('label', { className: 'settings-switch' });
+  const input = el('input', { testid: 'setting-backup-retention' });
+  input.type = 'checkbox';
+  input.setAttribute('role', 'switch');
+  input.checked = getSetting(SETTINGS_KEYS.backupRetentionConfirmed) === 'true';
+  input.addEventListener('change', () => setSetting(SETTINGS_KEYS.backupRetentionConfirmed, String(input.checked)));
+  label.append(input, el('span', { text: MSG.backupRetention }));
+  container.append(label);
+}

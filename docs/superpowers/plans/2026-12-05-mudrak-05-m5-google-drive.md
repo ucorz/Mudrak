@@ -449,8 +449,8 @@ New messages:
 - `backupRetention: 'Keep only the newest 20 backups of each project (older ones go to the Drive bin).'`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `backup-format.test.ts`:
     - `backupFileName('academic-paper', new Date(Date.UTC(2026, 11, 5, 14, 30, 0)))` is `'backup-academic-paper-2026-12-05T14-30-00Z.zip'`;
     - `restoredName('Thesis', new Date(2026, 11, 5))` is `'Thesis (restored 2026-12-05)'`;
@@ -462,11 +462,11 @@ New messages:
     - `restore creates a new project`: Restore; a project named `<name> (restored <date>)` opens with the same files; the original is unchanged.
     - `restore rejects a corrupted backup`: change the zip in the fake with `editRemote`; Restore shows `MSG.backupCorrupt(…)` and no project is added.
     - `download works without Drive`: not connected, "Download backup" saves `backup-<slug>-….zip`.
-- [ ] Run them and see them fail.
-- [ ] Implement. An all-projects zip puts each project under `<project slug>/`, and `backup.json` lists the paths with that prefix. The zip work runs in the zip worker. `backup.json` paths and hashes come from the stored `FileEntry` data. Restore downloads (or takes the given bytes), unzips in the zip worker, verifies, then builds `ImportEntry` objects from the verified files (one project per top folder for an all-projects backup) and imports each through `planImport` and `runImport` with target `{ kind: 'new', name: restoredName(…) }`.
-- [ ] Settings → Backups section: the retention switch with `MSG.backupRetention`, stored under `SETTINGS_KEYS.backupRetentionConfirmed`.
-- [ ] A successful backup or download calls `markSafeCopy`.
-- [ ] Checks (all five). Record, then commit: `feat(sync): snapshot backups with restore and retention [M5-T08]`
+- [x] Run them and see them fail.
+- [x] Implement. An all-projects zip puts each project under `<project slug>/`, and `backup.json` lists the paths with that prefix. The zip work runs in the zip worker. `backup.json` paths and hashes come from the stored `FileEntry` data. Restore downloads (or takes the given bytes), unzips in the zip worker, verifies, then builds `ImportEntry` objects from the verified files (one project per top folder for an all-projects backup) and imports each through `planImport` and `runImport` with target `{ kind: 'new', name: restoredName(…) }`.
+- [x] Settings → Backups section: the retention switch with `MSG.backupRetention`, stored under `SETTINGS_KEYS.backupRetentionConfirmed`.
+- [x] A successful backup or download calls `markSafeCopy`.
+- [x] Checks (all five). Record, then commit: `feat(sync): snapshot backups with restore and retention [M5-T08]`
 
 **Done when:** the tests pass; a restore never overwrites an existing project.
 

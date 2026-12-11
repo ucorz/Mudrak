@@ -11,11 +11,11 @@ import { mountSyncPill } from '../sync-pill';
 
 // The Explorer's Sync tab (spec §10, §11.1; M5-T04): the Google Drive connection, with one button that
 // reads Connect, Continue or Reconnect, the account, and Disconnect; then the project's sync switch and
-// Sync now (M5-T06), whose controller also puts the status pill in the dock. Later tasks add backups.
+// Sync now (M5-T06), whose controller also puts the status pill in the dock, and Backups (M5-T08).
 // Loaded on first view of the tab, or at start for someone who connected before or a synced project.
 
 export type DriveOff = 'framed' | 'safe' | null;
-export interface SyncProjectDeps { projectId: ProjectId; store: ProjectStore; db: IDBPDatabase<MudrakSchema>; editing: boolean; busy?: BusyTracker; flush(): Promise<void>; resync(): Promise<void> }
+export interface SyncProjectDeps { projectId: ProjectId; store: ProjectStore; db: IDBPDatabase<MudrakSchema>; editing: boolean; busy?: BusyTracker; flush(): Promise<void>; resync(): Promise<void>; switchTo(id: ProjectId): void }
 export interface SyncViewDeps extends DriveConnectionDeps { off: DriveOff; openSettings(): void; sync: SyncProjectDeps | null }
 
 // One controller a page, for the open project. Its pill shows in the dock while the project syncs.
@@ -99,6 +99,12 @@ export function mountSyncView(pane: HTMLElement, deps: SyncViewDeps): void {
   const note = line('drive-note', 'sync-note');
   note.textContent = 'Projects you choose are copied to your own Google Drive. Mudrak sees only the files it made there.';
   view.append(state, account, missing, connect, disconnect, note);
+  // Backups (M5-T08): Download works without Drive, so the button shows whether connected or not.
+  const project = deps.sync;
+  if (project) {
+    const openBackups = () => void import('../dialogs/backups').then(m => m.openBackupsDialog({ ...project, connection, notify: deps.notify }), () => deps.notify(MSG.openFailed));
+    view.insertBefore(button('btn-backup', 'btn-secondary', 'Backups…', openBackups), note);
+  }
 
   const render = () => {
     const tokenState = connection.tokens.state;

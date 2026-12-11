@@ -91,7 +91,7 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
   // sign-in script once the page is idle, so Reconnect needs one click; a project that syncs starts
   // its sync controller at once, so its edits are synced (M5-T06).
   const db = deps.db;
-  const sync = stored && db ? { ...stored, db, editing: deps.editing, ...(deps.busy ? { busy: deps.busy } : {}), flush: deps.flush, resync: async () => { await session.resync(); } } : null;
+  const sync = stored && db ? { ...stored, db, editing: deps.editing, ...(deps.busy ? { busy: deps.busy } : {}), flush: deps.flush, resync: async () => { await session.resync(); }, switchTo: (id: ProjectId) => void switchTo(id) } : null;
   const syncDeps = { off: deps.driveOff ?? null, doc: document, win: window, buildClientId: String(import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ''), notify, openSettings, sync };
   let syncModule: typeof import('./explorer/sync-view') | null = null;
   const syncView = () => import('./explorer/sync-view').then(m => (syncModule = m));

@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-10 M5-T08 — Claude Code / Opus 5.5
+- Done: snapshot backups. `src/sync/backup-format.ts` (names, retention, `verifyBackup`) and `src/sync/backups.ts` (build a zip of a project or all projects with `backup.json`; upload to `Backups/<slug>/` or `Backups/_all/`; list; restore as new projects after every hash checks; delete; retention after confirmation). `dialog-backups` from the Sync tab's "Backups…"; Settings → Backups for retention. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m5/08-M5-T08.patch` (after 07), message `feat(sync): snapshot backups with restore and retention [M5-T08]`.
+- Files: src/sync/{backup-format.ts,backup-format.test.ts,backups.ts,backups.test.ts}, src/app/dialogs/{backups.ts,settings-drive.ts,settings-sections.ts}, src/app/explorer/sync-view.ts, src/app/project-ui.ts, src/app/download.ts, src/core/{slug.ts,messages.ts}, tests/e2e/backups.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (883 passed), lint ok, build ok, check:dist ok (initial JS 148.9 KB); `BASE_PATH=/Mudrak/` e2e all five: 635 passed, 31 skipped, 0 failed.
+- Decisions: four `M5-T08` lines. **For the owner:** wording not in `MSG`: "Backups…", "Create backup", "Download backup", "Back up: This project / All projects", "Connect Google Drive above to keep backups there. Download works without it."
+- Open / next: M5-T09 (projects on a new device).
+
 ## 2026-12-10 M5-T07 — Claude Code / Opus 5.5
 - Done: Drive conflicts. A pass that finds conflicts opens `dialog-conflicts` (other side "Drive"; text diffs, image thumbnails, else sizes and dates); Keep local, Keep Drive version and Keep both are carried out by `resolveConflict` (`src/sync/resolve.ts`) as the card's table says, then another pass runs. Drive copies are named `<name> (Drive copy YYYY-MM-DD HHmm).<ext>` (`src/sync/conflict-names.ts`). **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m5/07-M5-T07.patch` (after 06), message `feat(sync): conflict dialog and resolutions [M5-T07]`.
 - Files: src/sync/{conflict-names.ts,conflict-names.test.ts,resolve.ts,resolve.test.ts,sync-steps.ts,sync-engine.ts,sync-engine-safety.test.ts}, src/app/{sync-conflicts.ts,sync-controller.ts}, src/app/dialogs/{conflicts.ts,conflicts.css}, tests/support/drive-ui.ts, tests/e2e/drive-conflicts.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.

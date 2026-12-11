@@ -1,7 +1,7 @@
 import { SETTINGS_KEYS } from '../../core/constants';
 import { editorPrefs, FONT_SIZES, setEditorPrefs } from '../editor/editor-prefs';
 import { getSetting, setSetting } from '../settings';
-import { renderDriveSection } from './settings-drive';
+import { renderBackupSection, renderDriveSection } from './settings-drive';
 import { registerSettingsSection } from './settings';
 
 // Spellcheck and font size (M4-T05). The open editor follows each change at once (editor-prefs.ts).
@@ -99,4 +99,5 @@ export function registerDefaultSections(openStorage: (() => void) | undefined, c
     title: 'Google Drive',
     render: container => renderDriveSection(container, { buildClientId: String(import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ''), origin: location.origin, notify }),
   });
+  registerSettingsSection({ id: 'backups', title: 'Backups', render: renderBackupSection });
 }

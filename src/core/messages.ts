@@ -36,6 +36,9 @@ export const MSG = {
   clientIdMissing: 'Add a Google OAuth Client ID in Settings to use Google Drive.',
   bothRenamed: (n: number) => `${n} file(s) were renamed here and on Drive. Kept the names from this device.`,
   syncOtherTab: 'Syncing runs in another Mudrak tab.',
+  backupCreated: 'Backup saved to Google Drive.',
+  backupCorrupt: (path: string) => `This backup is damaged (${path}). Nothing was restored.`,
+  backupRetention: 'Keep only the newest 20 backups of each project (older ones go to the Drive bin).',
   mainFileDeleted: 'The main file was deleted. Choose a new main file in the Explorer.',
   fileUnreadable: (path: string, more = 0) => (more > 0
     ? `Couldn't read ${path} and ${more} more file(s) from this browser's storage. Replace or delete them.`
