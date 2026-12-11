@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-10 M5-T05 — Claude Code / Opus 5.5
+- Done: the Drive layout (`src/sync/layout.ts`): `ensureLayout` (Mudrak, Projects, Backups by `tsRole`), `ensureProjectFolder` (by `tsProject`, renamed back to the project's name), `ensureFolderPath` (folders inside a project, looked up before they are made), `writeManifest` / `readManifest`; and `remotePaths` (Drive id → project path). **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m5/05-M5-T05.patch` (after 04), message `feat(sync): Drive folder layout and project manifest [M5-T05]`.
+- Files: src/sync/{layout.ts,layout.test.ts,remote-paths.ts,remote-paths.test.ts}; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (814 passed; 11 new, each failing first against stubs), lint ok, build ok. No page change.
+- Decisions: one `M5-T05` line.
+- Open / next: M5-T06 (sync engine, tier 3).
+
 ## 2026-12-10 M5-T04 — Claude Code / Opus 5.5
 - Done: Google sign-in for Drive. The Sync tab (`explorer-mode-sync`) now holds the connection: Connect loads Google's script on the first click, Continue with Google opens the popup on the second, the account shows, Disconnect revokes and forgets; someone who connected before gets the script once the page is idle and reconnects with one click. The token stays in memory (`src/sync/tokens.ts`). Settings → Google Drive: the Client ID override (checked against `CLIENT_ID_RE`), the page's origin with Copy and `MSG.addOrigin`, and `MSG.clientIdChange` before an ID in use changes. Framed pages and safe mode say why Drive is off and never load the script. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m5/04-M5-T04.patch` (after 03), message `feat(sync): Google sign-in, token manager and settings [M5-T04]`.
 - Files: src/sync/{tokens.ts,tokens.test.ts}, src/app/{gis-loader.ts,drive-connect.ts,settings.ts,settings.test.ts,settings-ui.ts,project-ui.ts,main.ts}, src/app/explorer/{sync-view.ts,sync-view.css,explorer.ts}, src/app/dialogs/{settings-drive.ts,settings-sections.ts}, src/core/messages.ts, tests/e2e/{drive-connect.spec.ts,network.spec.ts}; plan checkboxes, DECISIONS.md, handoff.md.

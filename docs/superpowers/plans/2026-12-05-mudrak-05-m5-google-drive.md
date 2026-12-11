@@ -289,17 +289,17 @@ export function remotePaths(files: DriveFile[], projectFolderId: string): Map<st
 Folder names and roles: `Mudrak` (`tsRole=root`, in My Drive), `Mudrak/Projects` (`tsRole=projects`), `Mudrak/Backups` (`tsRole=backups`), `Projects/<project name>` (`tsRole=project`, `tsProject`), folders inside a project (`tsRole=folder`, `tsProject`).
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests (fake Drive):
+- [x] Brief.
+- [x] Write the failing tests (fake Drive):
   - `ensureLayout` on an empty Drive creates the three folders with their roles; a second call creates nothing (count the fake's create requests);
   - `ensureProjectFolder` finds the project folder by `tsProject` even after the user renamed it in Drive, and renames it back to the project's name;
   - two projects with the same name get two folders;
   - `ensureFolderPath(…, 'a/b', …)` creates `a` and `a/b` once and returns `a/b`'s id;
   - `writeManifest` then `readManifest` round-trips; writing twice updates one file;
   - `remotePaths` maps nested files to `a/b/x.typ` and skips files outside the project folder.
-- [ ] Run them and see them fail. Implement.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `feat(sync): Drive folder layout and project manifest [M5-T05]`
+- [x] Run them and see them fail. Implement.
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `feat(sync): Drive folder layout and project manifest [M5-T05]`
 
 **Done when:** the tests pass.
 
