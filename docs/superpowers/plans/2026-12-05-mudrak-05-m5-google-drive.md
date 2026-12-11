@@ -177,8 +177,8 @@ export function routeFakeGis(page: import('@playwright/test').Page, opts?: { fai
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing `fake-drive.test.ts` (drive the fake through `createDriveClient` from M5-T02 with the fake's `fetch`):
+- [x] Brief.
+- [x] Write the failing `fake-drive.test.ts` (drive the fake through `createDriveClient` from M5-T02 with the fake's `fetch`):
   - created files get `appProperties`, `headRevisionId` `'r1'`, `sha256Checksum` (lowercase hex) and `md5Checksum`; an update moves the revision to `'r2'`;
   - `findByAppProperty` matches only files with that key and value that aren't trashed;
   - `pageSize: 2` makes a listing of 5 files take 3 pages;
@@ -186,10 +186,10 @@ export function routeFakeGis(page: import('@playwright/test').Page, opts?: { fai
   - `failNext(503, { afterApply: true })` stores the file and then answers 503;
   - after `expireToken()`, requests with the old token get 401, and a new token works;
   - `omitSha256: true` leaves `sha256Checksum` out.
-- [ ] Run it and see it fail. Implement the endpoints of spec §11.3: list with `q` (`appProperties has { … }`, `'<id>' in parents`, `trashed=false`), `fields`, `pageSize` and `pageToken`; multipart and resumable uploads; `PATCH` of content and metadata; `alt=media`; and `about`. Use `node:crypto` for checksums. `modifiedTime` comes from a counter-based clock, so runs are deterministic.
-- [ ] `FAKE_GIS_SCRIPT`: `initTokenClient(cfg)` returns `{ requestAccessToken() }`, which calls `cfg.callback({ access_token: 'fake-token-<n>', expires_in: 3600 })` on a timer, with `n` counting up. With `fail: 'popup_closed'` it calls `cfg.error_callback({ type: 'popup_closed' })` instead. `revoke(token, done)` calls `done`. `routeFakeGis` fulfils `https://accounts.google.com/gsi/client` with that script as `text/javascript`.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `test(sync): fake Drive and fake Google sign-in [M5-T03]`
+- [x] Run it and see it fail. Implement the endpoints of spec §11.3: list with `q` (`appProperties has { … }`, `'<id>' in parents`, `trashed=false`), `fields`, `pageSize` and `pageToken`; multipart and resumable uploads; `PATCH` of content and metadata; `alt=media`; and `about`. Use `node:crypto` for checksums. `modifiedTime` comes from a counter-based clock, so runs are deterministic.
+- [x] `FAKE_GIS_SCRIPT`: `initTokenClient(cfg)` returns `{ requestAccessToken() }`, which calls `cfg.callback({ access_token: 'fake-token-<n>', expires_in: 3600 })` on a timer, with `n` counting up. With `fail: 'popup_closed'` it calls `cfg.error_callback({ type: 'popup_closed' })` instead. `revoke(token, done)` calls `done`. `routeFakeGis` fulfils `https://accounts.google.com/gsi/client` with that script as `text/javascript`.
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `test(sync): fake Drive and fake Google sign-in [M5-T03]`
 
 **Done when:** the tests pass; nothing under `src/` imports from `tests/`.
 

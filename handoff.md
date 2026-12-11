@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-10 M5-T03 — Claude Code / Opus 5.5
+- Done: `tests/support/fake-drive.ts`, an in-memory Drive for the spec §11.3 calls (per-file revisions, sha256/md5, `appProperties` queries, pages, multipart and resumable uploads, trash through parents, partial `fields`, `failNext`, `expireToken`, `route(page)` with CORS), and `tests/support/fake-gis.ts` (stub `google.accounts.oauth2`). Vitest now also runs `tests/support/**/*.test.ts`. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m5/03-M5-T03.patch` (after 02), message `test(sync): fake Drive and fake Google sign-in [M5-T03]`.
+- Files: tests/support/{fake-drive.ts,fake-drive.test.ts,fake-gis.ts}, vite.config.ts; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (792 passed; 13 new), lint ok, build ok. A throwaway e2e probe (deleted) used `route()` from the app page in Chromium, Firefox and WebKit: 3 passed.
+- Decisions: four `M5-T03` lines, and one `M5-T02` line: WebKit hides a `Blob` request body from Playwright, so the client now sends multipart bodies as bytes (folded into patch 02, which was re-exported).
+- Open / next: M5-T04 (sign-in and settings).
+
 ## 2026-12-10 M5-T02 — Claude Code / Opus 5.5
 - Done: the Drive REST client (`createDriveClient`, over `fetch` alone) and its pure helpers (`drive-http.ts`): bearer token per request, minimal `fields`, page following, multipart and resumable uploads, multipart bodies sent as bytes (WebKit hides a Blob body from Playwright, found in M5-T03), retries with full-jitter backoff (creates only on rate limits), `DriveAuthError` on 401 or no token, no token in any error. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m5/02-M5-T02.patch` (on `7f1eb67`, the owner's M5-T01 commit), message `feat(sync): Drive REST client with retries [M5-T02]`.
 - Files: src/sync/{drive-http.ts,drive-http.test.ts,drive-client.ts,drive-client.test.ts}; plan checkboxes, DECISIONS.md, handoff.md.
