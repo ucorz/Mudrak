@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-11 M6-T06 — Claude Code / Opus 5.5
+- Done: the ucorz landing page files in `docs/landing/` (page, style, logo copy, `.nojekyll`, the owner's README) and their tests. **Not committed.** Patch `patches-m6/06-M6-T06.patch` (after 05), message `feat(landing): ucorz landing page files [M6-T06]`.
+- Files: docs/landing/{index.html,style.css,ucorz.svg,.nojekyll,README.md}, scripts/landing.test.ts, tests/e2e/landing.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (907 passed), lint ok, build ok, e2e chromium (237 passed, 2 skipped); screenshots in light and dark look right.
+- Decisions: one `M6-T06` line.
+- Open / next: M6-T07 (v1.0 release).
+
 ## 2026-12-11 M6-T05 — Claude Code / Opus 5.5
 - Done: `ten-pages.typ` and two new Chromium tests in `perf.spec.ts` (`edit to preview p95 under 500 ms`: p95 about 47 ms after the debounce; `no long tasks during compile`: none). Every budget met; the sizes are recorded in `DECISIONS.md`. **Not committed.** Patch `patches-m6/05-M6-T05.patch` (after 04), message `perf: performance pass against budgets [M6-T05]`.
 - Files: tests/fixtures/docs/ten-pages.typ, tests/e2e/perf.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.

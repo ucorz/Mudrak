@@ -171,26 +171,26 @@ Index §3 applies to every task. M6 adds four rules:
 - Create: `docs/landing/index.html`, `docs/landing/style.css`, `docs/landing/ucorz.svg` (a copy of `public/brand/ucorz.svg`), `docs/landing/.nojekyll` (empty), `docs/landing/README.md`, `scripts/landing.test.ts`, `tests/e2e/landing.spec.ts`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `scripts/landing.test.ts`:
     - `index.html` has no `<script` and no `on*=` attribute;
     - its CSP meta, the first element in `<head>`, is exactly `default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; base-uri 'none'; form-action 'none'`;
     - it links `https://ucorz.github.io/Mudrak/` and `https://ucorz.github.io/Mudrak/privacy.html`;
     - `.nojekyll` exists; `style.css` holds a `prefers-color-scheme: dark` block and no `@import` or `url(http`.
   - `tests/e2e/landing.spec.ts` (Chromium): open `docs/landing/index.html` with a `file://` URL; no console error, no CSP violation, axe clean.
-- [ ] Run them and see them fail.
-- [ ] Write the page: the ucorz logo, the heading "ucorz", one line on what ucorz apps share (they run in the browser, need no account and work offline), and a list of apps with Mudrak first: its name, its one-line description from the manifest, an "Open" link and a "Privacy" link. No storage, no service worker, no web fonts.
-- [ ] `docs/landing/README.md`, for the owner:
+- [x] Run them and see them fail.
+- [x] Write the page: the ucorz logo, the heading "ucorz", one line on what ucorz apps share (they run in the browser, need no account and work offline), and a list of apps with Mudrak first: its name, its one-line description from the manifest, an "Open" link and a "Privacy" link. No storage, no service worker, no web fonts.
+- [x] `docs/landing/README.md`, for the owner:
   1. Create the public repository `ucorz/ucorz.github.io`.
   2. Copy every file from `docs/landing/` (including `.nojekyll`) to its root, commit and push to `main`.
   3. Settings → Pages → Source: "Deploy from a branch", branch `main`, folder `/ (root)`.
   4. In Google Search Console, add the URL-prefix property `https://ucorz.github.io/`, choose the HTML file method, download `google<token>.html`, add it to the root of that repository, push, then click Verify.
   5. Use the same Google account for Search Console and every ucorz Cloud project.
   6. Never add scripts or a service worker to this repository (spec §3.1).
-- [ ] Run the humanizer on `docs/landing/README.md` and the page text; restore any changed URL or step.
-- [ ] Checks: `npm run lint && npm test && npm run build && npm run test:e2e -- --project=chromium`
-- [ ] Record, then commit: `feat(landing): ucorz landing page files [M6-T06]`
+- [x] Run the humanizer on `docs/landing/README.md` and the page text; restore any changed URL or step.
+- [x] Checks: `npm run lint && npm test && npm run build && npm run test:e2e -- --project=chromium`
+- [x] Record, then commit: `feat(landing): ucorz landing page files [M6-T06]`
 
 **Done when:** the tests pass.
 
