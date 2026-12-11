@@ -403,13 +403,13 @@ What each choice does:
 | `deleted-other` | create the file in Drive again (same `tsFile`) | move the local file to Trash | same as `keep-local` |
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `conflict-names.test.ts`: `driveCopyName('chapters/intro.typ', new Date(2026, 11, 5, 14, 30))` is `'chapters/intro (Drive copy 2026-12-05 1430).typ'`; `driveCopyName('notes', …)` is `'notes (Drive copy 2026-12-05 1430)'`; `driveCopyName('a.b/c.tar.gz', …)` keeps `.gz` as the extension.
   - `resolve.test.ts` (fake Drive, fake-indexeddb): one test per cell of the table above, checking both sides and the record afterwards.
   - `drive-conflicts.spec.ts`: change `main.typ` here and with `editRemote`; "Sync now"; the pill reads `Conflict` and `dialog-conflicts` lists `main.typ` with a diff; choose Keep both; after the next pass the pill reads `Synced`, and both `main.typ` and `main (Drive copy …).typ` exist locally and in the fake.
-- [ ] Run them and see them fail. Implement. The dialog opens after a pass that found conflicts, with `otherLabel: 'Drive'`. Image conflicts show both versions as `<img src="blob:…">` thumbnails; revoke the URLs when the dialog closes. After resolving, run another pass.
-- [ ] Checks (all five). Record, then commit: `feat(sync): conflict dialog and resolutions [M5-T07]`
+- [x] Run them and see them fail. Implement. The dialog opens after a pass that found conflicts, with `otherLabel: 'Drive'`. Image conflicts show both versions as `<img src="blob:…">` thumbnails; revoke the URLs when the dialog closes. After resolving, run another pass.
+- [x] Checks (all five). Record, then commit: `feat(sync): conflict dialog and resolutions [M5-T07]`
 
 **Done when:** the tests pass; a conflicted file is never synced until it's resolved.
 

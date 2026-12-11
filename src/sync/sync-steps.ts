@@ -1,8 +1,9 @@
 import { SYNC } from '../core/constants';
-import { basename, dirname, extname } from '../core/paths';
+import { basename, dirname } from '../core/paths';
 import type { FileEntry, FileId, ProjectId, SyncRecord } from '../core/types';
 import { classifyFile } from '../import/classify';
 import type { ProjectStore } from '../storage/project-store';
+import { driveCopyName } from './conflict-names';
 import { DriveHttpError, type DriveFile } from './drive-client';
 import { backoffDelay, isRetryable } from './drive-http';
 import { ensureFolderPath } from './layout';
@@ -56,17 +57,12 @@ export async function forget(p: Pass, fileId: FileId): Promise<void> {
   p.records.delete(fileId);
 }
 
-// `<name> (Drive copy YYYY-MM-DD HHmm).<ext>` (spec §11.4), numbered when even that is taken.
+// `<name> (Drive copy YYYY-MM-DD HHmm).<ext>` (driveCopyName), numbered when even that is taken.
 export function driveCopyPath(path: string, at: number, taken: (path: string) => boolean): string {
-  const d = new Date(at);
-  const two = (n: number) => String(n).padStart(2, '0');
-  const stamp = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())} ${two(d.getHours())}${two(d.getMinutes())}`;
-  const name = basename(path);
-  const ext = extname(path) ? name.slice(name.lastIndexOf('.') + 1) : '';
-  const stem = ext ? name.slice(0, -(ext.length + 1)) : name;
-  const dir = dirname(path);
+  const first = driveCopyName(path, new Date(at));
+  const close = first.lastIndexOf(')');
   for (let n = 1; ; n += 1) {
-    const candidate = `${dir ? `${dir}/` : ''}${stem} (Drive copy ${stamp}${n > 1 ? ` ${n}` : ''})${ext ? `.${ext}` : ''}`;
+    const candidate = n === 1 ? first : `${first.slice(0, close)} ${n}${first.slice(close)}`;
     if (!taken(candidate)) return candidate;
   }
 }
@@ -93,7 +89,7 @@ export async function createRemote(p: Pass, entry: FileEntry, bytes: Uint8Array)
   }
 }
 
-async function moveRemote(p: Pass, file: DriveFile, to: string): Promise<void> {
+export async function moveRemote(p: Pass, file: DriveFile, to: string): Promise<void> {
   const parentId = await ensureFolderPath(p.deps.drive, p.folderId, p.projectId, dirname(to), p.known);
   const from = file.parents?.[0];
   const move = from && from !== parentId ? { addParents: parentId, removeParents: from } : {};

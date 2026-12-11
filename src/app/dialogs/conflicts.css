@@ -11,3 +11,5 @@
 .conflict-actions [aria-pressed="true"] { border-color: var(--focus-ring); background: color-mix(in srgb, var(--focus-ring) 14%, transparent); }
 .conflict-diff { min-width: 0; border: 1px solid var(--line); border-radius: 8px; }
 .conflicts-all { display: flex; align-items: center; gap: 6px; }
+.conflict-thumbs { display: flex; flex-wrap: wrap; gap: 12px; }
+.conflict-thumb { max-width: min(280px, 42vw); max-height: 200px; object-fit: contain; border: 1px solid var(--line); border-radius: 8px; }

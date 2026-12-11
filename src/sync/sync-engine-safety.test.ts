@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ProjectStore } from '../storage/project-store';
 import { remote, remoteText, setup, utf8 } from '../../tests/support/sync-fixture';
+import { driveCopyName } from './conflict-names';
 
 // What the review of M5-T06 found could lose or tangle a user's files: a store that can't list its
 // files, a project folder made again in Drive, typing during a pass, the order of a pass's steps,
@@ -130,6 +131,23 @@ describe('sync engine: paths between devices', () => {
     expect((await t.store.listFiles(t.project.id)).map(f => f.path).sort()).toEqual(['main.typ', 'notes.typ']);
     expect(remote(t.fake, t.project.id).has('notes.typ')).toBe(true);
     await expect(t.sync()).resolves.toBeTruthy();
+  });
+});
+
+describe('sync engine: a name used on both devices', () => {
+  it('a file from Drive at a path this device uses for another file arrives as a Drive copy, on both sides', async () => {
+    const t = await setup();
+    await t.sync();
+    const folderId = (await t.store.getProject(t.project.id))!.sync.driveFolderId!;
+    await t.store.writeText(t.project.id, 'x.typ', 'made here');
+    await t.drive.createFile({ name: 'x.typ', parentId: folderId, appProperties: { tsRole: 'file', tsProject: t.project.id, tsFile: 'made-there' }, bytes: utf8('made there') });
+    await t.sync();
+    const copy = driveCopyName('x.typ', new Date(5000));
+    expect((await t.store.readFile(t.project.id, 'x.typ'))?.text).toBe('made here');
+    expect((await t.store.readFile(t.project.id, copy))?.id).toBe('made-there');
+    expect(remoteText(t.fake, t.project.id, copy)).toBe('made there');
+    expect(remoteText(t.fake, t.project.id, 'x.typ')).toBe('made here');
+    expect((await t.sync()).moved).toBe(0);
   });
 });
 

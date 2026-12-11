@@ -10,12 +10,13 @@ import { acquireSyncLeader, createChannel } from '../storage/locks';
 import type { ProjectStore } from '../storage/project-store';
 import { createSyncRecordStore } from '../storage/sync-records';
 import { DriveAuthError } from '../sync/drive-client';
-import { createSyncEngine, type SyncConflict } from '../sync/sync-engine';
+import { createSyncEngine, type SyncConflict, type SyncDeps } from '../sync/sync-engine';
 import type { BusyTracker } from './busy';
 import type { DriveConnection } from './drive-connect';
 import { onFilesChanged, withoutFileEvents } from './file-events';
 import { noteError } from './message';
 import { getSetting } from './settings';
+import { resolveWithDialog } from './sync-conflicts';
 
 // When and where a project syncs (spec §8.5, §11.4; M5-T06). Only the tab that edits the project and
 // holds `mudrak:sync` runs passes; the others show its status. Passes run one at a time, a trigger
@@ -42,11 +43,25 @@ export async function createSyncController(deps: SyncControllerDeps): Promise<Sy
   // check a file first saves the editor's last keystrokes, so typing during a pass is seen.
   const quiet = withoutFileEvents(store);
   const engineStore: ProjectStore = { ...quiet, readFile: async (id, path) => { await deps.flush(); return quiet.readFile(id, path); } };
-  const engine = createSyncEngine({
+  const syncDeps: SyncDeps = {
     store: engineStore, records: createSyncRecordStore(deps.db), drive: connection.drive,
     saveHistory: e => saveVersion(deps.db, e), markSafeCopy: id => markSafeCopy(deps.db, id, Date.now()), hash: sha256Hex,
     now: () => Date.now(), sleep: ms => new Promise<void>(resolve => win.setTimeout(resolve, ms)), random: Math.random,
-  });
+  };
+  const engine = createSyncEngine(syncDeps);
+  // The conflict dialog (M5-T07) opens after a pass that found conflicts, once at a time; the answers
+  // are carried out and another pass runs. Until then the engine leaves those files alone.
+  let resolving = false;
+  const resolve = (found: SyncConflict[]) => {
+    if (resolving || found.length === 0) return;
+    resolving = true;
+    void resolveWithDialog(found, { ...syncDeps, projectId })
+      .then(() => deps.resync(), err => noteError(err instanceof Error ? `Sync conflict: ${err.message}` : 'Sync conflict failed'))
+      .finally(() => {
+        resolving = false;
+        void pass();
+      });
+  };
   const listeners = new Set<() => void>();
   let status: SyncStatus = 'not-connected';
   let lastSyncAt = project?.sync.lastSyncAt;
@@ -110,6 +125,7 @@ export async function createSyncController(deps: SyncControllerDeps): Promise<Sy
       if (result.pulled + result.createdLocal + result.trashedLocal + result.moved > 0) await deps.resync();
       if (result.bothRenamed.length > 0) deps.notify(MSG.bothRenamed(result.bothRenamed.length));
       set(conflicts.length > 0 ? 'conflict' : dirty ? 'changes-not-synced' : 'synced');
+      resolve(conflicts);
     } catch (err) {
       if (err instanceof DriveAuthError) {
         connection.tokens.markExpired();

@@ -7,7 +7,7 @@ import type { DriveClient, DriveFile } from './drive-client';
 import { ensureLayout, ensureProjectFolder, writeManifest } from './layout';
 import { remotePaths } from './remote-paths';
 import { syncFolders } from './sync-folders';
-import { applyPaths, bytesOf, createRemote, driveCopyPath, FOLDER_RECORD, forget, type Pass, remember, writeFile } from './sync-steps';
+import { applyPaths, bytesOf, createRemote, driveCopyPath, FOLDER_RECORD, forget, moveRemote, type Pass, remember, writeFile } from './sync-steps';
 
 // One sync pass for one project (spec §11.4): every file is decided three ways (decide.ts) between
 // this device, Drive and what the last pass saw, then pushed, pulled, created, trashed or left as a
@@ -80,7 +80,9 @@ async function act(p: Pass, fileId: FileId, action: SyncAction): Promise<SyncAct
     const target = taken(path) ? driveCopyPath(path, deps.now(), taken) : path;
     const written = await writeFile(deps.store, p.projectId, target, await deps.drive.download(file.id), fileId);
     p.live.set(fileId, written);
-    await remember(p, fileId, written.sha256, file, path);
+    // Drive takes the same name, so the two devices don't keep two files under one.
+    if (target !== path) await moveRemote(p, file, target);
+    await remember(p, fileId, written.sha256, file, target);
     result.createdLocal += 1;
   } else if (action === 'trash-remote' && file) {
     await deps.drive.updateMeta(file.id, { trashed: true });
