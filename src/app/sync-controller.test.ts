@@ -14,7 +14,7 @@ import { createSyncController } from './sync-controller';
 
 // The controller (M5-T06) over a real store, the fake Drive and a token manager with a stand-in for
 // Google's script, in a page stand-in whose clock and network the tests set.
-async function harness(opts: { locks?: LockManager; fetch?: (base: typeof fetch) => typeof fetch; wrap?: (s: ProjectStore) => ProjectStore } = {}) {
+async function harness(opts: { locks?: LockManager; fetch?: (base: typeof fetch) => typeof fetch; wrap?: (s: ProjectStore) => ProjectStore; resync?: () => Promise<void> } = {}) {
   const db = await openMudrakDb(`mudrak-sync-controller-${Math.random()}`);
   const store = withFileEvents(createIdbStore(db));
   const fake = createFakeDrive();
@@ -34,7 +34,7 @@ async function harness(opts: { locks?: LockManager; fetch?: (base: typeof fetch)
     if (o.synced) await store.updateProject(project.id, { sync: { enabled: true } });
     const controller = await createSyncController({
       projectId: project.id, store: opts.wrap ? opts.wrap(store) : store, db, connection, editing: o.editing ?? true, win,
-      notify: text => notes.push(text), flush: async () => undefined, resync: async () => undefined, locks,
+      notify: text => notes.push(text), flush: async () => undefined, resync: opts.resync ?? (async () => undefined), locks,
     });
     return { project, controller };
   };
@@ -55,19 +55,49 @@ describe('sync controller', () => {
     expect(h.tokens.state).toBe('expired');
   });
 
-  it('only a tab editing a synced project takes the lock, and a waiting tab takes over', async () => {
+  it('two tabs editing two synced projects both sync, one pass at a time', async () => {
     const locks = fakeLocks();
     const h = await harness({ locks });
-    const a = await h.open('A');
-    expect(locks.names()).toEqual([]);
-    await a.controller.setEnabled(true);
-    expect([locks.names(), a.controller.follower()]).toEqual([['mudrak:sync'], false]);
+    const a = await h.open('A', { synced: true });
     const b = await h.open('B', { synced: true });
-    expect(b.controller.follower()).toBe(true);
-    a.controller.stop();
-    await vi.waitFor(() => expect(b.controller.follower()).toBe(false));
+    expect(locks.names()).toEqual([]);
+    a.controller.syncNow();
+    b.controller.syncNow();
+    await settled(a.controller, 'synced');
     await settled(b.controller, 'synced');
-    b.controller.stop();
+    expect([a.controller.follower(), b.controller.follower()]).toEqual([false, false]);
+    await vi.waitFor(() => expect(locks.names()).toEqual([]));
+  });
+
+  it('a pass waits while another tab is in one, then runs', async () => {
+    const locks = fakeLocks();
+    const h = await harness({ locks });
+    const { controller } = await h.open('A', { synced: true });
+    // Another tab's pass starts now and holds the lock.
+    let release: () => void = () => undefined;
+    void locks.request('mudrak:sync', { mode: 'exclusive' }, () => new Promise<void>(resolve => { release = resolve; }));
+    controller.syncNow();
+    await new Promise(resolve => setTimeout(resolve, 50));
+    expect(controller.status()).not.toBe('synced');
+    release();
+    await settled(controller, 'synced');
+  });
+
+  it('the editor is reloaded right after a pull, while the pass still runs', async () => {
+    // The manifest is written last in a pass: still at its first revision means the pass isn't over.
+    const seen: (string | undefined)[] = [];
+    let manifest = (): string | undefined => undefined;
+    const h = await harness({ resync: async () => { seen.push(manifest()); } });
+    manifest = () => h.fake.files().find(f => f.name === '.typst-manifest.json')?.headRevisionId;
+    const { controller, project } = await h.open('A', { synced: true });
+    controller.syncNow();
+    await settled(controller, 'synced');
+    const main = h.fake.files().find(f => f.name === 'main.typ')!;
+    h.fake.editRemote(main.id, new TextEncoder().encode('= From Drive'));
+    controller.syncNow();
+    await vi.waitFor(async () => expect((await h.store.readFile(project.id, 'main.typ'))?.text).toBe('= From Drive'));
+    await settled(controller, 'synced');
+    expect(seen[0]).toBe('r1');
   });
 
   it('errors show as statuses: server errors, the network gone, and a bug', async () => {

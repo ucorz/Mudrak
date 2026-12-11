@@ -1,5 +1,5 @@
 import { SYNC } from '../core/constants';
-import { basename, dirname } from '../core/paths';
+import { basename, checkPath, dirname } from '../core/paths';
 import type { FileEntry, FileId, ProjectId, SyncRecord } from '../core/types';
 import { classifyFile } from '../import/classify';
 import type { ProjectStore } from '../storage/project-store';
@@ -17,7 +17,7 @@ export interface Pass {
   deps: SyncDeps; projectId: ProjectId; folderId: string; result: SyncResult;
   live: Map<FileId, FileEntry>;          // local files, not trashed
   records: Map<FileId, SyncRecord>;      // files only; folders keep theirs in `folders`
-  folders: Map<string, SyncRecord>;      // folder path → its record ('folder:<path>')
+  folders: Map<string, SyncRecord>;      // folder path → its record (folderKey)
   remote: Map<FileId, DriveFile>;        // Drive files by tsFile
   paths: Map<string, string>;            // Drive id → path in the project
   known: Map<string, string>;            // Drive folder path → Drive id
@@ -25,6 +25,12 @@ export interface Pass {
 }
 
 export const FOLDER_RECORD = 'folder:';
+// A Drive name this device can store: the import's path rules, and no backslash, which the browser
+// store refuses although checkPath allows it.
+export const usablePath = (path: string) => checkPath(path) === null && !path.includes('\\');
+// A folder's record key: the project is in it, because the sync store is keyed by this id alone.
+export const folderKey = (projectId: ProjectId, path: string) => `${FOLDER_RECORD}${projectId}:${path}`;
+export const folderOfKey = (projectId: ProjectId, key: string) => (key.startsWith(`${FOLDER_RECORD}${projectId}:`) ? key.slice(`${FOLDER_RECORD}${projectId}:`.length) : null);
 const encoder = new TextEncoder();
 // ignoreBOM keeps a byte-order mark in the text, so the bytes written back are the bytes pulled.
 const decoder = new TextDecoder('utf-8', { ignoreBOM: true });

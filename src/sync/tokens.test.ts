@@ -119,6 +119,27 @@ describe('token manager', () => {
     expect(tokens.state).toBe('ready');
   });
 
+  it('a token without the Drive scope (unticked on the consent screen) is an error, not a connection', () => {
+    const gis = fakeGis();
+    const tokens = createTokenManager(() => 0);
+    const errors: string[] = [];
+    tokens.onError(type => errors.push(type));
+    tokens.prepare(gis.oauth2, BUILD_ID);
+    tokens.request();
+    gis.respond({ access_token: 'tok-1', expires_in: 3600, scope: 'openid email' });
+    expect([errors, tokens.state, tokens.getToken()]).toEqual([['scope_declined'], 'ready', null]);
+    gis.respond({ access_token: 'tok-2', expires_in: 3600, scope: `email ${DRIVE_SCOPE}` });
+    expect(tokens.getToken()).toBe('tok-2');
+  });
+
+  it('revoke() after an expiry still revokes the last token, once', () => {
+    const { gis, tokens } = connected({ now: 0 });
+    tokens.markExpired();
+    tokens.revoke();
+    tokens.revoke();
+    expect(gis.revoked).toEqual(['tok-1']);
+  });
+
   it('onChange tells each state change until unsubscribed', () => {
     const gis = fakeGis();
     const tokens = createTokenManager(() => 0);

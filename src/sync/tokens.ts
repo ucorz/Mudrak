@@ -12,7 +12,7 @@ export function effectiveClientId(buildValue: string, override: string | null): 
   return null;
 }
 
-export interface GisTokenResponse { access_token?: string; expires_in?: number; error?: string }
+export interface GisTokenResponse { access_token?: string; expires_in?: number; error?: string; scope?: string }   // scope: those granted, space-separated
 export interface GisOAuth2 {
   initTokenClient(cfg: { client_id: string; scope: string; callback(r: GisTokenResponse): void; error_callback?(e: { type: string }): void }): { requestAccessToken(o?: { prompt?: string }): void };
   revoke(token: string, done?: () => void): void;
@@ -34,6 +34,8 @@ export function createTokenManager(now: () => number): TokenManager {
   let oauth2: GisOAuth2 | null = null;
   let client: { requestAccessToken(o?: { prompt?: string }): void } | null = null;
   let token: { value: string; expiresAt: number } | null = null;
+  // The last token Google gave, kept for revoke after it expired: Disconnect still ends the grant.
+  let granted: string | null = null;
   const changes = new Set<(s: TokenState) => void>();
   const errors = new Set<(type: string) => void>();
   const setState = (next: TokenState) => {
@@ -56,7 +58,10 @@ export function createTokenManager(now: () => number): TokenManager {
         scope: DRIVE_SCOPE,
         callback(r) {
           if (!r.access_token || !r.expires_in) return failed(r.error ?? 'unknown');
+          // Google's consent screen lets the user untick Drive and still returns a token (M5 review).
+          if (r.scope !== undefined && !r.scope.split(' ').includes(DRIVE_SCOPE)) return failed('scope_declined');
           token = { value: r.access_token, expiresAt: now() + r.expires_in * 1000 - SYNC.tokenMarginS * 1000 };
+          granted = r.access_token;
           setState('connected');
         },
         // Closed or blocked popups leave the state as it was: still ready for the next click.
@@ -73,8 +78,9 @@ export function createTokenManager(now: () => number): TokenManager {
       setState('expired');
     },
     revoke() {
-      if (token) oauth2?.revoke(token.value);
+      if (granted) oauth2?.revoke(granted);
       token = null;
+      granted = null;
       setState(client ? 'ready' : 'not-connected');
     },
     onChange: cb => listen(changes, cb),

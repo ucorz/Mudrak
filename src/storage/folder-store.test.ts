@@ -24,6 +24,14 @@ const PNG = new Uint8Array([137, 80, 78, 71, 0, 1]);
 const pathsOf = async (files: Promise<{ path: string }[]>) => (await files).map(f => f.path).sort();
 
 describe('folder projects', () => {
+  it('keeps a byte-order mark in the text, so the text gives back the bytes it was hashed from', async () => {
+    const bom = new Uint8Array([0xef, 0xbb, 0xbf, ...new TextEncoder().encode('@book{a}')]);
+    const { store, id } = await folderProject({ 'refs.bib': bom });
+    const file = (await store.listFiles(id)).find(f => f.path === 'refs.bib');
+    expect(file?.text).toBe('\uFEFF@book{a}');
+    expect(await sha256Hex(new TextEncoder().encode(file?.text ?? ''))).toBe(file?.sha256);
+  });
+
   it('stores a folder project with its handle and no main file yet', async () => {
     const { db, project } = await folderProject();
     expect(project).toMatchObject({ name: 'Thesis', storage: 'folder', origin: 'folder', mainFile: '', sync: { enabled: false } });

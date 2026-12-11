@@ -32,11 +32,13 @@ const moved = (path: string, from: string, to: string) => `${to}${path.slice(fro
 function assertSafe(path: string): void {
   if (checkPath(path) !== null) throw new Error(`Unsafe path: ${JSON.stringify(path)}`);
 }
-// Text when it is UTF-8 and small enough to edit (classifyFile), as an import decides.
+// Text when it is UTF-8 and small enough to edit (classifyFile), as an import decides. A byte-order
+// mark stays in the text, so the text gives back the bytes its hash is of (backups and sync check it,
+// M5 review) and a save doesn't drop the mark from the file on disk.
 async function contentOf(path: string, bytes: Uint8Array): Promise<Content> {
   const kind = classifyFile(path, bytes);
   const base = { kind, size: bytes.byteLength, sha256: await sha256Hex(bytes) };
-  return kind === 'text' ? { ...base, text: new TextDecoder().decode(bytes) } : base;
+  return kind === 'text' ? { ...base, text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(bytes) } : base;
 }
 const bytesOf = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer());
 

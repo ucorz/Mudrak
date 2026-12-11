@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LOCKS } from '../core/constants';
 import { fakeLocks } from '../../tests/support/fake-locks';
-import { acquireProjectLock, acquireSyncLeader, createChannel, type ChannelMessage } from './locks';
+import { acquireProjectLock, acquireSyncLeader, createChannel, type ChannelMessage, withSyncLock } from './locks';
 
 describe('acquireProjectLock', () => {
   it('holds the first lock and not the second', async () => {
@@ -112,5 +112,20 @@ describe('acquireSyncLeader', () => {
     const fakeChannel = { postMessage: (m: ChannelMessage) => sent.push(m), close: () => undefined, onmessage: null } as unknown as BroadcastChannel;
     createChannel(() => undefined, () => fakeChannel).post({ type: 'sync-status', projectId: 'p1', status: 'synced', lastSyncAt: 5 });
     expect(sent).toEqual([{ type: 'sync-status', projectId: 'p1', status: 'synced', lastSyncAt: 5 }]);
+  });
+});
+
+describe('withSyncLock', () => {
+  it('runs passes from two tabs one after the other, and lets go after each', async () => {
+    const locks = fakeLocks();
+    const order: string[] = [];
+    const run = (name: string) => withSyncLock(async () => {
+      order.push(`${name} start`);
+      await new Promise(resolve => setTimeout(resolve, 5));
+      order.push(`${name} end`);
+    }, locks);
+    await Promise.all([run('a'), run('b')]);
+    expect(order).toEqual(['a start', 'a end', 'b start', 'b end']);
+    expect(locks.names()).toEqual([]);
   });
 });

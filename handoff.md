@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-10 M5-R — Claude Code / Opus 5.5
+- Done: a milestone review of all of M5 (index prompt 2.5.1, by a fresh Claude agent: the same family, so the cross-family review is still owed) and fixes for 1 critical, 4 important and 4 of 5 minor findings: a pulled open file put back by the editor; the sync lock held for a tab's life (now per pass); byte-order marks in live folders; Drive names the store refuses; Keep both overwriting a copy; folder records shared between projects; duplicate files on download; revoke after expiry; a declined Drive scope; and tests for framed pages and safe mode. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m5/10-M5-R.patch` (after 09), message `fix: address review of M5 [M5-R]`.
+- Files: src/app/{sync-controller.ts,sync-controller.test.ts}, src/storage/{locks.ts,locks.test.ts,folder-store.ts,folder-store.test.ts}, src/sync/{sync-engine.ts,sync-steps.ts,sync-folders.ts,remote-projects.ts,resolve.ts,tokens.ts,tokens.test.ts,sync-review.test.ts}, tests/e2e/network.spec.ts; DECISIONS.md, handoff.md.
+- Checks: npm test (897 passed), lint ok, build ok, check:dist ok (initial JS 148.8 KB); `BASE_PATH=/Mudrak/` e2e all five: 643 passed, 31 skipped, 1 failed (`editor.spec.ts` › `shows and jumps to an error` in WebKit, then 10 of 10 alone).
+- Decisions: six `M5-R` lines.
+- Open / next: M5-T10 (release: version 0.5.0).
+
 ## 2026-12-10 M5-T09 — Claude Code / Opus 5.5
 - Done: projects on a new device. `src/sync/remote-projects.ts` lists the projects in Drive and downloads one as the same project (same ids, records, sync on); the Sync tab shows them under "On Drive" with Download. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m5/09-M5-T09.patch` (after 08), message `feat(sync): download Drive projects on a new device [M5-T09]`.
 - Files: src/sync/{remote-projects.ts,remote-projects.test.ts}, src/app/explorer/sync-view.ts, tests/e2e/{drive-new-device.spec.ts,drive-connect.spec.ts}; plan checkboxes, DECISIONS.md, handoff.md.

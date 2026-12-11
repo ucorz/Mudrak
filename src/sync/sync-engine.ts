@@ -7,7 +7,7 @@ import type { DriveClient, DriveFile } from './drive-client';
 import { ensureLayout, ensureProjectFolder, writeManifest } from './layout';
 import { remotePaths } from './remote-paths';
 import { syncFolders } from './sync-folders';
-import { applyPaths, bytesOf, createRemote, driveCopyPath, FOLDER_RECORD, forget, moveRemote, type Pass, remember, writeFile } from './sync-steps';
+import { applyPaths, bytesOf, createRemote, driveCopyPath, FOLDER_RECORD, folderOfKey, forget, moveRemote, type Pass, remember, usablePath, writeFile } from './sync-steps';
 
 // One sync pass for one project (spec §11.4): every file is decided three ways (decide.ts) between
 // this device, Drive and what the last pass saw, then pushed, pulled, created, trashed or left as a
@@ -53,9 +53,11 @@ async function act(p: Pass, fileId: FileId, action: SyncAction): Promise<SyncAct
     await remember(p, fileId, entry.sha256, await deps.drive.updateContent(file.id, await bytesOf(deps.store, p.projectId, entry)));
     result.pushed += 1;
   } else if (action === 'pull' && entry && file) {
+    // Downloaded first, so the check for typing in meanwhile comes right before the write.
+    const bytes = await deps.drive.download(file.id);
     if (!(await unchanged(p, entry))) return act(p, fileId, 'conflict-content');
     await deps.saveHistory({ projectId: p.projectId, fileId, path, reason: 'before-sync-overwrite', sha256: entry.sha256, ...(entry.text !== undefined ? { text: entry.text } : { blob: entry.blob }) });
-    const written = await writeFile(deps.store, p.projectId, path, await deps.drive.download(file.id));
+    const written = await writeFile(deps.store, p.projectId, path, bytes);
     p.live.set(fileId, written);
     await remember(p, fileId, written.sha256, file);
     result.pulled += 1;
@@ -73,6 +75,8 @@ async function act(p: Pass, fileId: FileId, action: SyncAction): Promise<SyncAct
     await remember(p, fileId, entry.sha256, created, entry.path);
     result.createdRemote += 1;
   } else if (action === 'create-local' && file) {
+    // A Drive name this device can't use stays on Drive; the file comes once it is renamed there.
+    if (!usablePath(path)) return action;
     // A path this device uses for another file, even one saved during the pass, gets a "Drive copy" name.
     const occupant = await deps.store.readFile(p.projectId, path);
     if (occupant) p.live.set(occupant.id, occupant);
@@ -129,7 +133,11 @@ export function createSyncEngine(deps: SyncDeps): SyncEngine {
       const live = new Map<FileId, FileEntry>((await store.listFiles(projectId)).map(f => [f.id, f]));
       const trashed = new Set((await store.listTrashedFiles(projectId)).map(f => f.id));
       const records = new Map(stored.filter(r => !r.fileId.startsWith(FOLDER_RECORD)).map(r => [r.fileId, r]));
-      const folders = new Map(stored.filter(r => r.fileId.startsWith(FOLDER_RECORD)).map(r => [r.fileId.slice(FOLDER_RECORD.length), r]));
+      const folders = new Map<string, SyncRecord>();
+      for (const r of stored) {
+        const dir = folderOfKey(projectId, r.fileId);
+        if (dir !== null) folders.set(dir, r);
+      }
       // A store that lists nothing although files were synced (a folder that can't be read) would
       // delete them all on Drive: refuse instead. Files deleted here sit in Trash.
       if (live.size === 0 && [...records.keys()].some(id => !trashed.has(id))) throw new Error("Couldn't read this project's files, so nothing was synced.");

@@ -1,9 +1,8 @@
 import { dirname, basename } from '../core/paths';
 import type { FileEntry, ProjectId, SyncRecord } from '../core/types';
-import { driveCopyName } from './conflict-names';
 import type { DriveFile } from './drive-client';
 import { ensureFolderPath, ensureLayout, ensureProjectFolder } from './layout';
-import { bytesOf, writeFile } from './sync-steps';
+import { bytesOf, driveCopyPath, writeFile } from './sync-steps';
 import type { SyncConflict, SyncDeps } from './sync-engine';
 
 // The user's answer to one conflict (spec §11.4, M5-T07). Same names as the conflict dialog's
@@ -31,7 +30,11 @@ export async function resolveConflict(c: SyncConflict, choice: ConflictChoice, d
       const written = await writeFile(store, projectId, live.path, await drive.download(remote.id));
       return remember(remote, written.sha256);
     }
-    if (choice === 'keep-both') await writeFile(store, projectId, driveCopyName(live.path, new Date(deps.now())), await drive.download(remote.id));
+    if (choice === 'keep-both') {
+      // An earlier Drive copy from the same minute keeps its name; this one is numbered.
+      const used = new Set((await store.listFiles(projectId)).map(f => f.path));
+      await writeFile(store, projectId, driveCopyPath(live.path, deps.now(), path => used.has(path)), await drive.download(remote.id));
+    }
     return remember(await drive.updateContent(remote.id, await bytesOf(store, projectId, live)), live.sha256);
   }
   if (c.kind === 'deleted-here') {

@@ -83,6 +83,13 @@ export async function acquireSyncLeader(locks: LockManager | undefined = globalT
   };
 }
 
+// One sync pass at a time across tabs (spec §8.5, M5 review): `run` waits in line for mudrak:sync and
+// holds it until it ends, so two tabs editing two projects both sync, one after the other.
+export async function withSyncLock(run: () => Promise<void>, locks: LockManager | undefined = globalThis.navigator?.locks): Promise<void> {
+  if (!locks) return run();
+  await locks.request(LOCKS.sync, { mode: 'exclusive' }, () => run());
+}
+
 export function createChannel(
   onMessage: (m: ChannelMessage) => void,
   factory: (name: string) => BroadcastChannel = name => new BroadcastChannel(name),

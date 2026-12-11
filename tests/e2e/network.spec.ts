@@ -65,3 +65,34 @@ test('no Google request before Connect', async ({ page }) => {
   await page.waitForTimeout(3000);
   expect(google).toEqual([]);
 });
+
+// Spec §12.2 item 6 and §8.5 (M5 review): a framed page and safe mode never load Google's script,
+// even for someone who connected before.
+const optedIn = async (page: import('@playwright/test').Page, extra: Record<string, string> = {}) => {
+  const google: string[] = [];
+  page.context().on('request', request => { if (/google/.test(new URL(request.url()).hostname)) google.push(request.url()); });
+  await page.context().route(/https:\/\/[^/]*google[^/]*\//, route => route.abort());
+  await page.addInitScript(values => { for (const [k, v] of Object.entries(values)) localStorage.setItem(k, v); }, {
+    [SETTINGS_KEYS.googleClientId]: '123-abc.apps.googleusercontent.com', [SETTINGS_KEYS.driveOptIn]: 'true', ...extra,
+  });
+  return google;
+};
+
+test('no Google request in safe mode, even after connecting before', async ({ page }) => {
+  const google = await optedIn(page, { [SETTINGS_KEYS.bootCount]: '2' });
+  await page.goto('./');
+  await expect(page.getByTestId('banner-safe-mode')).toBeVisible();
+  await page.getByTestId('explorer-mode-sync').click();
+  await expect(page.getByTestId('drive-off')).toHaveText(MSG.safeMode);
+  await page.waitForTimeout(3000);
+  expect(google).toEqual([]);
+});
+
+test('no Google request when framed, even after connecting before', async ({ page, baseURL }) => {
+  const google = await optedIn(page);
+  // As security.spec.ts does: the blank starting page frames the app.
+  await page.setContent(`<iframe title="framed" src="${baseURL}" width="1000" height="700"></iframe>`);
+  await expect(page.frameLocator('iframe').getByTestId('banner-framed')).toBeVisible();
+  await page.waitForTimeout(3000);
+  expect(google).toEqual([]);
+});

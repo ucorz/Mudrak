@@ -6,7 +6,7 @@ import type { Project, ProjectId, SyncStatus } from '../core/types';
 import type { MudrakSchema } from '../storage/db';
 import { saveVersion } from '../storage/history';
 import { markSafeCopy } from '../storage/kv';
-import { acquireSyncLeader, createChannel } from '../storage/locks';
+import { createChannel, withSyncLock } from '../storage/locks';
 import type { ProjectStore } from '../storage/project-store';
 import { createSyncRecordStore } from '../storage/sync-records';
 import { DriveAuthError } from '../sync/drive-client';
@@ -40,9 +40,21 @@ export async function createSyncController(deps: SyncControllerDeps): Promise<Sy
   const { projectId, store, connection, win } = deps;
   let project = await store.getProject(projectId);
   // The engine's writes tell no one (its pulls aren't changes to sync), and each read it makes to
-  // check a file first saves the editor's last keystrokes, so typing during a pass is seen.
+  // check a file first saves the editor's last keystrokes, so typing during a pass is seen. Each
+  // write it makes here reloads the session at once, so the editor never keeps text older than the
+  // store for long, and a save can't put it back over what the pass wrote (M5 review).
   const quiet = withoutFileEvents(store);
-  const engineStore: ProjectStore = { ...quiet, readFile: async (id, path) => { await deps.flush(); return quiet.readFile(id, path); } };
+  const reloaded = <T>(work: Promise<T>): Promise<T> => work.then(async result => { await deps.resync(); return result; });
+  const engineStore: ProjectStore = {
+    ...quiet,
+    readFile: async (id, path) => { await deps.flush(); return quiet.readFile(id, path); },
+    writeText: (id, path, text) => reloaded(quiet.writeText(id, path, text)),
+    writeBinary: (id, path, blob) => reloaded(quiet.writeBinary(id, path, blob)),
+    writeMany: (id, files) => reloaded(quiet.writeMany(id, files)),
+    renamePath: (id, from, to) => reloaded(quiet.renamePath(id, from, to)),
+    trashPath: (id, path) => reloaded(quiet.trashPath(id, path)),
+    restorePath: (id, fileId) => reloaded(quiet.restorePath(id, fileId)),
+  };
   const syncDeps: SyncDeps = {
     store: engineStore, records: createSyncRecordStore(deps.db), drive: connection.drive,
     saveHistory: e => saveVersion(deps.db, e), markSafeCopy: id => markSafeCopy(deps.db, id, Date.now()), hash: sha256Hex,
@@ -71,17 +83,10 @@ export async function createSyncController(deps: SyncControllerDeps): Promise<Sy
   let queued = false;
   let timer: number | undefined;
   const enabled = () => project?.sync.enabled === true;
-  // Only a tab that edits a project that syncs asks for the lock; one that didn't get it waits in
-  // line and leads when the holder goes (spec §8.5).
-  let lead: { readonly leader: boolean; release(): void } | null = null;
-  const leading = () => lead?.leader === true;
-  const takeLead = async () => {
-    if (lead || !deps.editing || !enabled()) return;
-    lead = await acquireSyncLeader(deps.locks, () => {
-      set(idle());
-      void pass();
-    });
-  };
+  // The tab that edits the project syncs it; a read-only tab shows that tab's status. `mudrak:sync`
+  // is held for each pass, so passes in two tabs never overlap (spec §8.5) and two tabs editing two
+  // projects both sync; a pass that finds it held waits in line and runs after (M5 review).
+  const leading = () => deps.editing;
   const channel = createChannel(m => {
     if (leading() || m.type !== 'sync-status' || m.projectId !== projectId) return;
     status = m.status;
@@ -113,6 +118,17 @@ export async function createSyncController(deps: SyncControllerDeps): Promise<Sy
     if (connection.tokens.getToken() === null && connection.tokens.state === 'connected') connection.tokens.markExpired();
     if (connection.tokens.getToken() === null || !win.navigator.onLine) return set(idle());
     running = true;
+    // Waits its turn while another tab's pass holds mudrak:sync, and lets go when this one ends.
+    await withSyncLock(() => syncOnce(), deps.locks).finally(() => {
+      running = false;
+      if (queued) {
+        queued = false;
+        void pass();
+      }
+    });
+  };
+
+  const syncOnce = async (): Promise<void> => {
     dirty = false;
     set('syncing');
     const done = deps.busy?.begin('sync');
@@ -138,11 +154,6 @@ export async function createSyncController(deps: SyncControllerDeps): Promise<Sy
       }
     } finally {
       done?.();
-      running = false;
-      if (queued) {
-        queued = false;
-        void pass();
-      }
     }
   };
 
@@ -163,7 +174,6 @@ export async function createSyncController(deps: SyncControllerDeps): Promise<Sy
     if (state === 'connected') void pass();
     else if (!running) set(idle());
   });
-  await takeLead();
   if (leading()) set(idle());
 
   return {
@@ -176,11 +186,6 @@ export async function createSyncController(deps: SyncControllerDeps): Promise<Sy
     async setEnabled(on) {
       if (!project || (on && project.origin === 'link') || !deps.editing) return;
       project = await store.updateProject(projectId, { sync: { ...project.sync, enabled: on } });
-      if (on) await takeLead();
-      else {
-        lead?.release();
-        lead = null;
-      }
       if (on) void pass();
       for (const cb of listeners) cb();
     },
@@ -194,8 +199,6 @@ export async function createSyncController(deps: SyncControllerDeps): Promise<Sy
       return () => { listeners.delete(cb); };
     },
     stop() {
-      lead?.release();
-      lead = null;
       unwatch();
       untoken();
       channel.close();

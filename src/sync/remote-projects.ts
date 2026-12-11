@@ -7,7 +7,7 @@ import type { DriveClient, DriveFile } from './drive-client';
 import { FOLDER_MIME } from './drive-http';
 import { readManifest } from './layout';
 import { remotePaths } from './remote-paths';
-import { FOLDER_RECORD } from './sync-steps';
+import { folderKey, usablePath } from './sync-steps';
 
 // A new device (spec §11.2): the projects in this Drive, found by tsRole=project, and Download,
 // which makes one here with the same project and file ids, so it syncs as the same project.
@@ -34,7 +34,19 @@ export async function downloadProject(p: RemoteProject, deps: { drive: DriveClie
   const manifest = await readManifest(drive, p.projectId);
   const listing = await drive.findByAppProperty('tsProject', p.projectId);
   const paths = remotePaths(listing, p.folderId);
-  const remote = listing.filter(f => f.appProperties?.tsRole === 'file' && f.appProperties.tsFile && paths.has(f.id));
+  // One file per tsFile and per path (the lowest id wins, as in a pass); a name this device can't
+  // use stays on Drive. A pass later brings a second file at a taken path in as a Drive copy.
+  const usable = (f: DriveFile) => paths.has(f.id) && usablePath(paths.get(f.id)!);
+  const seenIds = new Set<string>();
+  const seenPaths = new Set<string>();
+  const remote = listing.filter(f => f.appProperties?.tsRole === 'file' && f.appProperties.tsFile && usable(f)).sort((a, b) => a.id.localeCompare(b.id)).filter(f => {
+    const id = f.appProperties!.tsFile;
+    const path = paths.get(f.id)!;
+    if (seenIds.has(id) || seenPaths.has(path)) return false;
+    seenIds.add(id);
+    seenPaths.add(path);
+    return true;
+  });
   const files: NewFile[] = [];
   for (const f of remote) {
     const path = paths.get(f.id)!;
@@ -42,7 +54,7 @@ export async function downloadProject(p: RemoteProject, deps: { drive: DriveClie
     const id = f.appProperties!.tsFile;
     files.push(classifyFile(path, bytes) === 'text' ? { path, text: decoder.decode(bytes), id } : { path, blob: new Blob([bytes as Uint8Array<ArrayBuffer>]), id });
   }
-  const folders = listing.filter(f => f.appProperties?.tsRole === 'folder' && paths.has(f.id));
+  const folders = listing.filter(f => f.appProperties?.tsRole === 'folder' && usable(f));
   const filePaths = files.map(f => f.path);
   const mainFile = manifest?.mainFile && filePaths.includes(manifest.mainFile) ? manifest.mainFile : detectMainFile(filePaths) ?? '';
   // One atomic call, so a failed download leaves no half project behind.
@@ -56,6 +68,6 @@ export async function downloadProject(p: RemoteProject, deps: { drive: DriveClie
     const record: SyncRecord = { fileId, projectId: p.projectId, driveFileId: f.id, lastSyncedHash: entry.sha256, remoteRevision: f.headRevisionId, remoteModifiedTime: f.modifiedTime, remotePath: entry.path };
     await records.put(record);
   }
-  for (const f of folders) await records.put({ fileId: FOLDER_RECORD + paths.get(f.id)!, projectId: p.projectId, driveFileId: f.id, remotePath: paths.get(f.id)! });
+  for (const f of folders) await records.put({ fileId: folderKey(p.projectId, paths.get(f.id)!), projectId: p.projectId, driveFileId: f.id, remotePath: paths.get(f.id)! });
   return p.projectId;
 }
