@@ -8,10 +8,14 @@ import type { BusyTracker } from '../busy';
 import { type DriveConnectionDeps, driveConnection } from '../drive-connect';
 import { createSyncController, type SyncController } from '../sync-controller';
 import { mountSyncPill } from '../sync-pill';
+import { sha256Hex } from '../../core/hash';
+import { createSyncRecordStore } from '../../storage/sync-records';
+import { downloadProject, listRemoteProjects } from '../../sync/remote-projects';
 
 // The Explorer's Sync tab (spec §10, §11.1; M5-T04): the Google Drive connection, with one button that
 // reads Connect, Continue or Reconnect, the account, and Disconnect; then the project's sync switch and
-// Sync now (M5-T06), whose controller also puts the status pill in the dock, and Backups (M5-T08).
+// Sync now (M5-T06), whose controller also puts the status pill in the dock, Backups (M5-T08) and the
+// projects in this Drive (M5-T09).
 // Loaded on first view of the tab, or at start for someone who connected before or a synced project.
 
 export type DriveOff = 'framed' | 'safe' | null;
@@ -126,6 +130,43 @@ export function mountSyncView(pane: HTMLElement, deps: SyncViewDeps): void {
   render();
   const sync = syncController(deps);
   if (sync) void sync.then(c => mountProjectSync(view, c, button, line));
+  if (project) mountOnDrive(view, project, deps, button);
+}
+
+// "On Drive" (M5-T09): the projects in this Drive, A–Z, with Download for those not on this device
+// yet. A download makes the same project here, synced, and opens it.
+function mountOnDrive(view: HTMLElement, project: SyncProjectDeps, deps: SyncViewDeps, button: Button): void {
+  const connection = driveConnection(deps);
+  const part = document.createElement('div');
+  part.className = 'sync-project';
+  part.dataset.testid = 'remote-projects';
+  const title = document.createElement('h3');
+  title.className = 'sync-title';
+  title.textContent = 'On Drive';
+  const list = document.createElement('ul');
+  list.className = 'remote-projects';
+  part.append(title, list);
+  view.insertBefore(part, view.querySelector('[data-testid="drive-note"]'));
+  let shown = false;
+  const refresh = async () => {
+    part.hidden = connection.tokens.state !== 'connected';
+    if (part.hidden || shown) return;
+    shown = true;
+    const local = new Set((await project.store.listProjects()).map(p => p.id));
+    const remote = await listRemoteProjects(connection.drive, local).catch(() => []);
+    list.replaceChildren(...remote.map(p => {
+      const li = document.createElement('li');
+      li.dataset.testid = 'remote-project';
+      li.textContent = p.name;
+      if (p.onThisDevice) li.append(' · on this device');
+      else li.append(' ', button(`btn-download-${p.projectId}`, 'btn-secondary', 'Download', () => void downloadProject(p, {
+        drive: connection.drive, store: project.store, records: createSyncRecordStore(project.db), hash: sha256Hex,
+      }).then(id => project.switchTo(id), () => deps.notify(MSG.sync.error))));
+      return li;
+    }));
+  };
+  connection.onChange(() => void refresh());
+  void refresh();
 }
 
 // "Sync this project to Drive" (off by default), Sync now and the last sync time. A shared project

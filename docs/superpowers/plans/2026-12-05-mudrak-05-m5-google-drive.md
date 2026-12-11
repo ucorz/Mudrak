@@ -488,12 +488,12 @@ export function downloadProject(p: RemoteProject, deps: { drive: DriveClient; st
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `remote-projects.test.ts` (fake Drive): two remote projects, one also local, list as `onThisDevice` false and true; `downloadProject` creates a project with the same id, the manifest's name and main file, each file with its `tsFile` as id, a record per file with the remote revision, and `sync.enabled: true`.
   - `drive-new-device.spec.ts`: page A syncs a project; page B in a new browser context (empty storage) connects to the same fake Drive; the Sync tab lists the project under "On Drive"; Download opens it with the same files; an edit in B synced, then "Sync now" in A, shows the edit in A.
-- [ ] Run them and see them fail. Implement with `createProject` (with `id`) and one `NewFile` per file (with `id`), in one atomic call; then write the records.
-- [ ] Checks (all five). Record, then commit: `feat(sync): download Drive projects on a new device [M5-T09]`
+- [x] Run them and see them fail. Implement with `createProject` (with `id`) and one `NewFile` per file (with `id`), in one atomic call; then write the records.
+- [x] Checks (all five). Record, then commit: `feat(sync): download Drive projects on a new device [M5-T09]`
 
 **Done when:** the tests pass.
 

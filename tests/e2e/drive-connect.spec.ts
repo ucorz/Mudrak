@@ -59,7 +59,9 @@ test('two-click connect', async ({ page }) => {
   await expect(connectButton(page)).toBeHidden();
   expect((await gisRecord(page)).prompts).toEqual([null]);
   expect(await stored(page, SETTINGS_KEYS.driveOptIn)).toBe('true');
-  expect(fake.requests().map(r => new URL(r.url).pathname)).toEqual(['/drive/v3/about']);
+  // Connecting reads (the account, and since M5-T09 the projects on Drive) and writes nothing.
+  expect(fake.requests().map(r => new URL(r.url).pathname)).toContain('/drive/v3/about');
+  expect(fake.requests().filter(r => r.method !== 'GET')).toEqual([]);
 });
 
 test('popup closed', async ({ page }) => {

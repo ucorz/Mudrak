@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-10 M5-T09 — Claude Code / Opus 5.5
+- Done: projects on a new device. `src/sync/remote-projects.ts` lists the projects in Drive and downloads one as the same project (same ids, records, sync on); the Sync tab shows them under "On Drive" with Download. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m5/09-M5-T09.patch` (after 08), message `feat(sync): download Drive projects on a new device [M5-T09]`.
+- Files: src/sync/{remote-projects.ts,remote-projects.test.ts}, src/app/explorer/sync-view.ts, tests/e2e/{drive-new-device.spec.ts,drive-connect.spec.ts}; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (886 passed), lint ok, build ok, check:dist ok (initial JS 148.9 KB); `BASE_PATH=/Mudrak/` e2e all five: 638 passed, 31 skipped, 0 failed.
+- Decisions: one `M5-T09` line.
+- Open / next: M5-T10 (release).
+
 ## 2026-12-10 M5-T08 — Claude Code / Opus 5.5
 - Done: snapshot backups. `src/sync/backup-format.ts` (names, retention, `verifyBackup`) and `src/sync/backups.ts` (build a zip of a project or all projects with `backup.json`; upload to `Backups/<slug>/` or `Backups/_all/`; list; restore as new projects after every hash checks; delete; retention after confirmation). `dialog-backups` from the Sync tab's "Backups…"; Settings → Backups for retention. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m5/08-M5-T08.patch` (after 07), message `feat(sync): snapshot backups with restore and retention [M5-T08]`.
 - Files: src/sync/{backup-format.ts,backup-format.test.ts,backups.ts,backups.test.ts}, src/app/dialogs/{backups.ts,settings-drive.ts,settings-sections.ts}, src/app/explorer/sync-view.ts, src/app/project-ui.ts, src/app/download.ts, src/core/{slug.ts,messages.ts}, tests/e2e/backups.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.
