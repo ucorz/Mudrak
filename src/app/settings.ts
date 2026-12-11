@@ -39,6 +39,17 @@ export function getSetting(key: string): string | null {
   }
 }
 
+// Parts of this page that show a setting hear when this page changes it (the Sync tab and the
+// Google Client ID in Settings, M5-T04). Other tabs' changes aren't heard.
+const watchers = new Map<string, Set<() => void>>();
+export function watchSetting(key: string, cb: () => void): () => void {
+  const set = watchers.get(key) ?? new Set();
+  watchers.set(key, set);
+  set.add(cb);
+  return () => { set.delete(cb); };
+}
+const changed = (key: string) => { for (const cb of watchers.get(key) ?? []) cb(); };
+
 // A lost setting only costs a preference, so a full or blocked store is ignored rather than reported.
 export function setSetting(key: string, value: string): void {
   const store = safeStore();
@@ -48,6 +59,17 @@ export function setSetting(key: string, value: string): void {
   } catch {
     return;
   }
+  changed(key);
+}
+
+export function removeSetting(key: string): void {
+  const store = readableStore();
+  try {
+    store?.removeItem?.(key);
+  } catch {
+    return;
+  }
+  changed(key);
 }
 
 export function getJsonSetting<T>(key: string, fallback: T): T {

@@ -1,5 +1,5 @@
 // Frame-busting without frame-ancestors (spec §12.2 item 6): GitHub Pages can't send that header, so
-// a framed copy of the app says so, and its export (and, later, Drive) actions stay off.
+// a framed copy of the app says so, its export and Drive actions stay off, and it opens read-only.
 
 // A top window that can't even be read belongs to another origin, so the page is framed.
 export function isFramed(win: { top: unknown; self: unknown }): boolean {

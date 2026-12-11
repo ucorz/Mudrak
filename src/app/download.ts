@@ -1,17 +1,7 @@
 // Downloads (spec §6.8, §12.2 item 3): always an <a download> with an object URL that is revoked
 // afterwards. The app never navigates to a blob: or data: URL, which would run as the app.
 
-// Letters and digits of any script, joined by single hyphens; accents are dropped where they
-// decompose ("Ä" becomes "a").
-export function slugify(name: string): string {
-  const slug = name
-    .normalize('NFKD')
-    .replace(/\p{M}+/gu, '')
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}]+/gu, '-')
-    .replace(/^-+|-+$/g, '');
-  return slug || 'document';
-}
+export { slugify } from '../core/slug';
 
 // The URL outlives the click briefly, because some browsers start reading it after the event.
 const REVOKE_AFTER_MS = 1000;

@@ -16,5 +16,5 @@ export default defineConfig({
     rollupOptions: { input: { main: 'index.html', notFound: '404.html' } },
   },
   worker: { format: 'es' },
-  test: { environment: 'node', include: ['src/**/*.test.ts', 'scripts/**/*.test.ts'] },
+  test: { environment: 'node', include: ['src/**/*.test.ts', 'scripts/**/*.test.ts', 'tests/support/**/*.test.ts'] },
 });

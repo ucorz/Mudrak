@@ -12,8 +12,8 @@ import { buildTree, visibleRows } from './tree-model';
 
 // The Explorer card (spec §10): the project switcher, the segmented `Files | Outline | Sync`
 // toggle (gati-chitra's editor-tabs pill), the New file and New folder buttons, and the file tree
-// with its context menu, name fields and drag-to-move (M2-T07), and the Outline (M4-T03). Sync stays
-// empty until M5; Import and Templates arrive with M2-T08 and M2-T10.
+// with its context menu, name fields and drag-to-move (M2-T07), the Outline (M4-T03) and the Sync tab,
+// mounted on its first view (M5-T04). Import and Templates arrive with M2-T08 and M2-T10.
 
 export interface ExplorerApi {
   show(files: string[], folders: string[], mainFile: string): void;
@@ -34,7 +34,7 @@ const LATER: Record<string, string> = { sync: 'Google Drive sync arrives in a la
 const button = (id: string, label: string, icon: string) =>
   `<button type="button" class="icon-btn action-btn" data-testid="${id}">${SVG(icon)}<span class="action-label">${label}</span></button>`;
 
-export function mountExplorer(el: HTMLElement, opts: { projectName: string; projectId?: ProjectId | null; store: ProjectStore | null; onOpen(path: string): void; onSwitch(id: ProjectId): void; actions: SwitcherAction[]; fileActions: FileActions | null; importMenu: MenuItem[]; projectMenu: MenuItem[]; onTemplates?(): void; openFolder?(): void; badge?(p: Project): Promise<string | null>; outline?: OutlineSource }): ExplorerApi {
+export function mountExplorer(el: HTMLElement, opts: { projectName: string; projectId?: ProjectId | null; store: ProjectStore | null; onOpen(path: string): void; onSwitch(id: ProjectId): void; actions: SwitcherAction[]; fileActions: FileActions | null; importMenu: MenuItem[]; projectMenu: MenuItem[]; onTemplates?(): void; openFolder?(): void; badge?(p: Project): Promise<string | null>; outline?: OutlineSource; sync?(pane: HTMLElement): void }): ExplorerApi {
   const fileOps = opts.fileActions;
   // A live local folder (M4-T09) is opened from the Import menu, where the browser can (Chromium).
   const importMenu = opts.openFolder ? [...opts.importMenu, { label: 'Open folder (live)…', testid: 'menu-open-folder', run: opts.openFolder }] : opts.importMenu;
@@ -53,7 +53,7 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; proj
       (opts.onTemplates ? button('btn-templates', 'Templates', '<rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/>') : '') +
       '</div>' : '') +
     '</div>' +
-    MODES.map((m, i) => `<div class="explorer-pane" id="explorer-pane-${m.id}" role="tabpanel" aria-labelledby="explorer-mode-${m.id}"${i === 0 ? '' : ' hidden'}>${LATER[m.id] ? `<p class="explorer-later">${LATER[m.id]}</p>` : ''}</div>`).join('') +
+    MODES.map((m, i) => `<div class="explorer-pane" id="explorer-pane-${m.id}" role="tabpanel" aria-labelledby="explorer-mode-${m.id}"${i === 0 ? '' : ' hidden'}>${LATER[m.id] && !(m.id === 'sync' && opts.sync) ? `<p class="explorer-later">${LATER[m.id]}</p>` : ''}</div>`).join('') +
     '</div>';
   const host = el.querySelector<HTMLElement>('.switcher-host');
   const filesPane = el.querySelector<HTMLElement>('#explorer-pane-files');
@@ -82,6 +82,7 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; proj
     outline.then(o => o.refresh(), () => { outline = null; });
   };
 
+  let syncMounted = false;
   const selectMode = (index: number, focus: boolean) => {
     tabs.forEach((tab, i) => {
       tab.setAttribute('aria-selected', String(i === index));
@@ -91,6 +92,11 @@ export function mountExplorer(el: HTMLElement, opts: { projectName: string; proj
     });
     if (focus) tabs[index]?.focus();
     refreshOutline();
+    const syncPane = el.querySelector<HTMLElement>('#explorer-pane-sync');
+    if (opts.sync && syncPane && !syncPane.hidden && !syncMounted) {
+      syncMounted = true;
+      opts.sync(syncPane);
+    }
   };
   tabs.forEach((tab, i) => tab.addEventListener('click', () => selectMode(i, false)));
   el.querySelector('.explorer-modes')?.addEventListener('keydown', e => {

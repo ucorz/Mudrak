@@ -7,6 +7,7 @@ import { createStoreRouter } from '../storage/store-router';
 import { requestPersistence } from '../storage/usage';
 import { type FolderProjects, mountFolderProjects } from './folder-projects';
 import { lazyOpen } from './lazy';
+import { withFileEvents } from './file-events';
 import { withProjectEvents } from './read-only';
 
 // Storage notices (spec §8.4). When IndexedDB is blocked the page works from memory and says so,
@@ -59,7 +60,7 @@ export async function openProjectStorage(opts: { root: HTMLElement | null; notif
   };
   const idb = opened ? createIdbStore(opened.db) : null;
   const folders = opened && idb ? await mountFolderProjects({ db: opened.db, idb, root: opts.root, notify: opts.notify, changed }).catch(() => null) : null;
-  const store = idb ? withProjectEvents(folders ? createStoreRouter(idb, folders.folderFor) : idb, changed) : null;
+  const store = idb ? withFileEvents(withProjectEvents(folders ? createStoreRouter(idb, folders.folderFor) : idb, changed)) : null;
   // The dialog loads when first opened (spec §13).
   const openStorage = opened && store
     ? lazyOpen(() => import('./dialogs/storage').then(m => m.mountStorageDialog({ db: opened.db, store, inMemory: !opened.persistent, notify: opts.notify, canEmptyTrash: () => canWrite })), () => opts.notify(MSG.openFailed))

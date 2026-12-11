@@ -109,11 +109,11 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   // §9.4, §9.5). A browser that blocks IndexedDB still gets it, unsaved, with a warning.
   const project = await openForBoot(store, absolute(import.meta.env.BASE_URL), takeShareHash(window));
   if (project.warning) showMessage(project.warning);
-  // Another tab editing this project makes this one read-only, with "Edit here instead".
-  const lock = await takeProjectLock(project.projectId, early);
-  const editing = !lock || lock.held;
+  // Another tab editing this project makes this one read-only, with "Edit here instead"; a framed copy is read-only and takes no lock (spec §12.2 item 6).
+  const lock = framed ? null : await takeProjectLock(project.projectId, early);
+  const editing = !framed && (!lock || lock.held);
   storage.setCanWrite(editing);
-  if (!editing && root && project.projectId) showOtherTabBanner(root, project.projectId);
+  if (!editing && !framed && root && project.projectId) showOtherTabBanner(root, project.projectId);
   let lastDiagnostics: Diagnostic[] = [];
   const diagnosticsFor = (path: string) => lastDiagnostics.filter(d => !d.package && d.path === path);
   let paths = project.files.map(f => f.path);   // the project's files, for path autocomplete
@@ -218,7 +218,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     el: ui.explorer, store, projectId: project.projectId, projectName: project.name, editing, session,
     base: absolute(import.meta.env.BASE_URL), switchTo, flush: () => autosave.flush(), openFile: (path, line) => void openFile(path, line), notify: showMessage, copied: notices.copied, openStorage, offline: projectEngine.offline, engine: projectEngine,
     shownPath: () => tabs?.active() ?? session.openPath(), pending: () => autosave.pending(), folders: storage.folders, readOnly: () => editor.setReadOnly(true),
-    ...(safety ? { openTrash: safety.openTrash } : {}), busy,
+    ...(safety ? { openTrash: safety.openTrash } : {}), busy, driveOff: framed ? 'framed' : safe.on ? 'safe' : null, db: opened?.db ?? null,
   });
   storage.booted();
   explorer = projectUi.explorer;
@@ -280,7 +280,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   actions = {
     compile: compiles.compileNow,
     save: () => {
-      void autosave.flush().then(() => safety?.keeper.record(session.openPath(), 'save')).catch(() => undefined);
+      void autosave.flush().then(() => safety?.keeper.record(session.openPath(), 'save')).then(() => projectUi.syncNow()).catch(() => undefined);
       compiles.schedule(true);
     },
     exportPdf: () => void exportPdf(),

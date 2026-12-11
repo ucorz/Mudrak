@@ -17,8 +17,8 @@ describe('splitCacheLists', () => {
     });
   });
 
-  it('skips the sitemap, social image and PNG brand files, and removes duplicates', () => {
-    const lists = splitCacheLists(['sitemap.xml', 'og-image.png', 'brand/ucorz.png', 'brand/ucorz.svg', 'index.html', 'index.html'], '/');
+  it('skips the sitemap, social image, PNG brand files and the third-party licence texts, and removes duplicates', () => {
+    const lists = splitCacheLists(['sitemap.xml', 'og-image.png', 'brand/ucorz.png', 'brand/ucorz.svg', 'index.html', 'index.html', 'LICENSES/third-party.txt'], '/');
     expect(lists).toEqual({ shell: ['/', '/brand/ucorz.svg', '/index.html'], engine: [], fonts: [], tools: [] });
   });
 });

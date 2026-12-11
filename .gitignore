@@ -25,3 +25,4 @@ desktop.ini
 .idea/
 *.swp
 *.log
+.claude/scheduled_tasks.lock

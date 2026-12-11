@@ -63,10 +63,18 @@ function build(): HTMLDialogElement {
   const note = document.createElement('p');
   note.className = 'help-note';
   note.textContent = 'Mod is Ctrl on Windows and Linux, and Cmd on macOS.';
+  // The site's own pages: what Mudrak is, where data goes, and the bundled licences (review M6-R).
+  const pages = document.createElement('p');
+  pages.className = 'help-note';
+  for (const [text, file] of [['About Mudrak', 'about.html'], ['Privacy', 'privacy.html'], ['Licences', 'LICENSES/third-party.txt']]) {
+    const link = Object.assign(document.createElement('a'), { textContent: text, href: `${import.meta.env.BASE_URL}${file}`, target: '_blank', rel: 'noopener' });
+    pages.append(...(pages.childNodes.length > 0 ? [' · ', link] : [link]));
+  }
   body.append(
     table('Keyboard shortcuts', ['Keys', 'Action'], SHORTCUT_HELP.map(s => [s.keys, s.action] as const), 'kbd', true),
     note,
     table('Typst basics', ['Element', 'Syntax'], TYPST_BASICS, 'code', false),
+    pages,
   );
   el.querySelector('[data-close]')?.addEventListener('click', () => el.close());
   document.body.append(el);

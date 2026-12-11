@@ -1,29 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LOCKS } from '../core/constants';
-import { acquireProjectLock, createChannel, type ChannelMessage } from './locks';
-
-// A LockManager that follows the Web Locks rules this app uses: `ifAvailable` gets null when the
-// lock is taken, `steal` takes it anyway and the old holder's request rejects with AbortError, and
-// a lock is held until its callback's promise settles.
-function fakeLocks(): LockManager & { names(): string[] } {
-  const held = new Map<string, () => void>();
-  const request = ((name: string, options: LockOptions, callback: (lock: Lock | null) => unknown) => {
-    if (held.has(name) && !options.steal) {
-      if (!options.ifAvailable) throw new Error('waiting for a lock is not modelled');
-      return Promise.resolve(callback(null));
-    }
-    held.get(name)?.();
-    return new Promise<unknown>((resolve, reject) => {
-      const abort = () => { held.delete(name); reject(new DOMException('The lock was stolen.', 'AbortError')); };
-      held.set(name, abort);
-      Promise.resolve(callback({ name, mode: 'exclusive' } as Lock)).then(value => {
-        if (held.get(name) === abort) held.delete(name);
-        resolve(value);
-      }, reject);
-    });
-  }) as LockManager['request'];
-  return { request, query: async () => ({ held: [], pending: [] }), names: () => [...held.keys()] };
-}
+import { fakeLocks } from '../../tests/support/fake-locks';
+import { acquireProjectLock, acquireSyncLeader, createChannel, type ChannelMessage, withSyncLock } from './locks';
 
 describe('acquireProjectLock', () => {
   it('holds the first lock and not the second', async () => {
@@ -99,5 +77,55 @@ describe('createChannel', () => {
     expect(made[0].channel.posted).toEqual([{ type: 'projects-changed' }]);
     expect(received).toEqual([{ type: 'settings-changed', key: 'mudrak:wrap' }]);
     expect(made[0].channel.closed).toBe(true);
+  });
+});
+
+describe('acquireSyncLeader', () => {
+  it('the first tab leads; another follows until the leader lets go', async () => {
+    const locks = fakeLocks();
+    const first = await acquireSyncLeader(locks);
+    const second = await acquireSyncLeader(locks);
+    expect([first.leader, second.leader]).toEqual([true, false]);
+    expect(locks.names()).toEqual(['mudrak:sync']);
+    first.release();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(first.leader).toBe(false);
+    expect((await acquireSyncLeader(locks)).leader).toBe(true);
+  });
+
+  it('a tab that waits takes over when the leader lets go', async () => {
+    const locks = fakeLocks();
+    const first = await acquireSyncLeader(locks);
+    let told = 0;
+    const second = await acquireSyncLeader(locks, () => { told += 1; });
+    expect([second.leader, told]).toEqual([false, 0]);
+    first.release();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect([second.leader, told]).toEqual([true, 1]);
+    second.release();
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(locks.names()).toEqual([]);
+  });
+
+  it('a sync-status message carries the project, status and last sync time', () => {
+    const sent: ChannelMessage[] = [];
+    const fakeChannel = { postMessage: (m: ChannelMessage) => sent.push(m), close: () => undefined, onmessage: null } as unknown as BroadcastChannel;
+    createChannel(() => undefined, () => fakeChannel).post({ type: 'sync-status', projectId: 'p1', status: 'synced', lastSyncAt: 5 });
+    expect(sent).toEqual([{ type: 'sync-status', projectId: 'p1', status: 'synced', lastSyncAt: 5 }]);
+  });
+});
+
+describe('withSyncLock', () => {
+  it('runs passes from two tabs one after the other, and lets go after each', async () => {
+    const locks = fakeLocks();
+    const order: string[] = [];
+    const run = (name: string) => withSyncLock(async () => {
+      order.push(`${name} start`);
+      await new Promise(resolve => setTimeout(resolve, 5));
+      order.push(`${name} end`);
+    }, locks);
+    await Promise.all([run('a'), run('b')]);
+    expect(order).toEqual(['a start', 'a end', 'b start', 'b end']);
+    expect(locks.names()).toEqual([]);
   });
 });

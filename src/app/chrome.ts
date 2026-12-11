@@ -1,5 +1,6 @@
 import { BRAND } from '../core/constants';
 import { escapeXml } from '../core/escape';
+import { trapDialogFocus } from './dialog-focus';
 import { ICONS } from './icons';
 import {
   readPref,
@@ -88,6 +89,7 @@ export function mountChrome(
   store: KeyValueStore | null,
   onSchemeChange?: (scheme: 'light' | 'dark') => void,
 ): () => void {
+  trapDialogFocus(doc);
   const header = doc.getElementById('site-header');
   if (header) {
     header.innerHTML = headerHtml();

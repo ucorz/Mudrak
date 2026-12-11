@@ -51,8 +51,8 @@ export function decide(base: SyncBase | undefined, local: LocalSide, remote: Rem
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing table test. One `it` per row, named after the row. "Changed" locally means `hash ≠ base.lastSyncedHash`; remotely, `revision ≠ base.remoteRevision`. `sha256` is compared case-insensitively with the local hash. A local `absent` with a base counts as `deleted`; `trashed` and `absent` remotes behave the same.
+- [x] Brief.
+- [x] Write the failing table test. One `it` per row, named after the row. "Changed" locally means `hash ≠ base.lastSyncedHash`; remotely, `revision ≠ base.remoteRevision`. `sha256` is compared case-insensitively with the local hash. A local `absent` with a base counts as `deleted`; `trashed` and `absent` remotes behave the same.
 
   | Base | Local | Remote | Action |
   |---|---|---|---|
@@ -75,9 +75,9 @@ export function decide(base: SyncBase | undefined, local: LocalSide, remote: Rem
   | no | absent | absent or trashed | `none` |
 
   Add one test that `'ABC'` and `'abc'` count as the same sha256.
-- [ ] Run it and see it fail. Implement as a pure function with no imports.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `feat(sync): three-way decision table [M5-T01]`
+- [x] Run it and see it fail. Implement as a pure function with no imports.
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `feat(sync): three-way decision table [M5-T01]`
 
 **Done when:** all 18 tests pass.
 
@@ -119,8 +119,8 @@ export function createDriveClient(deps: { fetch: typeof fetch; getToken(): strin
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `drive-http.test.ts`:
     - `appPropertyQuery('tsRole', 'root')` is `"appProperties has { key='tsRole' and value='root' } and trashed=false"`; a value `a'b` comes out as `a\'b`;
     - `backoffDelay(0, () => 0.5)` is 500; `backoffDelay(5, () => 1)` is 32000; `backoffDelay(9, () => 1)` is 32000;
@@ -137,9 +137,9 @@ export function createDriveClient(deps: { fetch: typeof fetch; getToken(): strin
     - `createFile` and `createFolder` retry only on 429 and rate-limit 403s, never on 5xx (a 5xx may have created the file; M5-T06 retries with a lookup instead);
     - `updateMeta(id, { trashed: true })` PATCHes `/drive/v3/files/<id>` with the JSON body `{"trashed":true}`;
     - no error message contains the token.
-- [ ] Run them and see them fail. Implement with `fetch` only (no Google library). Each request URL starts with `DRIVE_API`.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `feat(sync): Drive REST client with retries [M5-T02]`
+- [x] Run them and see them fail. Implement with `fetch` only (no Google library). Each request URL starts with `DRIVE_API`.
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `feat(sync): Drive REST client with retries [M5-T02]`
 
 **Done when:** the tests pass.
 
@@ -177,8 +177,8 @@ export function routeFakeGis(page: import('@playwright/test').Page, opts?: { fai
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing `fake-drive.test.ts` (drive the fake through `createDriveClient` from M5-T02 with the fake's `fetch`):
+- [x] Brief.
+- [x] Write the failing `fake-drive.test.ts` (drive the fake through `createDriveClient` from M5-T02 with the fake's `fetch`):
   - created files get `appProperties`, `headRevisionId` `'r1'`, `sha256Checksum` (lowercase hex) and `md5Checksum`; an update moves the revision to `'r2'`;
   - `findByAppProperty` matches only files with that key and value that aren't trashed;
   - `pageSize: 2` makes a listing of 5 files take 3 pages;
@@ -186,10 +186,10 @@ export function routeFakeGis(page: import('@playwright/test').Page, opts?: { fai
   - `failNext(503, { afterApply: true })` stores the file and then answers 503;
   - after `expireToken()`, requests with the old token get 401, and a new token works;
   - `omitSha256: true` leaves `sha256Checksum` out.
-- [ ] Run it and see it fail. Implement the endpoints of spec §11.3: list with `q` (`appProperties has { … }`, `'<id>' in parents`, `trashed=false`), `fields`, `pageSize` and `pageToken`; multipart and resumable uploads; `PATCH` of content and metadata; `alt=media`; and `about`. Use `node:crypto` for checksums. `modifiedTime` comes from a counter-based clock, so runs are deterministic.
-- [ ] `FAKE_GIS_SCRIPT`: `initTokenClient(cfg)` returns `{ requestAccessToken() }`, which calls `cfg.callback({ access_token: 'fake-token-<n>', expires_in: 3600 })` on a timer, with `n` counting up. With `fail: 'popup_closed'` it calls `cfg.error_callback({ type: 'popup_closed' })` instead. `revoke(token, done)` calls `done`. `routeFakeGis` fulfils `https://accounts.google.com/gsi/client` with that script as `text/javascript`.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `test(sync): fake Drive and fake Google sign-in [M5-T03]`
+- [x] Run it and see it fail. Implement the endpoints of spec §11.3: list with `q` (`appProperties has { … }`, `'<id>' in parents`, `trashed=false`), `fields`, `pageSize` and `pageToken`; multipart and resumable uploads; `PATCH` of content and metadata; `alt=media`; and `about`. Use `node:crypto` for checksums. `modifiedTime` comes from a counter-based clock, so runs are deterministic.
+- [x] `FAKE_GIS_SCRIPT`: `initTokenClient(cfg)` returns `{ requestAccessToken() }`, which calls `cfg.callback({ access_token: 'fake-token-<n>', expires_in: 3600 })` on a timer, with `n` counting up. With `fail: 'popup_closed'` it calls `cfg.error_callback({ type: 'popup_closed' })` instead. `revoke(token, done)` calls `done`. `routeFakeGis` fulfils `https://accounts.google.com/gsi/client` with that script as `text/javascript`.
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `test(sync): fake Drive and fake Google sign-in [M5-T03]`
 
 **Done when:** the tests pass; nothing under `src/` imports from `tests/`.
 
@@ -236,8 +236,8 @@ New messages:
 - `clientIdMissing: 'Add a Google OAuth Client ID in Settings to use Google Drive.'`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `tokens.test.ts` (fake `GisOAuth2`, controllable `now`):
     - `effectiveClientId('', null)` is `null`; a valid build value is used; a valid override wins; an invalid override is ignored;
     - `CLIENT_ID_RE` accepts `123-abc.apps.googleusercontent.com` and rejects `abc.apps.googleusercontent.com`;
@@ -253,15 +253,15 @@ New messages:
     - `disconnect forgets the token`: Disconnect calls `revoke`; `localStorage['mudrak:v1:driveOptIn']` is gone.
     - `client id settings`: an invalid ID shows `MSG.clientIdInvalid`; the dialog shows the page origin with a Copy button and `MSG.addOrigin(origin)`; changing a saved ID asks for confirmation with `MSG.clientIdChange`.
     - `token stays out of storage`: after connecting, neither `localStorage`, `sessionStorage` nor any IndexedDB store holds `fake-token`.
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - `loadGis` adds `<script src="https://accounts.google.com/gsi/client" async>` once, waits for `load`, and rejects on `error`.
   - The Sync tab (`explorer-mode-sync`): connection state, the Connect / Continue / Reconnect button, the account line, Disconnect, and (later tasks) the project's sync switch, the pill and backups.
   - First click: load GIS, `prepare`. Second click: `request()`, synchronously in the handler. On success store `SETTINGS_KEYS.driveOptIn = 'true'`. On later visits with the flag, load GIS in `requestIdleCallback` (or after 2 s where it's missing). Disconnect revokes, forgets and removes the flag.
   - Without a valid Client ID, the button is replaced by `MSG.clientIdMissing` with a link to Settings.
   - Settings → Google Drive section: the Client ID field (validated with `CLIENT_ID_RE`), the origin with Copy and `MSG.addOrigin(origin)`, and the `MSG.clientIdChange` confirmation. The override is stored under `SETTINGS_KEYS.googleClientId`; the build value is `import.meta.env.VITE_GOOGLE_CLIENT_ID`.
   - When framed or in safe mode, the Sync tab explains why Drive is off and never loads GIS.
-- [ ] Checks (all five). Record, then commit: `feat(sync): Google sign-in, token manager and settings [M5-T04]`
+- [x] Checks (all five). Record, then commit: `feat(sync): Google sign-in, token manager and settings [M5-T04]`
 
 **Done when:** the tests pass; `grep -rn "localStorage\|indexedDB" src/sync` finds nothing.
 
@@ -289,17 +289,17 @@ export function remotePaths(files: DriveFile[], projectFolderId: string): Map<st
 Folder names and roles: `Mudrak` (`tsRole=root`, in My Drive), `Mudrak/Projects` (`tsRole=projects`), `Mudrak/Backups` (`tsRole=backups`), `Projects/<project name>` (`tsRole=project`, `tsProject`), folders inside a project (`tsRole=folder`, `tsProject`).
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests (fake Drive):
+- [x] Brief.
+- [x] Write the failing tests (fake Drive):
   - `ensureLayout` on an empty Drive creates the three folders with their roles; a second call creates nothing (count the fake's create requests);
   - `ensureProjectFolder` finds the project folder by `tsProject` even after the user renamed it in Drive, and renames it back to the project's name;
   - two projects with the same name get two folders;
   - `ensureFolderPath(…, 'a/b', …)` creates `a` and `a/b` once and returns `a/b`'s id;
   - `writeManifest` then `readManifest` round-trips; writing twice updates one file;
   - `remotePaths` maps nested files to `a/b/x.typ` and skips files outside the project folder.
-- [ ] Run them and see them fail. Implement.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `feat(sync): Drive folder layout and project manifest [M5-T05]`
+- [x] Run them and see them fail. Implement.
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `feat(sync): Drive folder layout and project manifest [M5-T05]`
 
 **Done when:** the tests pass.
 
@@ -344,16 +344,16 @@ New messages:
 - `syncOtherTab: 'Syncing runs in another Mudrak tab.'`
 
 **Steps:**
-- [ ] Brief and scratch plan (a tier-3 task).
-- [ ] Write the failing `sync-engine.test.ts` with the fake Drive's `fetch`, fake-indexeddb stores and a fixed clock. One test per `decide` row, each driving a real pass:
+- [x] Brief and scratch plan (a tier-3 task).
+- [x] Write the failing `sync-engine.test.ts` with the fake Drive's `fetch`, fake-indexeddb stores and a fixed clock. One test per `decide` row, each driving a real pass:
   - push, pull (and a `before-sync-overwrite` history entry exists), adopt, compare-content (fake with `omitSha256`), create-remote, create-local (the local file keeps the Drive file's `tsFile` as its id), trash-remote, trash-local, drop-record, and the three conflicts (nothing changes on either side, and the result lists them);
   - `renames follow tsFile`: a local rename moves the Drive file; a Drive-side rename (fake `updateMeta` with a new name) renames locally; both renamed keeps the local name and lists it in `bothRenamed`;
   - `lost create response makes no duplicate`: `failNext(503, { afterApply: true })` on the create; after the pass, the fake holds exactly one file with that `tsFile`;
   - `token expiry mid-sync recovers without duplicates`: call `expireToken()` after the second upload; the pass throws `DriveAuthError`; with a new token, a second pass finishes; every `tsFile` appears once;
   - `manifest is written last`: in `requests()`, the manifest upload comes after every file request; a pass that fails part-way writes no manifest;
   - empty local folders exist in Drive after a pass; a Drive folder whose local folder and files are gone is trashed.
-- [ ] Run it and see it fail.
-- [ ] Implement `syncProject` (split helpers into `sync-steps.ts` to stay under 300 lines per file):
+- [x] Run it and see it fail.
+- [x] Implement `syncProject` (split helpers into `sync-steps.ts` to stay under 300 lines per file):
   1. `ensureLayout`, `ensureProjectFolder`; store `driveFolderId` in `project.sync`.
   2. List remote files by `tsProject`; map them by `tsFile`, and compute paths with `remotePaths`.
   3. List local files (live and trashed) and records. A record whose file is trashed or gone is `deleted`.
@@ -361,14 +361,14 @@ New messages:
   5. Apply path changes matched by `tsFile`, using `record.remotePath` to tell which side moved.
   6. Make sure local folders exist in Drive; trash orphan Drive folders.
   7. Write the manifest last, set `project.sync.lastSyncAt`, call `markSafeCopy`.
-- [ ] `sync-controller.ts` (DOM):
+- [x] `sync-controller.ts` (DOM):
   - Per-project switch "Sync this project to Drive" in the Sync tab (default off; `project.sync.enabled`). Shared projects (origin `'link'`) can't be switched on.
   - Triggers: "Sync now", Mod+S, `SYNC.autoSyncDelayMs` after the last save (Settings switch "Sync automatically", `SETTINGS_KEYS.autoSync`, on by default), the `online` event, and window focus when the last sync was over `SYNC.focusResyncMs` ago. One pass at a time; a trigger during a pass queues one more.
   - Only the tab where `acquireSyncLeader` returns `leader: true` syncs. It posts `sync-status` on the channel; other tabs show it in their pill, with `MSG.syncOtherTab` as the tooltip.
   - Errors: `DriveAuthError` gives `reconnect-needed` (and `markExpired`); offline gives `offline`; other errors give `error`. Local edits are never touched by a failed pass.
   - Safe mode and framed pages don't sync. Passes run inside `busy.begin('sync')`.
-- [ ] `sync-pill.ts`: `sync-pill` in the dock shows `MSG.sync[status]`, with the last sync time as its tooltip.
-- [ ] Write `drive-sync.spec.ts` (fake GIS and fake Drive):
+- [x] `sync-pill.ts`: `sync-pill` in the dock shows `MSG.sync[status]`, with the last sync time as its tooltip.
+- [x] Write `drive-sync.spec.ts` (fake GIS and fake Drive):
   - `syncs a project`: switch sync on, "Sync now"; the fake holds `Mudrak/Projects/<name>/main.typ` with the right `appProperties`; the pill reads `Synced`.
   - `pulls a change from another device`: `editRemote(main)`, "Sync now"; the editor shows the new text.
   - `token expiry mid-sync recovers without duplicates`: `expireToken()` during a pass; the pill reads `Reconnect needed`; one click on Reconnect, then the pass finishes; every `tsFile` appears once in `files()`.
@@ -403,13 +403,13 @@ What each choice does:
 | `deleted-other` | create the file in Drive again (same `tsFile`) | move the local file to Trash | same as `keep-local` |
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `conflict-names.test.ts`: `driveCopyName('chapters/intro.typ', new Date(2026, 11, 5, 14, 30))` is `'chapters/intro (Drive copy 2026-12-05 1430).typ'`; `driveCopyName('notes', …)` is `'notes (Drive copy 2026-12-05 1430)'`; `driveCopyName('a.b/c.tar.gz', …)` keeps `.gz` as the extension.
   - `resolve.test.ts` (fake Drive, fake-indexeddb): one test per cell of the table above, checking both sides and the record afterwards.
   - `drive-conflicts.spec.ts`: change `main.typ` here and with `editRemote`; "Sync now"; the pill reads `Conflict` and `dialog-conflicts` lists `main.typ` with a diff; choose Keep both; after the next pass the pill reads `Synced`, and both `main.typ` and `main (Drive copy …).typ` exist locally and in the fake.
-- [ ] Run them and see them fail. Implement. The dialog opens after a pass that found conflicts, with `otherLabel: 'Drive'`. Image conflicts show both versions as `<img src="blob:…">` thumbnails; revoke the URLs when the dialog closes. After resolving, run another pass.
-- [ ] Checks (all five). Record, then commit: `feat(sync): conflict dialog and resolutions [M5-T07]`
+- [x] Run them and see them fail. Implement. The dialog opens after a pass that found conflicts, with `otherLabel: 'Drive'`. Image conflicts show both versions as `<img src="blob:…">` thumbnails; revoke the URLs when the dialog closes. After resolving, run another pass.
+- [x] Checks (all five). Record, then commit: `feat(sync): conflict dialog and resolutions [M5-T07]`
 
 **Done when:** the tests pass; a conflicted file is never synced until it's resolved.
 
@@ -449,8 +449,8 @@ New messages:
 - `backupRetention: 'Keep only the newest 20 backups of each project (older ones go to the Drive bin).'`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `backup-format.test.ts`:
     - `backupFileName('academic-paper', new Date(Date.UTC(2026, 11, 5, 14, 30, 0)))` is `'backup-academic-paper-2026-12-05T14-30-00Z.zip'`;
     - `restoredName('Thesis', new Date(2026, 11, 5))` is `'Thesis (restored 2026-12-05)'`;
@@ -462,11 +462,11 @@ New messages:
     - `restore creates a new project`: Restore; a project named `<name> (restored <date>)` opens with the same files; the original is unchanged.
     - `restore rejects a corrupted backup`: change the zip in the fake with `editRemote`; Restore shows `MSG.backupCorrupt(…)` and no project is added.
     - `download works without Drive`: not connected, "Download backup" saves `backup-<slug>-….zip`.
-- [ ] Run them and see them fail.
-- [ ] Implement. An all-projects zip puts each project under `<project slug>/`, and `backup.json` lists the paths with that prefix. The zip work runs in the zip worker. `backup.json` paths and hashes come from the stored `FileEntry` data. Restore downloads (or takes the given bytes), unzips in the zip worker, verifies, then builds `ImportEntry` objects from the verified files (one project per top folder for an all-projects backup) and imports each through `planImport` and `runImport` with target `{ kind: 'new', name: restoredName(…) }`.
-- [ ] Settings → Backups section: the retention switch with `MSG.backupRetention`, stored under `SETTINGS_KEYS.backupRetentionConfirmed`.
-- [ ] A successful backup or download calls `markSafeCopy`.
-- [ ] Checks (all five). Record, then commit: `feat(sync): snapshot backups with restore and retention [M5-T08]`
+- [x] Run them and see them fail.
+- [x] Implement. An all-projects zip puts each project under `<project slug>/`, and `backup.json` lists the paths with that prefix. The zip work runs in the zip worker. `backup.json` paths and hashes come from the stored `FileEntry` data. Restore downloads (or takes the given bytes), unzips in the zip worker, verifies, then builds `ImportEntry` objects from the verified files (one project per top folder for an all-projects backup) and imports each through `planImport` and `runImport` with target `{ kind: 'new', name: restoredName(…) }`.
+- [x] Settings → Backups section: the retention switch with `MSG.backupRetention`, stored under `SETTINGS_KEYS.backupRetentionConfirmed`.
+- [x] A successful backup or download calls `markSafeCopy`.
+- [x] Checks (all five). Record, then commit: `feat(sync): snapshot backups with restore and retention [M5-T08]`
 
 **Done when:** the tests pass; a restore never overwrites an existing project.
 
@@ -488,12 +488,12 @@ export function downloadProject(p: RemoteProject, deps: { drive: DriveClient; st
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `remote-projects.test.ts` (fake Drive): two remote projects, one also local, list as `onThisDevice` false and true; `downloadProject` creates a project with the same id, the manifest's name and main file, each file with its `tsFile` as id, a record per file with the remote revision, and `sync.enabled: true`.
   - `drive-new-device.spec.ts`: page A syncs a project; page B in a new browser context (empty storage) connects to the same fake Drive; the Sync tab lists the project under "On Drive"; Download opens it with the same files; an edit in B synced, then "Sync now" in A, shows the edit in A.
-- [ ] Run them and see them fail. Implement with `createProject` (with `id`) and one `NewFile` per file (with `id`), in one atomic call; then write the records.
-- [ ] Checks (all five). Record, then commit: `feat(sync): download Drive projects on a new device [M5-T09]`
+- [x] Run them and see them fail. Implement with `createProject` (with `id`) and one `NewFile` per file (with `id`), in one atomic call; then write the records.
+- [x] Checks (all five). Record, then commit: `feat(sync): download Drive projects on a new device [M5-T09]`
 
 **Done when:** the tests pass.
 
@@ -504,12 +504,12 @@ export function downloadProject(p: RemoteProject, deps: { drive: DriveClient; st
 **Tier:** 2 · **Depends on:** all M5 tasks · **Read:** spec §17 (M5 gates); this file's Review focus
 
 **Steps:**
-- [ ] Brief.
-- [ ] Check the gates: every `decide` row is exercised by a sync-engine test (list them in `handoff.md`), Review focus 1 and 2 pass, and `no Google request before Connect` passes.
-- [ ] Run `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix failures with `systematic-debugging`.
+- [x] Brief.
+- [x] Check the gates: every `decide` row is exercised by a sync-engine test (list them in `handoff.md`), Review focus 1 and 2 pass, and `no Google request before Connect` passes.
+- [x] Run `BASE_PATH=/Mudrak/ npm run test:e2e` (all five projects). Fix failures with `systematic-debugging`.
 - [ ] Get a cross-review of the milestone with spec §12 in hand, paying attention to token handling (index prompt 2.5.1), and fix the findings (2.5.2).
 - [ ] Set `package.json` to version `0.5.0`. Commit: `release: v0.5.0 Google Drive [M5-T10]`. Tag it: `git tag v0.5.0`.
-- [ ] Stop and list the owner's manual checks. They need a real Google Cloud project (README steps arrive in M6-T03; until then, spec §18):
+- [x] Stop and list the owner's manual checks. They need a real Google Cloud project (README steps arrive in M6-T03; until then, spec §18):
   - set the repository variable `VITE_GOOGLE_CLIENT_ID`, merge, push and wait for the deploy;
   - on `https://ucorz.github.io/Mudrak/`, connect a real Google account and sync a project; open the site in a second browser, connect and download the project; edit the same file in both and sync both to create a conflict, then resolve it; create a backup and restore it;
   - check in Drive that files have the expected names and that `sha256Checksum` is filled (Drive web UI → file details, or the Drive API explorer), and write what you saw in `DECISIONS.md`.

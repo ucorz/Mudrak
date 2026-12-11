@@ -30,6 +30,10 @@ const POLICY = [
   "form-action 'none'",
 ].join(' ');
 
+// The static site pages (M6-T01): their own stricter policy, and no script at all.
+const SITE_PAGES = ['about.html', 'privacy.html'];
+const SITE_POLICY = "default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'";
+
 const problems = [];
 const fail = message => problems.push(message);
 const gz = file => gzipSync(readFileSync(join(DIST, file)), { level: 9 }).length;
@@ -49,28 +53,59 @@ const files = (function walk(dir) {
   });
 })(DIST);
 
-// HTML: the CSP comes first and is exact, no inline script (a JSON-LD data block is allowed), no
-// on* handler attribute, and every local URL is under the base path.
+// HTML: the CSP comes first and is exact, no inline script (one JSON-LD data block is allowed in
+// index.html; the site pages have no script at all), no on* handler attribute, and every local URL
+// stays under the base path: a root-relative one starts with it, and a relative one doesn't climb out.
 const htmlFiles = files.filter(f => /^[^/]+\.html$/.test(f));
 for (const file of htmlFiles) {
   const html = readFileSync(join(DIST, file), 'utf8');
+  const site = SITE_PAGES.includes(file);
   const first = /<head>\s*(<[^>]+>)/i.exec(html)?.[1] ?? '';
   if (!/^<meta http-equiv="Content-Security-Policy"/i.test(first)) fail(`${file}: the CSP meta is not the first element in <head>`);
   const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]*)"/i.exec(html)?.[1];
-  if (csp !== POLICY) fail(`${file}: the CSP differs from spec §12.2:\n  ${csp}`);
+  if (csp !== (site ? SITE_POLICY : POLICY)) fail(`${file}: the CSP differs from ${site ? 'the site pages\' policy (M6-T01)' : 'spec §12.2'}:\n  ${csp}`);
+  let dataBlocks = 0;
   for (const [tag] of html.matchAll(TAG)) {
     if (!/^<script\b/i.test(tag)) continue;
+    if (site) {
+      fail(`${file}: a site page has a script: ${tag.slice(0, 80)}`);
+      continue;
+    }
     const attrs = tag.slice('<script'.length, -1);
-    if (SRC.test(attrs) || /type=["']application\/ld\+json["']/.test(attrs)) continue;
+    if (SRC.test(attrs)) continue;
+    if (/\stype=["']application\/ld\+json["']/.test(attrs) && file === 'index.html' && ++dataBlocks === 1) continue;
     fail(`${file}: inline ${tag.slice(0, 80)}`);
   }
   for (const [tag] of html.matchAll(TAG)) {
     if (/\son[a-z]+\s*=/i.test(tag)) fail(`${file}: event handler attribute in ${tag.slice(0, 80)}`);
     for (const [, url] of tag.matchAll(/\b(?:src|href)="([^"]*)"/g)) {
       if (/^(?:[a-z]+:|#|$)/i.test(url)) continue;
-      if (!url.startsWith(BASE)) fail(`${file}: ${url} is outside BASE_PATH ${BASE}`);
+      // Resolved against the page's own address, so `./../x` and `a/../../x` can't climb out either.
+      if (!new URL(url, `https://site.invalid${BASE}${file}`).pathname.startsWith(BASE)) fail(`${file}: ${url} is outside BASE_PATH ${BASE}`);
     }
   }
+}
+
+// The site pages Google's brand verification reads (spec §10, §18): both exist, about.html opens the
+// app and links the privacy page, and the privacy page links back.
+const LINKS = { 'about.html': ['./', 'privacy.html', 'LICENSES/third-party.txt'], 'privacy.html': ['./', 'about.html'] };
+// The bundled packages' licence texts ship with the site (review M6-R), linked from about.html.
+if (!files.includes('LICENSES/third-party.txt')) fail('LICENSES/third-party.txt is missing; run npm run notices');
+for (const [page, targets] of Object.entries(LINKS)) {
+  if (!files.includes(page)) {
+    fail(`${page} is missing`);
+    continue;
+  }
+  const html = readFileSync(join(DIST, page), 'utf8');
+  for (const target of targets) if (!html.includes(`href="${target}"`)) fail(`${page}: no link to ${target}`);
+}
+// The social image (M6-T01): a PNG of 1200 × 630, its size read from the IHDR chunk.
+if (!files.includes('og-image.png')) {
+  fail('og-image.png is missing');
+} else {
+  const png = readFileSync(join(DIST, 'og-image.png'));
+  const size = png.length >= 24 && png.toString('latin1', 12, 16) === 'IHDR' ? [png.readUInt32BE(16), png.readUInt32BE(20)] : null;
+  if (!size || size[0] !== 1200 || size[1] !== 630) fail(`og-image.png is ${size ? size.join(' × ') : 'not a PNG'}, not 1200 × 630`);
 }
 
 // CSS: url() paths from the root must be under the base path.

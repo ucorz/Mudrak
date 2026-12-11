@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Privacy · Mudrak</title>
+    <meta name="description" content="Where Mudrak keeps your documents and settings, and what it sends to Google Drive and packages.typst.org.">
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+    <link rel="stylesheet" href="site.css">
+  </head>
+  <body>
+    <header class="site-top">
+      <img src="brand/ucorz.svg" alt="ucorz" width="40" height="40">
+      <a class="name" href="./">Mudrak</a>
+    </header>
+    <main>
+      <div class="card">
+        <h1>Privacy</h1>
+        <p class="lead">Mudrak runs in your browser. It has no server of its own, no accounts and no analytics, and it sets no cookies. Your documents stay on your device unless you choose to sync them to your own Google Drive.</p>
+
+        <h2>Where your data goes</h2>
+        <table>
+          <thead>
+            <tr><th scope="col">Data</th><th scope="col">Where it goes</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Project files, history, trash</td><td>This browser's IndexedDB, or the user's folder in live-folder mode</td></tr>
+            <tr><td>Settings</td><td>This browser's localStorage</td></tr>
+            <tr><td>Packages</td><td>Downloaded from packages.typst.org on first use, then stored in IndexedDB</td></tr>
+            <tr><td>Google access token</td><td>Memory only; gone when the tab closes</td></tr>
+            <tr><td>Synced projects and backups</td><td>The user's own Google Drive, in folders this app created</td></tr>
+            <tr><td>Share links</td><td>Inside the URL after <code>#</code>; never sent to a server, but kept in browser history and wherever the link is pasted</td></tr>
+          </tbody>
+        </table>
+
+        <h2>Google Drive</h2>
+        <p>Drive sync is optional and off until you click "Connect Google Drive". Google's sign-in script loads only after that click. Once you have connected, it also loads on each later visit, so that reconnecting takes one click, until you click "Disconnect"; it then runs under Google's own privacy policy. Mudrak asks Google for one permission, the <code>drive.file</code> scope. With it, Mudrak can see and change only the files and folders it created in your Drive. It can't see anything else in your Drive. To show which account is connected, it reads your Google account's name and email address; they stay in memory and appear only in the Sync tab.</p>
+        <p>Mudrak keeps the access token Google gives it in memory and sends it only to Google. It never writes the token to storage, and the token is gone when you close the tab. Your files travel straight between your browser and Google; no other server sees them. "Disconnect" in the Sync tab ends Mudrak's access, and you can also remove it on your Google Account's third-party access page.</p>
+        <p>Mudrak's use of information received from Google APIs adheres to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+        <h2>Packages</h2>
+        <p>When a document imports a package such as <code>@preview/cetz</code>, Mudrak downloads it from packages.typst.org, run by Typst GmbH, and keeps a copy in this browser. As with any download, that server sees the package's name and your IP address. Documents that use no packages make no such request.</p>
+
+        <h2>Hosting</h2>
+        <p>The site is served by GitHub Pages. Each time your browser loads the page while online, GitHub receives the usual request details, such as your IP address. Mudrak's other files come from your browser's cache after the first visit.</p>
+
+        <h2>Deleting your data</h2>
+        <ul>
+          <li>"Delete project", in the project's menu in the Explorer, moves it to the trash. Empty the trash in Settings → Storage to remove it for good.</li>
+          <li>To remove everything at once, clear this site's data in your browser's settings. That deletes all projects, history, packages and settings. It also deletes the data of any other ucorz app you use, because they all share the site <code>ucorz.github.io</code>.</li>
+          <li>Synced projects and backups stay in your Google Drive until you delete them there.</li>
+        </ul>
+
+        <p class="note">Questions: open an issue on <a href="https://github.com/ucorz/Mudrak/issues">GitHub</a>. Last updated 11 December 2026.</p>
+      </div>
+    </main>
+    <footer class="site-bottom">
+      <a href="about.html">About Mudrak</a>
+      <a href="./">Open Mudrak</a>
+      <a href="https://github.com/ucorz/Mudrak">Source code</a>
+    </footer>
+  </body>
+</html>
