@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getJsonSetting, getSetting, safeStore, setJsonSetting, setSetting, type KeyValueStore } from './settings';
+import { getJsonSetting, getSetting, removeSetting, safeStore, setJsonSetting, setSetting, watchSetting, type KeyValueStore } from './settings';
 
 function memoryStore(): KeyValueStore & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -70,5 +70,27 @@ describe('settings', () => {
     store.getItem = () => { throw new Error('denied'); };
     useStore(store);
     expect(getSetting('k')).toBeNull();
+  });
+
+  it('removeSetting takes the key away, and does nothing where storage is blocked', () => {
+    const store = memoryStore();
+    useStore(store);
+    setSetting('mudrak:v1:x', 'true');
+    removeSetting('mudrak:v1:x');
+    expect(store.data.has('mudrak:v1:x')).toBe(false);
+    useStore({ getItem: () => null, setItem: () => { throw new Error('denied'); } });
+    expect(() => removeSetting('mudrak:v1:x')).not.toThrow();
+  });
+
+  it('watchSetting hears this page set and remove that key, until it stops', () => {
+    useStore(memoryStore());
+    const heard: string[] = [];
+    const stop = watchSetting('mudrak:v1:x', () => heard.push(getSetting('mudrak:v1:x') ?? 'gone'));
+    setSetting('mudrak:v1:x', 'a');
+    setSetting('mudrak:v1:y', 'b');
+    removeSetting('mudrak:v1:x');
+    stop();
+    setSetting('mudrak:v1:x', 'c');
+    expect(heard).toEqual(['a', 'gone']);
   });
 });

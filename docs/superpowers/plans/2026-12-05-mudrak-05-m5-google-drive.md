@@ -236,8 +236,8 @@ New messages:
 - `clientIdMissing: 'Add a Google OAuth Client ID in Settings to use Google Drive.'`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `tokens.test.ts` (fake `GisOAuth2`, controllable `now`):
     - `effectiveClientId('', null)` is `null`; a valid build value is used; a valid override wins; an invalid override is ignored;
     - `CLIENT_ID_RE` accepts `123-abc.apps.googleusercontent.com` and rejects `abc.apps.googleusercontent.com`;
@@ -253,15 +253,15 @@ New messages:
     - `disconnect forgets the token`: Disconnect calls `revoke`; `localStorage['mudrak:v1:driveOptIn']` is gone.
     - `client id settings`: an invalid ID shows `MSG.clientIdInvalid`; the dialog shows the page origin with a Copy button and `MSG.addOrigin(origin)`; changing a saved ID asks for confirmation with `MSG.clientIdChange`.
     - `token stays out of storage`: after connecting, neither `localStorage`, `sessionStorage` nor any IndexedDB store holds `fake-token`.
-- [ ] Run them and see them fail.
-- [ ] Implement:
+- [x] Run them and see them fail.
+- [x] Implement:
   - `loadGis` adds `<script src="https://accounts.google.com/gsi/client" async>` once, waits for `load`, and rejects on `error`.
   - The Sync tab (`explorer-mode-sync`): connection state, the Connect / Continue / Reconnect button, the account line, Disconnect, and (later tasks) the project's sync switch, the pill and backups.
   - First click: load GIS, `prepare`. Second click: `request()`, synchronously in the handler. On success store `SETTINGS_KEYS.driveOptIn = 'true'`. On later visits with the flag, load GIS in `requestIdleCallback` (or after 2 s where it's missing). Disconnect revokes, forgets and removes the flag.
   - Without a valid Client ID, the button is replaced by `MSG.clientIdMissing` with a link to Settings.
   - Settings → Google Drive section: the Client ID field (validated with `CLIENT_ID_RE`), the origin with Copy and `MSG.addOrigin(origin)`, and the `MSG.clientIdChange` confirmation. The override is stored under `SETTINGS_KEYS.googleClientId`; the build value is `import.meta.env.VITE_GOOGLE_CLIENT_ID`.
   - When framed or in safe mode, the Sync tab explains why Drive is off and never loads GIS.
-- [ ] Checks (all five). Record, then commit: `feat(sync): Google sign-in, token manager and settings [M5-T04]`
+- [x] Checks (all five). Record, then commit: `feat(sync): Google sign-in, token manager and settings [M5-T04]`
 
 **Done when:** the tests pass; `grep -rn "localStorage\|indexedDB" src/sync` finds nothing.
 

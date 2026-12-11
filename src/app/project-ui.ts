@@ -1,3 +1,4 @@
+import { SETTINGS_KEYS } from '../core/constants';
 import { isFontPath } from '../core/font-packs';
 import { MSG } from '../core/messages';
 import type { ProjectId } from '../core/types';
@@ -17,7 +18,9 @@ import { launchImporter, mountImport } from './import-ui';
 import type { ProjectEngine } from './project-engine';
 import type { ProjectOffline } from './project-offline';
 import { tabStorage } from './read-only';
+import { getSetting } from './settings';
 import { openSettingsDialog } from './settings-ui';
+import type { DriveOff } from './explorer/sync-view';
 import { createUntitled } from './project-loader';
 import type { Session } from './session';
 
@@ -39,6 +42,7 @@ export interface ProjectUiDeps {
   folders?: FolderProjects | null;   // live local folders: opening one, and watching the open one (M4-T09)
   pending?(): boolean;               // keystrokes not saved yet: a file changed on disk then needs a choice
   readOnly?(): void;                 // the open folder can't be read, so the editor takes no typing
+  driveOff?: DriveOff;               // framed or in safe mode: Google Drive stays off (M5-T04)
 }
 
 // The Fonts dialog (M3-T07) and its download code load on first use, so they stay out of the first download.
@@ -80,6 +84,11 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
   // The Templates dialog loads when first opened (spec §13).
   const openTemplates = store ? lazyOpen(() => import('./dialogs/templates').then(m => m.mountTemplatesDialog({ base: deps.base, store, switchTo: id => void switchTo(id), notify })), () => notify(MSG.openFailed)) : null;
   const openSettings = () => openSettingsDialog(deps.openStorage, notify, openFonts);
+  // The Sync tab (M5-T04) loads on its first view. Someone who connected Drive before gets Google's
+  // sign-in script once the page is idle, so Reconnect needs one click.
+  const syncDeps = { off: deps.driveOff ?? null, doc: document, win: window, buildClientId: String(import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ''), notify, openSettings };
+  const syncView = () => import('./explorer/sync-view');
+  if (!syncDeps.off && getSetting(SETTINGS_KEYS.driveOptIn) === 'true') void syncView().then(m => m.prepareDrive(syncDeps), () => undefined);
   const folders = deps.folders;
   const openFolder = folders?.canOpen && importer ? () => folders.open(switchTo) : null;
   explorer = mountExplorer(deps.el, {
@@ -97,6 +106,7 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
     ...(openTemplates ? { onTemplates: openTemplates } : {}),
     onOpen: deps.openFile,
     outline: { mainFile: () => session.mainFile(), text: path => session.text(path), jump: (path, line) => deps.openFile(path, line) },
+    sync: pane => void syncView().then(m => m.mountSyncView(pane, syncDeps), () => notify(MSG.openFailed)),
     onSwitch: id => void switchTo(id),
     actions: store ? [{
       id: 'new-project',

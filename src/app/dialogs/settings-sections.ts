@@ -1,6 +1,7 @@
 import { SETTINGS_KEYS } from '../../core/constants';
 import { editorPrefs, FONT_SIZES, setEditorPrefs } from '../editor/editor-prefs';
 import { getSetting, setSetting } from '../settings';
+import { renderDriveSection } from './settings-drive';
 import { registerSettingsSection } from './settings';
 
 // Spellcheck and font size (M4-T05). The open editor follows each change at once (editor-prefs.ts).
@@ -33,9 +34,9 @@ function renderEditorSection(container: HTMLElement): void {
   container.append(label, hint, field);
 }
 
-// The sections every build has: Editor (M4-T05), Packages and Storage (M3-T06), and Fonts (M3-T07).
-// Loaded with the dialog, on first use.
-export function registerDefaultSections(openStorage: (() => void) | undefined, closeSettings: () => void, openFonts?: () => void): void {
+// The sections every build has: Editor (M4-T05), Packages and Storage (M3-T06), Fonts (M3-T07) and
+// Google Drive (M5-T04). Loaded with the dialog, on first use.
+export function registerDefaultSections(openStorage: (() => void) | undefined, closeSettings: () => void, openFonts?: () => void, notify: (text: string) => void = () => undefined): void {
   registerSettingsSection({ id: 'editor', title: 'Editor', render: renderEditorSection });
   registerSettingsSection({
     id: 'packages',
@@ -92,5 +93,10 @@ export function registerDefaultSections(openStorage: (() => void) | undefined, c
       });
       container.append(button);
     },
+  });
+  registerSettingsSection({
+    id: 'drive',
+    title: 'Google Drive',
+    render: container => renderDriveSection(container, { buildClientId: String(import.meta.env.VITE_GOOGLE_CLIENT_ID ?? ''), origin: location.origin, notify }),
   });
 }

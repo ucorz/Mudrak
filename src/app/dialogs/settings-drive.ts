@@ -1,0 +1,83 @@
+import { SETTINGS_KEYS } from '../../core/constants';
+import { MSG } from '../../core/messages';
+import { CLIENT_ID_RE, effectiveClientId } from '../../sync/tokens';
+import { getSetting, removeSetting, setSetting } from '../settings';
+
+// Settings → Google Drive (spec §11.1, M5-T04): a Client ID that overrides the build's, the page's
+// origin to register for it in Google Cloud, and a confirmation before changing an ID in use, since
+// Drive shows each Client ID only the files it made.
+
+export interface DriveSectionDeps { buildClientId: string; origin: string; notify(text: string): void }
+
+const KEY = SETTINGS_KEYS.googleClientId;
+
+function el<K extends keyof HTMLElementTagNameMap>(tag: K, props: { className?: string; testid?: string; text?: string } = {}): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  if (props.className) node.className = props.className;
+  if (props.testid) node.dataset.testid = props.testid;
+  if (props.text !== undefined) node.textContent = props.text;
+  return node;
+}
+
+export function renderDriveSection(container: HTMLElement, deps: DriveSectionDeps): void {
+  const field = el('label', { className: 'settings-field' });
+  const input = el('input', { testid: 'setting-client-id' });
+  input.type = 'text';
+  input.spellcheck = false;
+  input.autocomplete = 'off';
+  input.placeholder = '123456789-abc.apps.googleusercontent.com';
+  input.value = getSetting(KEY) ?? deps.buildClientId;
+  field.append(el('span', { text: 'OAuth Client ID' }), input);
+  const save = el('button', { className: 'btn-secondary', testid: 'btn-client-id-save', text: 'Save' });
+  save.type = 'button';
+  const error = el('p', { className: 'settings-error', testid: 'client-id-error', text: MSG.clientIdInvalid });
+  error.setAttribute('role', 'alert');
+  error.hidden = true;
+
+  const confirm = el('div', { className: 'settings-confirm', testid: 'client-id-confirm' });
+  confirm.hidden = true;
+  const change = el('button', { className: 'btn-primary', testid: 'btn-client-id-change', text: 'Change Client ID' });
+  const cancel = el('button', { className: 'btn-secondary', testid: 'btn-client-id-cancel', text: 'Cancel' });
+  change.type = cancel.type = 'button';
+  confirm.append(el('p', { className: 'settings-hint', text: MSG.clientIdChange }), change, cancel);
+
+  const origin = el('p', { className: 'settings-hint' });
+  origin.append('This site: ', el('code', { testid: 'client-id-origin', text: deps.origin }), ' ');
+  const copy = el('button', { className: 'btn-secondary', testid: 'btn-copy-origin', text: 'Copy' });
+  copy.type = 'button';
+  copy.setAttribute('aria-label', 'Copy this site’s address');
+  origin.append(copy);
+  container.append(field, save, error, confirm, origin, el('p', { className: 'settings-hint', text: MSG.addOrigin(deps.origin) }));
+
+  // An empty field goes back to the build's ID. Any change that swaps one working ID for another
+  // waits for "Change Client ID".
+  let pending: string | null = null;
+  const apply = (value: string) => {
+    if (value === '') removeSetting(KEY);
+    else setSetting(KEY, value);
+    confirm.hidden = true;
+  };
+  save.addEventListener('click', () => {
+    const value = input.value.trim();
+    confirm.hidden = true;
+    error.hidden = value === '' || CLIENT_ID_RE.test(value);
+    if (!error.hidden) return input.focus();
+    const current = effectiveClientId(deps.buildClientId, getSetting(KEY));
+    const next = effectiveClientId(deps.buildClientId, value || null);
+    if (current === null || next === current) return apply(value);
+    pending = value;
+    confirm.hidden = false;
+    change.focus();
+  });
+  change.addEventListener('click', () => { if (pending !== null) apply(pending); pending = null; });
+  cancel.addEventListener('click', () => {
+    pending = null;
+    confirm.hidden = true;
+    input.value = getSetting(KEY) ?? deps.buildClientId;
+    input.focus();
+  });
+  // Written in the click's own task: Safari refuses clipboard writes made later.
+  copy.addEventListener('click', () => {
+    navigator.clipboard.writeText(deps.origin).then(() => { copy.textContent = 'Copied'; }, () => deps.notify(MSG.copyFailed));
+  });
+}
