@@ -119,8 +119,8 @@ export function createDriveClient(deps: { fetch: typeof fetch; getToken(): strin
 ```
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing tests:
+- [x] Brief.
+- [x] Write the failing tests:
   - `drive-http.test.ts`:
     - `appPropertyQuery('tsRole', 'root')` is `"appProperties has { key='tsRole' and value='root' } and trashed=false"`; a value `a'b` comes out as `a\'b`;
     - `backoffDelay(0, () => 0.5)` is 500; `backoffDelay(5, () => 1)` is 32000; `backoffDelay(9, () => 1)` is 32000;
@@ -137,9 +137,9 @@ export function createDriveClient(deps: { fetch: typeof fetch; getToken(): strin
     - `createFile` and `createFolder` retry only on 429 and rate-limit 403s, never on 5xx (a 5xx may have created the file; M5-T06 retries with a lookup instead);
     - `updateMeta(id, { trashed: true })` PATCHes `/drive/v3/files/<id>` with the JSON body `{"trashed":true}`;
     - no error message contains the token.
-- [ ] Run them and see them fail. Implement with `fetch` only (no Google library). Each request URL starts with `DRIVE_API`.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `feat(sync): Drive REST client with retries [M5-T02]`
+- [x] Run them and see them fail. Implement with `fetch` only (no Google library). Each request URL starts with `DRIVE_API`.
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `feat(sync): Drive REST client with retries [M5-T02]`
 
 **Done when:** the tests pass.
 

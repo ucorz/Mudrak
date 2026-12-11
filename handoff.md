@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-10 M5-T02 — Claude Code / Opus 5.5
+- Done: the Drive REST client (`createDriveClient`, over `fetch` alone) and its pure helpers (`drive-http.ts`): bearer token per request, minimal `fields`, page following, multipart and resumable uploads, multipart bodies sent as bytes (WebKit hides a Blob body from Playwright, found in M5-T03), retries with full-jitter backoff (creates only on rate limits), `DriveAuthError` on 401 or no token, no token in any error. **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m5/02-M5-T02.patch` (on `7f1eb67`, the owner's M5-T01 commit), message `feat(sync): Drive REST client with retries [M5-T02]`.
+- Files: src/sync/{drive-http.ts,drive-http.test.ts,drive-client.ts,drive-client.test.ts}; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (779 passed; 28 new, each failing first against stubs with no logic), lint ok, build ok. No page change.
+- Decisions: three `M5-T02` lines.
+- Open / next: M5-T03 (fake Drive and fake sign-in).
+
 ## 2026-12-10 M5-T01 — Claude Code / Opus 5.5
 - Done: `decide(base, local, remote)` in `src/sync/decide.ts`, the pure three-way decision of spec §11.4, with the card's 17-row table and the case-insensitive sha256 test. M5 starts on branch `m5-google-drive`, made from `main` at `5d37da2`. M4 is done: the owner committed patches 15–17, tagged `v0.4.0`, merged into `main` and pushed; CI and the deploy passed and the live site serves 0.4.0 (the M4 entries below that say "Not committed" are history). **Not committed.** Patch `docs/superpowers/plans/scratch/patches-m5/01-M5-T01.patch` (on `5d37da2`), message `feat(sync): three-way decision table [M5-T01]`.
 - Files: src/sync/decide.ts, src/sync/decide.test.ts; plan checkboxes, DECISIONS.md, handoff.md.
