@@ -118,3 +118,16 @@ it('security docs exist', () => {
   for (const file of ['SECURITY.md', 'PRIVACY.md']) for (const row of rows) expect(read(file), `${file}: ${row}`).toContain(row);
   expect(headings('RELEASE_CHECKLIST.md')).toEqual(expect.arrayContaining(['Automated', 'Manual', 'Google']));
 });
+
+// M6-T03: the README a reader can set Mudrak up from, keeping the owner's two lines (DECISIONS O-4).
+it('README covers setup', () => {
+  const readme = read('README.md');
+  const [first, second] = readme.split('\n');
+  expect([first, second]).toEqual(['# Mudrak', "An online Typst editor that's easy to use. No installation"]);
+  for (const text of [
+    'https://ucorz.github.io/Mudrak/', 'https://ucorz.github.io/Mudrak/about.html', 'https://ucorz.github.io/Mudrak/privacy.html',
+    'http://localhost:5173', 'http://localhost:4173', 'https://ucorz.github.io', 'drive.file', 'VITE_GOOGLE_CLIENT_ID',
+    'npm run dev', 'not affiliated with Typst GmbH',
+  ]) expect(readme, text).toContain(text);
+  expect(readme).not.toContain('/mudrak/');
+});

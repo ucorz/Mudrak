@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-11 M6-T03 — Claude Code / Opus 5.5
+- Done: the README (what Mudrak is, features, the privacy table, local development, Google Cloud setup, GitHub Pages deploy, AI agents, licence), keeping the owner's two lines. **Not committed.** Patch `patches-m6/03-M6-T03.patch` (after 02), message `docs: README with setup, Google Cloud and deploy guides [M6-T03]`.
+- Files: README.md, src/repo.test.ts; plan checkboxes, DECISIONS.md, handoff.md.
+- Checks: npm test (903 passed), lint ok, build ok.
+- Decisions: one `M6-T03` line.
+- Open / next: M6-T04 (accessibility). For the owner: read the Google Cloud steps against the live console once.
+
 ## 2026-12-11 M6-T02 — Claude Code / Opus 5.5
 - Done: `SECURITY.md`, `PRIVACY.md`, `THIRD_PARTY_NOTICES.md` (with `npm run notices`), `RELEASE_CHECKLIST.md`, and their tests. **Not committed.** Patch `patches-m6/02-M6-T02.patch` (after 01), message `docs: security policy and third-party notices [M6-T02]`.
 - Files: SECURITY.md, PRIVACY.md, THIRD_PARTY_NOTICES.md, RELEASE_CHECKLIST.md, scripts/{third-party.mjs,third-party.d.mts,third-party.test.ts}, src/repo.test.ts, package.json (script `notices`); plan checkboxes, DECISIONS.md, handoff.md.

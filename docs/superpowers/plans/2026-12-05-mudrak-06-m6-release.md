@@ -96,10 +96,10 @@ Index §3 applies to every task. M6 adds four rules:
 - Modify: `README.md`, `src/repo.test.ts`
 
 **Steps:**
-- [ ] Brief.
-- [ ] Write the failing test in `src/repo.test.ts`, `README covers setup`: the first line is `# Mudrak`; the second is `An online Typst editor that's easy to use. No installation`; it contains `https://ucorz.github.io/Mudrak/`, `https://ucorz.github.io/Mudrak/about.html`, `https://ucorz.github.io/Mudrak/privacy.html`, `http://localhost:5173`, `http://localhost:4173`, `https://ucorz.github.io`, `drive.file`, `VITE_GOOGLE_CLIENT_ID`, `npm run dev` and `not affiliated with Typst GmbH`; it doesn't contain `/mudrak/` in lowercase.
-- [ ] Run it and see it fail.
-- [ ] Write the README, keeping the two first lines as they are:
+- [x] Brief.
+- [x] Write the failing test in `src/repo.test.ts`, `README covers setup`: the first line is `# Mudrak`; the second is `An online Typst editor that's easy to use. No installation`; it contains `https://ucorz.github.io/Mudrak/`, `https://ucorz.github.io/Mudrak/about.html`, `https://ucorz.github.io/Mudrak/privacy.html`, `http://localhost:5173`, `http://localhost:4173`, `https://ucorz.github.io`, `drive.file`, `VITE_GOOGLE_CLIENT_ID`, `npm run dev` and `not affiliated with Typst GmbH`; it doesn't contain `/mudrak/` in lowercase.
+- [x] Run it and see it fail.
+- [x] Write the README, keeping the two first lines as they are:
   1. What Mudrak does, in one paragraph, and a link to the live site.
   2. Features, as a short list.
   3. Privacy: the spec §12.4 table and a link to `PRIVACY.md`.
@@ -108,9 +108,9 @@ Index §3 applies to every task. M6 adds four rules:
   6. GitHub Pages deployment for `ucorz/Mudrak`: Pages source GitHub Actions; allowing Actions in the ucorz organisation if needed; the repository variable `VITE_GOOGLE_CLIENT_ID`; the site appears at `https://ucorz.github.io/Mudrak/` (the path is case-sensitive). For a fork: set your own variable or paste a Client ID in Settings.
   7. Working with AI coding agents: point to `AGENTS.md` and the plan index.
   8. Licence (see `LICENSE`), third-party notices, and the sentence that Mudrak is an independent project, not affiliated with Typst GmbH.
-- [ ] Run the humanizer on the README; restore every command, URL, number and path it changed, and the first two lines.
-- [ ] Checks: `npm run lint && npm test && npm run build`
-- [ ] Record, then commit: `docs: README with setup, Google Cloud and deploy guides [M6-T03]`
+- [x] Run the humanizer on the README; restore every command, URL, number and path it changed, and the first two lines.
+- [x] Checks: `npm run lint && npm test && npm run build`
+- [x] Record, then commit: `docs: README with setup, Google Cloud and deploy guides [M6-T03]`
 
 **Done when:** the test passes; a reader can follow the Google Cloud steps without opening the spec.
 
