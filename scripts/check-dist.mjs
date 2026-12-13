@@ -30,8 +30,8 @@ const POLICY = [
   "form-action 'none'",
 ].join(' ');
 
-// The static site pages (M6-T01): their own stricter policy, and no script at all.
-const SITE_PAGES = ['about.html', 'privacy.html'];
+// The static site pages (M6-T01, terms M6-H2): their own stricter policy, and no script at all.
+const SITE_PAGES = ['about.html', 'privacy.html', 'terms.html'];
 const SITE_POLICY = "default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'";
 
 const problems = [];
@@ -86,9 +86,13 @@ for (const file of htmlFiles) {
   }
 }
 
-// The site pages Google's brand verification reads (spec §10, §18): both exist, about.html opens the
-// app and links the privacy page, and the privacy page links back.
-const LINKS = { 'about.html': ['./', 'privacy.html', 'LICENSES/third-party.txt'], 'privacy.html': ['./', 'about.html'] };
+// The site pages Google's Branding page links (spec §10, §18; terms M6-H2): all three exist, about.html
+// opens the app and links the other two, and each of those links back.
+const LINKS = {
+  'about.html': ['./', 'privacy.html', 'terms.html', 'LICENSES/third-party.txt'],
+  'privacy.html': ['./', 'about.html', 'terms.html'],
+  'terms.html': ['./', 'about.html', 'privacy.html'],
+};
 // The bundled packages' licence texts ship with the site (review M6-R), linked from about.html.
 if (!files.includes('LICENSES/third-party.txt')) fail('LICENSES/third-party.txt is missing; run npm run notices');
 for (const [page, targets] of Object.entries(LINKS)) {

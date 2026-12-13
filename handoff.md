@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-13 M6-H2 — Claude Code / Opus 5.5
+- Done: the owner committed and pushed M6-H1 (`66589f5`); CI passed and the site serves 1.0.0. Then, at the owner's request, a Terms of Service page for Google's Branding page: `public/terms.html` (provider Ujjwal Chowdhury, laws of India), linked from Help and the about and privacy pages, enforced by `check-dist`. A plain-language draft, not legal advice. Local branch `m6-terms` (from `main`). **Not committed.** Message `feat(site): terms of service page [M6-H2]`.
+- Files: public/terms.html (new), public/{about.html,privacy.html,site.css}, src/app/help.ts, scripts/check-dist.mjs, src/repo.test.ts, tests/e2e/{site-pages,help}.spec.ts, README.md, RELEASE_CHECKLIST.md; DECISIONS.md, handoff.md.
+- Checks: npm test (910 passed), lint ok, build ok, check:dist ok (also under `/Mudrak/`), e2e chromium (240 passed, 2 skipped); three mutations of the built pages each failed `check-dist`.
+- Decisions: one `M6-H2` line (also records the six OneDrive-restored scratch files moved to `docs/superpowers/plans/scratch/stray/`).
+- For the owner: commit on `m6-terms`, merge into `main`, push; once deployed, use `https://ucorz.github.io/Mudrak/terms.html` as the Branding page's terms of service link. The rest of the M6-T07 list still stands.
+
 ## 2026-12-11 M6-H1 — Claude Code / Opus 5.5
 - Done: the owner committed M5 and M6 (tags `v0.5.0`, `v1.0.0`), merged into `main` (`57f477a`) and pushed. CI then failed one test, `no long tasks during compile` (115–142 ms on GitHub's runner), so the deploy didn't run and the site still serves 0.4.0. Cause traced (DECISIONS M6-H1): Chromium styling typst.ts's SVG on a slow runner, not Mudrak's code. The owner chose a 250 ms ceiling on CI only; spec §13's 100 ms holds on real machines. Test-only change on local branch `m6-hotfix` (from `main`). **Not committed.** Message `test(perf): long-task ceiling for CI runners [M6-H1]`.
 - Files: tests/e2e/perf.spec.ts; DECISIONS.md, handoff.md.

@@ -26,7 +26,7 @@ On the deployed site, <https://ucorz.github.io/Mudrak/>, in Chrome (or Edge), Sa
 - [ ] M4: autocomplete, the symbol picker, the outline, the command palette, quick open, find in project and the formatter each work; PNG and SVG export open; Present mode steps through pages; a share link opens the same document in a new tab.
 - [ ] M4, Chrome only: open a local folder, edit a file in Mudrak and see the change on disk, then edit on disk and see it in Mudrak. In Firefox and Safari the folder option isn't offered.
 - [ ] M4, Chrome only: install the app; opening a `.typ` file with it opens the file.
-- [ ] M6: `about.html` and `privacy.html` open with working links and no console errors; pasting the site's URL into a messaging app shows the 1200 × 630 card.
+- [ ] M6: `about.html`, `privacy.html` and `terms.html` open with working links and no console errors; pasting the site's URL into a messaging app shows the 1200 × 630 card.
 - [ ] M6: with the keyboard alone, create a project, add a file, type, compile (Mod+Enter) and export a PDF (Mod+Shift+E).
 - [ ] On a real phone (Android Chrome and iPhone Safari): the phone layout works, a document compiles and its PDF downloads.
 

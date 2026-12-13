@@ -126,6 +126,7 @@ it('README covers setup', () => {
   expect([first, second]).toEqual(['# Mudrak', "An online Typst editor that's easy to use. No installation"]);
   for (const text of [
     'https://ucorz.github.io/Mudrak/', 'https://ucorz.github.io/Mudrak/about.html', 'https://ucorz.github.io/Mudrak/privacy.html',
+    'https://ucorz.github.io/Mudrak/terms.html',
     'http://localhost:5173', 'http://localhost:4173', 'https://ucorz.github.io', 'drive.file', 'VITE_GOOGLE_CLIENT_ID',
     'npm run dev', 'not affiliated with Typst GmbH',
   ]) expect(readme, text).toContain(text);

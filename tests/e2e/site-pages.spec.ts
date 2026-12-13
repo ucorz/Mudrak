@@ -22,6 +22,7 @@ async function expectStatic(page: Page, path: string) {
 test('site pages have no scripts and no violations', async ({ page }) => {
   await expectStatic(page, './about.html');
   await expectStatic(page, './privacy.html');
+  await expectStatic(page, './terms.html');
 });
 
 test('about page has what Google checks', async ({ page }) => {
@@ -45,6 +46,21 @@ test('privacy page has the data table', async ({ page }) => {
   await expect(page.locator('body')).toContainText('drive.file');
   await expect(page.locator('body')).toContainText('packages.typst.org');
   await expect(page.getByRole('link', { name: 'About Mudrak' })).toHaveAttribute('href', 'about.html');
+  await expect(page.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', 'terms.html');
+});
+
+// The terms of service link on Google's Branding page (M6-H2): who provides Mudrak and which law applies.
+test('terms page names the provider and the law', async ({ page }) => {
+  await page.goto('./terms.html');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Terms of Service');
+  await expect(page.locator('main')).toContainText('Ujjwal Chowdhury');
+  await expect(page.locator('main')).toContainText('the laws of India');
+  await expect(page.locator('main')).toContainText('drive.file');
+  await expect(page.locator('main').getByRole('link', { name: 'privacy page' })).toHaveAttribute('href', 'privacy.html');
+  await expect(page.getByRole('link', { name: 'About Mudrak' })).toHaveAttribute('href', 'about.html');
+  await expect(page.getByRole('link', { name: 'Open Mudrak' })).toHaveAttribute('href', './');
+  await page.goto('./about.html');
+  await expect(page.getByRole('link', { name: 'Terms' })).toHaveAttribute('href', 'terms.html');
 });
 
 test('index has metadata', async ({ page }) => {

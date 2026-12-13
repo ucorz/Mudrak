@@ -1,4 +1,4 @@
-/* The site's static pages (about.html, privacy.html): gati-chitra's tokens as src/app/tokens.css
+/* The site's static pages (about.html, privacy.html, terms.html): gati-chitra's tokens as src/app/tokens.css
    holds them, dark from prefers-color-scheme alone (the pages run no script), and the system fonts. */
 :root {
   --body-background: #f5f5fa;

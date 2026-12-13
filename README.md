@@ -76,6 +76,7 @@ Use the same Google account for every step here, for Google Search Console, and 
    - App logo: the ucorz logo as a square 120×120 PNG
    - Application home page: `https://ucorz.github.io/Mudrak/about.html`
    - Application privacy policy: `https://ucorz.github.io/Mudrak/privacy.html`
+   - Application terms of service: `https://ucorz.github.io/Mudrak/terms.html`
    - Authorized domain: `ucorz.github.io`
    - Developer contact email: your address
 
