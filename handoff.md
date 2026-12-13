@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-11 M6-H1 — Claude Code / Opus 5.5
+- Done: the owner committed M5 and M6 (tags `v0.5.0`, `v1.0.0`), merged into `main` (`57f477a`) and pushed. CI then failed one test, `no long tasks during compile` (115–142 ms on GitHub's runner), so the deploy didn't run and the site still serves 0.4.0. Cause traced (DECISIONS M6-H1): Chromium styling typst.ts's SVG on a slow runner, not Mudrak's code. The owner chose a 250 ms ceiling on CI only; spec §13's 100 ms holds on real machines. Test-only change on local branch `m6-hotfix` (from `main`). **Not committed.** Message `test(perf): long-task ceiling for CI runners [M6-H1]`.
+- Files: tests/e2e/perf.spec.ts; DECISIONS.md, handoff.md.
+- Checks: npm test (910 passed), lint ok, build ok, check:dist ok; perf.spec chromium 3 passed, both normally (no long tasks, edit p95 48 ms) and with `CI=1` on a prebuilt `/Mudrak/` dist as CI runs it.
+- Decisions: one `M6-H1` line.
+- For the owner: commit on `m6-hotfix`, merge into `main`, push, and check that CI passes and the deploy serves 1.0.0. The rest of the M6-T07 list below still stands from step (2).
+
 ## 2026-12-11 M6-T07 — Claude Code / Opus 5.5
 - Done: the v1.0 release task except its commit and tag, which are the owner's: version 1.0.0, the final review's fixes (M6-R), and every Automated item of `RELEASE_CHECKLIST.md` run from a clean checkout and ticked. The release run caught a flaky test with a real cause, fixed here: the diagnostics list was rebuilt after every compile, even an unchanged one, so a click on an entry could be lost and keyboard focus on it was dropped; it now stays when nothing changed (`diagnostics-view.ts`, test `an unchanged compile keeps the diagnostics list and its focus`). **Not committed.** Patch `patches-m6/08-M6-T07.patch` (after 07), message `release: v1.0.0 [M6-T07]`, then `git tag v1.0.0`.
 - Files: package.json, package-lock.json, src/app/diagnostics-view.ts, tests/e2e/editor.spec.ts, RELEASE_CHECKLIST.md; plan checkboxes, DECISIONS.md, handoff.md.
