@@ -1,6 +1,8 @@
 import type { Page } from '@playwright/test';
+import { loadEnv } from 'vite';
 import { SETTINGS_KEYS } from '../../src/core/constants';
 import { MSG } from '../../src/core/messages';
+import { CLIENT_ID_RE } from '../../src/sync/tokens';
 import { expect, test } from '../support/csp';
 import { createFakeDrive, type FakeDrive } from '../support/fake-drive';
 import { routeFakeGis } from '../support/fake-gis';
@@ -11,7 +13,12 @@ test.describe.configure({ timeout: 120_000 });
 const CLIENT_ID = '123-abc.apps.googleusercontent.com';
 const OTHER_ID = '456-def.apps.googleusercontent.com';
 const GIS = 'https://accounts.google.com/gsi/client';
-type FakeGisRecord = { prompts: (string | null)[]; revoked: string[] };
+type FakeGisRecord = { prompts: (string | null)[]; revoked: string[]; clientIds: string[] };
+// The Client ID built into the app under test, read as `vite build` reads it: the shell first, then
+// the .env files. CI builds the deployed site with the repository variable and gives the test step
+// the same variable (M6-H3), so each run tests the case its build is in.
+const BUILT_IN = (loadEnv('production', process.cwd(), 'VITE_').VITE_GOOGLE_CLIENT_ID ?? '').trim();
+const HAS_BUILT_IN = CLIENT_ID_RE.test(BUILT_IN);
 
 const connectButton = (page: Page) => page.getByTestId('btn-drive-connect');
 const stored = (page: Page, key: string) => page.evaluate(k => localStorage.getItem(k), key);
@@ -103,6 +110,7 @@ test('disconnect forgets the token', async ({ page }) => {
 });
 
 test('client id settings', async ({ page }) => {
+  test.skip(HAS_BUILT_IN, 'this build has a built-in Client ID: see "built-in client id"');
   await start(page, { clientId: false });
   await openSync(page);
   await expect(page.getByTestId('drive-client-missing')).toContainText(MSG.clientIdMissing);
@@ -140,6 +148,37 @@ test('client id settings', async ({ page }) => {
   await expect(dialog).toBeHidden();
   await expect(connectButton(page)).toHaveText(MSG.driveConnect);
   await expect(page.getByTestId('drive-client-missing')).toBeHidden();
+});
+
+// With a built-in ID and nothing in Settings, Drive is ready to connect with that ID; replacing it
+// asks first (M6-H3).
+test('built-in client id', async ({ page }) => {
+  test.skip(!HAS_BUILT_IN, 'this build has no built-in Client ID: see "client id settings"');
+  await start(page, { clientId: false });
+  await openSync(page);
+  await expect(page.getByTestId('drive-client-missing')).toBeHidden();
+  await expect(connectButton(page)).toHaveText(MSG.driveConnect);
+  await page.getByTestId('project-switcher').click();
+  await page.getByRole('menuitem', { name: 'Settings…' }).click();
+  const dialog = page.getByTestId('dialog-settings');
+  const field = dialog.getByTestId('setting-client-id');
+  await expect(field).toHaveValue(BUILT_IN);
+  await field.fill(OTHER_ID);
+  await dialog.getByTestId('btn-client-id-save').click();
+  const confirm = dialog.getByTestId('client-id-confirm');
+  await expect(confirm).toBeVisible();
+  await expect(confirm).toContainText(MSG.clientIdChange);
+  await dialog.getByTestId('btn-client-id-cancel').click();
+  await expect(confirm).toBeHidden();
+  await expect(field).toHaveValue(BUILT_IN);
+  expect(await stored(page, SETTINGS_KEYS.googleClientId)).toBeNull();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await connectButton(page).click();
+  await expect(connectButton(page)).toHaveText(MSG.driveContinue);
+  await connectButton(page).click();
+  await expect(page.getByTestId('drive-account')).toContainText('Fake User');
+  expect((await gisRecord(page)).clientIds).toEqual([BUILT_IN]);
 });
 
 test('token stays out of storage', async ({ page }) => {

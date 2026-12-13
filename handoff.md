@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-13 M6-H3 — Claude Code / Opus 5.5
+- Done: the owner committed and pushed M6-H2 (`2db4040`; the terms page is live), created the Google Client ID and set the repository variable `VITE_GOOGLE_CLIENT_ID`. The manual deploy then failed `client id settings` (it assumes a build without an ID). Fixed the tests, not the app: `client id settings` runs when the build has no ID, the new `built-in client id` when it has one, and the workflow gives the e2e step the variable. Local branch `m6-ci-client-id` (from `main`). **Not committed.** Message `test(drive): client id settings with and without a built-in ID [M6-H3]`.
+- Files: tests/e2e/drive-connect.spec.ts, tests/support/fake-gis.ts, .github/workflows/deploy.yml; DECISIONS.md, handoff.md.
+- Checks: npm test (910 passed), lint ok, build ok, check:dist ok, e2e chromium (240 passed, 3 skipped); `drive-connect.spec.ts` with an ID, without one, and as CI runs it (prebuilt `/Mudrak/` dist with the ID, `CI=1`, chromium, firefox, webkit: 18 passed, 3 skipped); two mutations of the app each failed the new test.
+- Decisions: one `M6-H3` line.
+- For the owner: commit on `m6-ci-client-id`, merge into `main`, push; that push deploys with the built-in ID (no manual run needed). Then Settings → Google Drive on the live site shows the ID, and Connect works for the test users listed under Audience.
+
 ## 2026-12-13 M6-H2 — Claude Code / Opus 5.5
 - Done: the owner committed and pushed M6-H1 (`66589f5`); CI passed and the site serves 1.0.0. Then, at the owner's request, a Terms of Service page for Google's Branding page: `public/terms.html` (provider Ujjwal Chowdhury, laws of India), linked from Help and the about and privacy pages, enforced by `check-dist`. A plain-language draft, not legal advice. Local branch `m6-terms` (from `main`). **Not committed.** Message `feat(site): terms of service page [M6-H2]`.
 - Files: public/terms.html (new), public/{about.html,privacy.html,site.css}, src/app/help.ts, scripts/check-dist.mjs, src/repo.test.ts, tests/e2e/{site-pages,help}.spec.ts, README.md, RELEASE_CHECKLIST.md; DECISIONS.md, handoff.md.
