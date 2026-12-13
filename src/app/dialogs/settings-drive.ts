@@ -5,7 +5,7 @@ import { getSetting, removeSetting, setSetting } from '../settings';
 
 // Settings → Google Drive (spec §11.1, M5-T04): a Client ID that overrides the build's, the page's
 // origin to register for it in Google Cloud, and a confirmation before changing an ID in use, since
-// Drive shows each Client ID only the files it made.
+// Drive shows each Client ID only the files it made. Hidden on a build with its own ID (M6-H4).
 
 export interface DriveSectionDeps { buildClientId: string; origin: string; notify(text: string): void }
 
@@ -55,7 +55,13 @@ export function renderDriveSection(container: HTMLElement, deps: DriveSectionDep
   autoInput.checked = getSetting(SETTINGS_KEYS.autoSync) !== 'false';
   autoInput.addEventListener('change', () => setSetting(SETTINGS_KEYS.autoSync, String(autoInput.checked)));
   auto.append(autoInput, el('span', { text: 'Sync automatically' }));
-  container.append(field, save, error, confirm, origin, el('p', { className: 'settings-hint', text: MSG.addOrigin(deps.origin) }), auto);
+  // A site built with its own Client ID keeps it out of sight (M6-H4): it is the host's, and another
+  // one would hide the user's Drive files. A pasted ID still shows, so that it can be cleared.
+  const hasBuiltIn = CLIENT_ID_RE.test(deps.buildClientId.trim());
+  if (!hasBuiltIn || getSetting(KEY) !== null) {
+    container.append(field, save, error, confirm, origin, el('p', { className: 'settings-hint', text: MSG.addOrigin(deps.origin) }));
+  }
+  container.append(auto);
 
   // An empty field goes back to the build's ID. Any change that swaps one working ID for another
   // waits for "Change Client ID".

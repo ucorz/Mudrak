@@ -2,6 +2,13 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-13 M6-H4 — Claude Code / Opus 5.5
+- Done: the owner committed and pushed M6-H3 (`329393c`); CI passed and the live site has the built-in Client ID. Then, at the owner's request, Settings → Google Drive hides the Client ID field, origin and Google Cloud hint when the build has its own ID, unless one is already stored; "Sync automatically" stays. The licence stays all rights reserved (owner's decision). Local branch `m6-hide-client-id` (from `main`). **Not committed.** Message `feat(settings): hide the Client ID when the site has one built in [M6-H4]`.
+- Files: src/app/dialogs/settings-drive.ts, tests/e2e/drive-connect.spec.ts, README.md (one sentence; the humanizer skill wasn't run on it), spec §11.1 (one bullet, at the owner's request); DECISIONS.md, handoff.md.
+- Checks: npm test (910 passed), lint ok, build ok, check:dist ok (also under `/Mudrak/` with an ID), e2e chromium (240 passed, 4 skipped); as CI runs it (prebuilt `/Mudrak/` dist with an ID, `CI=1`), drive-connect, dialogs-axe and a11y in chromium, firefox and webkit: 72 passed, 3 skipped; two mutations each failed a test.
+- Decisions: one `M6-H4` line.
+- For the owner: commit on `m6-hide-client-id`, merge into `main`, push; after the deploy, Settings → Google Drive on the live site shows only "Sync automatically".
+
 ## 2026-12-13 M6-H3 — Claude Code / Opus 5.5
 - Done: the owner committed and pushed M6-H2 (`2db4040`; the terms page is live), created the Google Client ID and set the repository variable `VITE_GOOGLE_CLIENT_ID`. The manual deploy then failed `client id settings` (it assumes a build without an ID). Fixed the tests, not the app: `client id settings` runs when the build has no ID, the new `built-in client id` when it has one, and the workflow gives the e2e step the variable. Local branch `m6-ci-client-id` (from `main`). **Not committed.** Message `test(drive): client id settings with and without a built-in ID [M6-H3]`.
 - Files: tests/e2e/drive-connect.spec.ts, tests/support/fake-gis.ts, .github/workflows/deploy.yml; DECISIONS.md, handoff.md.

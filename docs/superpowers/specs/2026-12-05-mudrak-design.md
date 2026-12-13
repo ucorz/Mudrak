@@ -631,6 +631,7 @@ The theme lives in `data-scheme` on `<html>`, set before first paint by `theme-i
   - Validate against `^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$`.
   - Show the current origin with a Copy button and `MSG.addOrigin`.
   - Changing the ID shows `MSG.clientIdChange`. Drive limits each app to its own files, so projects created under the old ID become invisible.
+  - A build with a valid built-in ID hides the override, the origin and `MSG.addOrigin` from Settings unless an override is already stored, so that it can be cleared (owner's decision, M6-H4).
 - **Token flow:**
   1. The first click on "Connect Google Drive" injects the GIS script `https://accounts.google.com/gsi/client` and changes the button to "Continue with Google". Never load it at startup for users who haven't opted in.
   2. `initTokenClient({ client_id, scope, callback, error_callback })`.

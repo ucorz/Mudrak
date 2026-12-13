@@ -150,34 +150,57 @@ test('client id settings', async ({ page }) => {
   await expect(page.getByTestId('drive-client-missing')).toBeHidden();
 });
 
-// With a built-in ID and nothing in Settings, Drive is ready to connect with that ID; replacing it
-// asks first (M6-H3).
+async function openSettings(page: Page) {
+  await page.getByTestId('project-switcher').click();
+  await page.getByRole('menuitem', { name: 'Settings…' }).click();
+  const dialog = page.getByTestId('dialog-settings');
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+async function connectFromSync(page: Page) {
+  await connectButton(page).click();
+  await expect(connectButton(page)).toHaveText(MSG.driveContinue);
+  await connectButton(page).click();
+  await expect(page.getByTestId('drive-account')).toContainText('Fake User');
+}
+
+// With a built-in ID and nothing pasted, Drive is ready to connect with that ID (M6-H3), and Settings
+// keeps the ID out of sight: it is the host's, and another one would hide the user's Drive files (M6-H4).
 test('built-in client id', async ({ page }) => {
   test.skip(!HAS_BUILT_IN, 'this build has no built-in Client ID: see "client id settings"');
   await start(page, { clientId: false });
   await openSync(page);
   await expect(page.getByTestId('drive-client-missing')).toBeHidden();
   await expect(connectButton(page)).toHaveText(MSG.driveConnect);
-  await page.getByTestId('project-switcher').click();
-  await page.getByRole('menuitem', { name: 'Settings…' }).click();
-  const dialog = page.getByTestId('dialog-settings');
+  const dialog = await openSettings(page);
+  await expect(dialog.getByTestId('setting-auto-sync')).toBeVisible();
+  for (const id of ['setting-client-id', 'btn-client-id-save', 'client-id-origin', 'btn-copy-origin']) await expect(dialog.getByTestId(id)).toHaveCount(0);
+  await expect(dialog).not.toContainText('Client ID');
+  await expect(dialog).not.toContainText(BUILT_IN);
+  await page.keyboard.press('Escape');
+  await expect(dialog).toBeHidden();
+  await connectFromSync(page);
+  expect((await gisRecord(page)).clientIds).toEqual([BUILT_IN]);
+});
+
+// An ID pasted before (or on a build without one) stays in Settings over a built-in one, so it can be
+// cleared: clearing it asks first, then Drive uses the built-in ID (M6-H4).
+test('pasted client id over a built-in one', async ({ page }) => {
+  test.skip(!HAS_BUILT_IN, 'this build has no built-in Client ID: see "client id settings"');
+  await start(page);
+  await openSync(page);
+  const dialog = await openSettings(page);
   const field = dialog.getByTestId('setting-client-id');
-  await expect(field).toHaveValue(BUILT_IN);
-  await field.fill(OTHER_ID);
+  await expect(field).toHaveValue(CLIENT_ID);
+  await field.fill('');
   await dialog.getByTestId('btn-client-id-save').click();
-  const confirm = dialog.getByTestId('client-id-confirm');
-  await expect(confirm).toBeVisible();
-  await expect(confirm).toContainText(MSG.clientIdChange);
-  await dialog.getByTestId('btn-client-id-cancel').click();
-  await expect(confirm).toBeHidden();
-  await expect(field).toHaveValue(BUILT_IN);
+  await expect(dialog.getByTestId('client-id-confirm')).toBeVisible();
+  await dialog.getByTestId('btn-client-id-change').click();
   expect(await stored(page, SETTINGS_KEYS.googleClientId)).toBeNull();
   await page.keyboard.press('Escape');
   await expect(dialog).toBeHidden();
-  await connectButton(page).click();
-  await expect(connectButton(page)).toHaveText(MSG.driveContinue);
-  await connectButton(page).click();
-  await expect(page.getByTestId('drive-account')).toContainText('Fake User');
+  await connectFromSync(page);
   expect((await gisRecord(page)).clientIds).toEqual([BUILT_IN]);
 });
 

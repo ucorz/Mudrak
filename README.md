@@ -60,7 +60,7 @@ To try Drive sync locally, put your Client ID (see below) in `.env.local`, which
 VITE_GOOGLE_CLIENT_ID=123456789012-abc123.apps.googleusercontent.com
 ```
 
-You can also paste a Client ID into Settings → Google Drive in the running app.
+If the build has no Client ID, you can also paste one into Settings → Google Drive in the running app. A build with its own Client ID, like the deployed site, keeps that field hidden.
 
 ## Google Cloud setup
 
