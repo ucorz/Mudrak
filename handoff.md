@@ -2,6 +2,12 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-14 M6-U10 — Claude Code / Opus 5.5
+- Done: the owner committed and pushed the UX pass (`3133f13`); CI passed (730 passed, 1 flaky: webkit `Mod+S saves at once`, which passed on retry) and the deploy serves it. Then, at the owner's request, an arrow button at the start of the editor's tab bar hides the Explorer (‹) and brings it back (›), as Mod+\ does. Branch `m6-explorer-toggle` (from `main`). **Not committed.** Message `feat(layout): an arrow button to hide and show the Explorer [M6-U10]`.
+- Files: src/app/layout.ts, src/app/shell.css, tests/e2e/layout.spec.ts, tests/e2e/mobile.spec.ts; DECISIONS.md, handoff.md.
+- Checks: npm test (920 passed), lint ok, build ok, check:dist ok, e2e chromium (250 passed, 4 skipped); a11y, layout, tabs specs in firefox and webkit (54 passed); mobile.spec on both phones (12 passed).
+- Decisions: one `M6-U10` line.
+
 ## 2026-12-13 M6-UR2 — Claude Code / Opus 5.5
 - Done: the second review of the UX pass (same agent) said ready to merge, with minor points, now done: a new file opens at line 1, so the editor takes focus on a phone too; the New project dialog's alert line stays rendered while empty; the dock toggle has the tooltip "Sync & export" for when a narrow dock shortens it. U9 moved to `coveredMargins` (patch 10 re-exported). **Not committed.** Patch `patches-ux/11-M6-UR2.patch` (after 10), message `fix: address the second review of the UX pass [M6-UR2]`.
 - Files: src/app/explorer/actions.ts, src/app/dialogs/templates.ts, src/app/explorer/explorer.css, src/app/layout.ts, tests/e2e/{mobile,explorer,layout}.spec.ts; DECISIONS.md, handoff.md.

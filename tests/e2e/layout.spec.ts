@@ -110,8 +110,34 @@ test.describe('studio layout', () => {
     await page.keyboard.press('ControlOrMeta+Backslash');
     await expect(explorer).toBeHidden();
     await expect(page.getByTestId('card-editor')).toBeVisible();
+    // The arrow button follows the shortcut (M6-U10).
+    await expect(page.getByTestId('btn-explorer-toggle')).toHaveAccessibleName('Show Explorer');
     await page.keyboard.press('ControlOrMeta+Backslash');
     await expect(explorer).toBeVisible();
+    await expect(page.getByTestId('btn-explorer-toggle')).toHaveAccessibleName('Hide Explorer');
+  });
+
+  // One arrow button at the start of the editor's tab bar hides the Explorer (‹) and brings it back (›),
+  // as Mod+\ does, and the choice is remembered (M6-U10).
+  test('the arrow button hides and shows the explorer', async ({ page }) => {
+    await page.goto('./');
+    const explorer = page.getByTestId('card-explorer');
+    const toggle = page.getByTestId('btn-explorer-toggle');
+    await expect(toggle).toHaveAccessibleName('Hide Explorer');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    await expect(toggle).toHaveAttribute('aria-controls', 'card-explorer');
+    await toggle.click();
+    await expect(explorer).toBeHidden();
+    await expect(toggle).toHaveAccessibleName('Show Explorer');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    // With the Explorer gone, the button sits at the editor's left edge.
+    const [button, editor] = [(await toggle.boundingBox())!, (await page.getByTestId('card-editor').boundingBox())!];
+    expect(button.x - editor.x).toBeLessThan(24);
+    await page.reload();
+    await expect(page.getByTestId('card-explorer')).toBeHidden();
+    await page.getByTestId('btn-explorer-toggle').click();
+    await expect(page.getByTestId('card-explorer')).toBeVisible();
+    await expect(page.getByTestId('btn-explorer-toggle')).toHaveAccessibleName('Hide Explorer');
   });
 
   test('axe finds no violations on the empty shell', async ({ page }) => {

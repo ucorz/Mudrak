@@ -15,6 +15,10 @@ const CARD_ID: Record<Panel, string> = { files: 'card-explorer', editor: 'card-e
 const PANEL_NAME: Record<Panel, string> = { files: 'Files', editor: 'Editor', preview: 'Preview' };
 const STATUS_ITEMS = ['cursor', 'words', 'typst', 'compile', 'save', 'offline'];
 const SPLIT_STEP = 0.02;
+// The Explorer's arrow (M6-U10): it points left to hide the Explorer; CSS turns it round when hidden.
+const ARROW =
+  '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+  'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>';
 const CHEVRON =
   '<svg class="dock-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
   'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
@@ -38,7 +42,9 @@ function shellHtml(): string {
     '</section>' +
     separator('splitter-left', 'Resize the explorer', 'card-explorer') +
     '<section class="card-panel" id="card-editor" data-testid="card-editor" aria-label="Editor">' +
-    '<div class="panel-bar"><div class="editor-tabs" id="editor-tabs" data-testid="editor-tabs"></div></div>' +
+    '<div class="panel-bar">' +
+    `<button type="button" class="icon-btn explorer-toggle" id="btn-explorer-toggle" data-testid="btn-explorer-toggle" aria-controls="card-explorer">${ARROW}</button>` +
+    '<div class="editor-tabs" id="editor-tabs" data-testid="editor-tabs"></div></div>' +
     '<div class="editor-host" id="editor-host"></div>' +
     '<div class="diagnostics-area">' +
     '<div id="diagnostics-summary" data-testid="diagnostics-summary"></div>' +
@@ -71,6 +77,7 @@ export function mountLayout(root: HTMLElement): LayoutApi {
     return el;
   };
   const workspace = byId('workspace');
+  const explorerToggle = byId('btn-explorer-toggle');
 
   let state: LayoutState = parseLayout(getSetting(SETTINGS_KEYS.layout));
   const render = () => {
@@ -78,6 +85,10 @@ export function mountLayout(root: HTMLElement): LayoutApi {
     workspace.style.setProperty('--editor-fr', `${state.split}fr`);
     workspace.style.setProperty('--preview-fr', `${1 - state.split}fr`);
     workspace.dataset.explorer = state.explorerOpen ? 'open' : 'closed';
+    const action = state.explorerOpen ? 'Hide' : 'Show';
+    explorerToggle.setAttribute('aria-expanded', String(state.explorerOpen));
+    explorerToggle.setAttribute('aria-label', `${action} Explorer`);
+    explorerToggle.title = `${action} Explorer (Ctrl/Cmd+\\)`;
   };
   const update = (patch: Partial<LayoutState>) => {
     state = { ...state, ...patch };
@@ -148,6 +159,7 @@ export function mountLayout(root: HTMLElement): LayoutApi {
   showPanel('editor');
 
   const toggleExplorer = () => update({ explorerOpen: !state.explorerOpen });
+  explorerToggle.addEventListener('click', toggleExplorer);
   doc.addEventListener('keydown', e => {
     const isBackslash = e.key === '\\' || e.code === 'Backslash';
     if (isBackslash && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {

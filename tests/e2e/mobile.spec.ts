@@ -12,6 +12,9 @@ test.describe('phone layout', () => {
     for (const id of ['phone-tab-files', 'phone-tab-editor', 'phone-tab-preview']) {
       await expect(page.getByTestId(id)).toBeVisible();
     }
+    // The tabs choose the panel on a phone, so the Explorer's arrow button isn't shown (M6-U10).
+    await page.getByTestId('phone-tab-editor').tap();
+    await expect(page.getByTestId('btn-explorer-toggle')).toBeHidden();
 
     const visibleCards = async () => {
       const shown: string[] = [];
