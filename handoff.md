@@ -2,6 +2,12 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-13 M6-U9 — Claude Code / Opus 5.5
+- Done: UX pass, task 9. The cursor scrolls into view above the editor's corner buttons, not under them. **Not committed.** Patch `patches-ux/10-M6-U9.patch` (after 09), message `fix(editor): keep the cursor clear of the corner buttons [M6-U9]`.
+- Files: src/app/editor/corner-margin.ts (new), src/app/editor/editor.ts, tests/e2e/editor.spec.ts; DECISIONS.md, handoff.md.
+- Checks: npm test (920 passed), lint ok, build ok, check:dist ok, e2e chromium (249 passed, 4 skipped); the clearance test 15 times under load in three browsers, and it fails without the margin; editor, tabs, autocomplete, history specs in chromium, firefox, webkit (75 passed); mobile.spec on both phones (10 passed).
+- Decisions: one `M6-U9` line.
+
 ## 2026-12-13 M6-UR — Claude Code / Opus 5.5
 - Done: fixes from the review of M6-U1…U8 (fresh Claude agent; cross-family review still owed): the narrow dock header is a non-wrapping grid (buttons right, pill and title give way); New project draws Blank once and appends the templates (no focus loss, no double create), shows errors inside the dialog, keeps the old storage wording; on a phone a file opened to read focuses its tab, not the editor; badge tooltip; Blank's description. **Not committed.** Patch `patches-ux/09-M6-UR.patch` (after 08), message `fix: address review of the UX pass [M6-UR]`.
 - Files: src/app/shell.css, src/app/dialogs/templates.ts, src/app/explorer/explorer.css, src/app/project-ui.ts, src/app/open-file.ts, src/app/open-file.test.ts, src/app/main.ts, src/app/preview/preview.ts, tests/e2e/{layout,explorer,mobile,editor}.spec.ts; DECISIONS.md, handoff.md.

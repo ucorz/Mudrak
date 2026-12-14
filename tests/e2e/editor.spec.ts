@@ -62,6 +62,25 @@ test('jumps to an error in another file', async ({ page }) => {
   await expect(page.locator('.cm-lint-marker-error, .cm-lintRange-error, .cm-lintPoint-error').first()).toBeVisible();
 });
 
+// Moving down past the bottom of the view keeps the cursor's line above the buttons in the editor's
+// lower corners (M6-U9); it used to scroll only far enough to show the line, under the buttons.
+test('the cursor stays clear of the corner buttons', async ({ page }) => {
+  const text = Array.from({ length: 120 }, (_, i) => `Line ${i + 1} of a long document.`).join('\n');
+  await openWith(page, { 'main.typ': text });
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+Home');
+  for (let i = 0; i < 60; i += 1) await page.keyboard.press('ArrowDown');
+  await expect(page.getByTestId('status-cursor')).toContainText('Ln 61,');
+  // CodeMirror scrolls the cursor into view in its next measure, after the status bar already shows the
+  // new line, so the test waits for the settled position (under load the first reading came too early).
+  const clearance = async () => {
+    const line = (await page.locator('.cm-activeLine').boundingBox())!;
+    const button = (await page.locator('.editor-corner .symbols-toggle').boundingBox())!;
+    return button.y + 1 - (line.y + line.height);
+  };
+  await expect.poll(clearance).toBeGreaterThanOrEqual(0);
+});
+
 // The badge over the preview goes to the first error, as its entry in the list does (M6-U2).
 test('the error badge goes to the first error', async ({ page }) => {
   await openWith(page, { 'main.typ': '= Title\n\nSome text.\n#let x =\n' });

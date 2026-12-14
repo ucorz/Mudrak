@@ -11,6 +11,7 @@ import { showMessage } from '../message';
 import { getJsonSetting, setJsonSetting } from '../settings';
 import { formatKey } from '../shortcuts';
 import type { CompletionDeps } from './completions';
+import { cornerMargin } from './corner-margin';
 import { applyFontSize, editorPrefs, onEditorPrefs, setEditorPrefs } from './editor-prefs';
 import { positionToOffset, toLintDiagnostics } from './lint';
 import { toggleMarks } from './wrap-marks';
@@ -127,6 +128,8 @@ export function createEditor(el: HTMLElement, opts: { doc: string; path?: string
   let currentClosed = false;   // the shown file's tab was closed: its state isn't kept
   el.replaceChildren();
   const extensions: Extension[] = [
+    // The cursor scrolls into view above the buttons in the lower corners, not under them (M6-U9).
+    cornerMargin(() => el.parentElement?.querySelector(':scope > .editor-corner')),
     lineNumbers(),
     highlightActiveLineGutter(),
     history(),
