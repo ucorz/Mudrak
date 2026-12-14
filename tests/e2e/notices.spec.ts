@@ -30,6 +30,17 @@ test('safari notice shows once a week', async ({ page, browserName }) => {
   await expect(banner).toHaveCount(0);
 });
 
+// The first visit's template holds nothing of the user's yet: no reminder until it is edited (M6-U3).
+test('no backup reminder on a first visit', async ({ page }) => {
+  await page.goto('./?e2e=1');
+  await expect(page.locator('.cm-content')).toContainText('A Short Paper');
+  await noticesSettled(page);
+  await expect(page.getByTestId('dock-message')).not.toContainText(MSG.backupReminder);
+  await page.reload();
+  await noticesSettled(page);
+  await expect(page.getByTestId('dock-message')).not.toContainText(MSG.backupReminder);
+});
+
 test('backup reminder after a week without a copy', async ({ page }) => {
   await openWith(page, { 'main.typ': '= Notes' }, 'Notes');
   await page.locator('.cm-content').click();

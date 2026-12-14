@@ -54,4 +54,13 @@ describe('needsBackupReminder', () => {
   it('is false when not updated in 8 days', () => {
     expect(needsBackupReminder({ updatedAt: now - 8 * DAY, now })).toBe(false);
   });
+  // M6-U3: a project nobody changed since it was made (the first visit's template, a new project, an
+  // import) holds nothing of the user's yet, so it needs no copy.
+  it('is false for a project unchanged since it was created', () => {
+    expect(needsBackupReminder({ createdAt: now - DAY, updatedAt: now - DAY, now })).toBe(false);
+  });
+  it('is true once the project changed after it was created', () => {
+    expect(needsBackupReminder({ createdAt: now - 2 * DAY, updatedAt: now - DAY, now })).toBe(true);
+    expect(needsBackupReminder({ createdAt: now - DAY, updatedAt: now - DAY + 1, now })).toBe(true);
+  });
 });

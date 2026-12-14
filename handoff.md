@@ -2,6 +2,12 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-13 M6-U3 — Claude Code / Opus 5.5
+- Done: UX pass, task 3. No backup reminder for a project unchanged since it was created (the first visit no longer nags). **Not committed.** Patch `patches-ux/03-M6-U3.patch` (after 02), message `fix(notices): no backup reminder before the first change [M6-U3]`.
+- Files: src/core/notices.ts, src/core/notices.test.ts, src/app/notices-ui.ts, tests/e2e/notices.spec.ts; DECISIONS.md, handoff.md.
+- Checks: npm test (917 passed), lint ok, build ok, check:dist ok, e2e chromium (243 passed, 4 skipped); notices.spec in chromium, firefox, webkit (7 passed, 2 skipped).
+- Decisions: one `M6-U3` line.
+
 ## 2026-12-13 M6-U2 — Claude Code / Opus 5.5
 - Done: UX pass, task 2. On a phone, opening a file, heading, search hit or error brings the editor forward; the "N errors" badge goes to the first error. `openFile` moved to `open-file.ts` to keep `main.ts` under the line limit. **Not committed.** Patch `patches-ux/02-M6-U2.patch` (after 01), message `feat(editor): opening a file or error shows the editor [M6-U2]`.
 - Files: src/app/open-file.ts (new), src/app/open-file.test.ts (new), src/app/main.ts, src/app/preview/preview.ts, tests/e2e/editor.spec.ts, tests/e2e/mobile.spec.ts; DECISIONS.md, handoff.md.

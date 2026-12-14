@@ -59,7 +59,7 @@ export function startNotices(d: {
     }
     if (!db || !d.store || !projectId || !d.editing) return;
     const [project, lastSafeCopyAt] = await Promise.all([d.store.getProject(projectId), getSafeCopy(db, projectId)]);
-    if (!project || !needsBackupReminder({ updatedAt: project.updatedAt, ...(lastSafeCopyAt !== undefined ? { lastSafeCopyAt } : {}), now })) return;
+    if (!project || !needsBackupReminder({ createdAt: project.createdAt, updatedAt: project.updatedAt, ...(lastSafeCopyAt !== undefined ? { lastSafeCopyAt } : {}), now })) return;
     // A gentle reminder never replaces a message that is already in the dock (an engine or storage problem).
     if (reminder()?.textContent) return;
     d.notify(MSG.backupReminder, { label: 'Export', run: () => document.querySelector<HTMLButtonElement>('[data-testid="btn-export"]')?.click() });

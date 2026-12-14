@@ -14,7 +14,10 @@ export function shouldShowSafariNotice(i: { isSafari: boolean; persisted: boolea
   return i.lastShownAt === undefined || i.now - i.lastShownAt >= WEEK_MS;
 }
 
-export function needsBackupReminder(i: { updatedAt: number; lastSafeCopyAt?: number; now: number }): boolean {
+// A project unchanged since it was made (a template, a new or imported project) holds nothing of the
+// user's yet, so it needs no copy (M6-U3).
+export function needsBackupReminder(i: { createdAt?: number; updatedAt: number; lastSafeCopyAt?: number; now: number }): boolean {
+  if (i.createdAt !== undefined && i.updatedAt <= i.createdAt) return false;
   if (i.now - i.updatedAt >= WEEK_MS) return false;
   return i.lastSafeCopyAt === undefined || i.now - i.lastSafeCopyAt >= WEEK_MS;
 }
