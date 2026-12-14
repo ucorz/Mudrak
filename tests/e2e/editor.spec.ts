@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from '../support/csp';
+import { openWith } from '../support/projects';
 
 // The editor and the compile loop with the real engine. The first test in a worker downloads and
 // compiles the 30 MB compiler, so the timeout is generous.
@@ -45,6 +46,20 @@ test('shows and jumps to an error', async ({ page }) => {
   await item.getByRole('button').click();
   await expect(page.getByTestId('status-cursor')).toContainText('Ln 1,');
   await expect(page.locator('.cm-lint-marker-error, .cm-lintRange-error').first()).toBeVisible();
+});
+
+// An error in an included file opens that file at the error (M6-U1); the click used to move the
+// cursor to that line of whichever file was open.
+test('jumps to an error in another file', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Main\n#include "chapter.typ"\n', 'chapter.typ': '= Chapter\nSome text.\n#let y =\n' });
+  // The error, and Typst's trace in main.typ ("while including chapter.typ").
+  const item = page.getByTestId('diagnostic-item').filter({ hasText: 'chapter.typ:3:' });
+  await expect(item).toHaveCount(1, { timeout: 60_000 });
+  await item.getByRole('button').click();
+  await expect(page.locator('[data-testid="editor-tab"][data-path="chapter.typ"]')).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('status-cursor')).toContainText('Ln 3,');
+  // The error is at the end of its line, so CodeMirror marks a point there rather than a range.
+  await expect(page.locator('.cm-lint-marker-error, .cm-lintRange-error, .cm-lintPoint-error').first()).toBeVisible();
 });
 
 test('types while engine loads', async ({ page }) => {

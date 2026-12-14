@@ -238,7 +238,7 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   let warm: { done: number; total: number } | null = null;
   const askWarmUp = warmUpOnce('serviceWorker' in navigator ? navigator.serviceWorker : undefined, p => { warm = p; offline.setWarm(p); });
   exposeTestHook({ warmProgress: () => warm });
-  const diagnostics = summary && list ? mountDiagnostics(summary, list, d => editor.goTo(d.line, d.col)) : null;
+  const diagnostics = summary && list ? mountDiagnostics(summary, list, d => void openFile(d.path, d.line, d.col)) : null;
   // Compiles run under the watchdog; a stopped one restarts the engine and opens the project again.
   const compiles = createCompileControl({
     engine: client, safeMode: safe.on, busy, notify: showMessage, online: () => navigator.onLine,

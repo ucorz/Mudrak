@@ -2,6 +2,12 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-13 M6-U1 — Claude Code / Opus 5.5
+- Done: UX pass, task 1 (owner asleep; patches only). A click on an error in another file opens that file at the error. Branch `m6-ux`. **Not committed.** Patch `patches-ux/01-M6-U1.patch`, message `fix(editor): open the file of a clicked error [M6-U1]`.
+- Files: src/app/main.ts, tests/e2e/editor.spec.ts; DECISIONS.md, handoff.md.
+- Checks: npm test (910 passed), lint ok, build ok, check:dist ok, e2e chromium (241 passed, 4 skipped); editor.spec in chromium, firefox, webkit (21 passed); the old code failed the new test.
+- Decisions: one `M6-U1` line.
+
 ## 2026-12-13 M6-H4 — Claude Code / Opus 5.5
 - Done: the owner committed and pushed M6-H3 (`329393c`); CI passed and the live site has the built-in Client ID. Then, at the owner's request, Settings → Google Drive hides the Client ID field, origin and Google Cloud hint when the build has its own ID, unless one is already stored; "Sync automatically" stays. The licence stays all rights reserved (owner's decision). Local branch `m6-hide-client-id` (from `main`). **Not committed.** Message `feat(settings): hide the Client ID when the site has one built in [M6-H4]`.
 - Files: src/app/dialogs/settings-drive.ts, tests/e2e/drive-connect.spec.ts, README.md (one sentence; the humanizer skill wasn't run on it), spec §11.1 (one bullet, at the owner's request); DECISIONS.md, handoff.md.
