@@ -5,6 +5,24 @@ import { addProject, item, openWith, storedFiles } from '../support/projects';
 // The Explorer (spec §10, M2-T06): the project switcher and the file tree (ARIA tree pattern).
 test.describe.configure({ timeout: 120_000 });
 
+// Import, Export and Install each draw their own picture; Import used to draw Export's arrow (M6-U5).
+// Each icon is reduced to its sorted shapes, so the same drawing written another way still counts as equal.
+test('import, export and install have different icons', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByTestId('btn-export')).toBeVisible();
+  const shape = (selector: string) => page.locator(selector).first().evaluate(svg => {
+    const parts: string[] = [];
+    for (const el of svg.querySelectorAll('path, polyline, line, rect, circle')) {
+      if (el.tagName === 'path') parts.push(...(el.getAttribute('d') ?? '').split(/(?=M)/).map(s => s.trim()));
+      else parts.push(el.outerHTML.replace(/\s+/g, ' '));
+    }
+    return parts.filter(Boolean).sort().join('|');
+  });
+  const icons = [await shape('[data-testid="btn-import"] svg'), await shape('[data-testid="btn-export"] svg'), await shape('#btn-install svg')];
+  expect(icons[0]).not.toBe(icons[1]);
+  expect(new Set(icons).size).toBe(3);
+});
+
 test('tree uses ARIA roles', async ({ page }) => {
   await openWith(page, { 'main.typ': '= Main', 'ch/intro.typ': '= Intro' });
   const tree = page.getByRole('tree');

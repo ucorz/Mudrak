@@ -2,6 +2,12 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-13 M6-U5 — Claude Code / Opus 5.5
+- Done: UX pass, task 5. Import has its own icon (upload), no longer Export's. **Not committed.** Patch `patches-ux/05-M6-U5.patch` (after 04), message `style(explorer): an upload icon for Import [M6-U5]`.
+- Files: src/app/explorer/explorer.ts, tests/e2e/explorer.spec.ts; DECISIONS.md, handoff.md.
+- Checks: npm test (917 passed), lint ok, build ok, check:dist ok, e2e chromium (245 passed, 4 skipped); explorer and import specs in chromium and webkit (46 passed).
+- Decisions: one `M6-U5` line.
+
 ## 2026-12-13 M6-U4 — Claude Code / Opus 5.5
 - Done: UX pass, task 4. A narrow dock gives its message a full-width row (no more 7-line column at 1024px or on phones). **Not committed.** Patch `patches-ux/04-M6-U4.patch` (after 03), message `style(dock): readable messages in a narrow dock [M6-U4]`.
 - Files: src/app/shell.css, tests/e2e/layout.spec.ts; DECISIONS.md, handoff.md.
