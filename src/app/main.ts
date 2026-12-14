@@ -202,7 +202,8 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
     },
   }) : null;
   // Headings, search hits and errors open their file at their place (open-file.ts).
-  const openFile = createFileOpener({ tabs: () => tabs, openPath: () => session.openPath(), goTo: (l, c) => editor.goTo(l, c), focus: () => editor.focus(), showEditor: () => ui.showPanel('editor') });
+  const openFile = createFileOpener({ tabs: () => tabs, openPath: () => session.openPath(), goTo: (l, c) => editor.goTo(l, c), focus: () => editor.focus(), showEditor: () => ui.showPanel('editor'),
+    phone: () => (document.getElementById('phone-tab-editor')?.getClientRects().length ?? 0) > 0, focusTab: () => document.querySelector<HTMLElement>('#editor-tabs [role="tab"][aria-selected="true"]')?.focus() });
 
   // A different project is opened by reloading into it, after the last edit is saved: every part of
   // the page (engine files, preview, undo history) then starts clean for it.

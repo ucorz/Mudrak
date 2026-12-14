@@ -1,6 +1,8 @@
 import AxeBuilder from '@axe-core/playwright';
 import { MSG } from '../../src/core/messages';
 import { expect, test } from '../support/csp';
+import { pill, syncedProject } from '../support/drive-ui';
+import { createFakeDrive } from '../support/fake-drive';
 import { openWith } from '../support/projects';
 
 test.describe('studio layout', () => {
@@ -71,6 +73,32 @@ test.describe('studio layout', () => {
     await page.setViewportSize({ width: 1024, height: 700 });
     await expect.poll(() => message.evaluate(el => el.getBoundingClientRect().height)).toBe(0);
     expect(await message.evaluate(el => getComputedStyle(el).display)).not.toBe('none');
+  });
+
+  // A narrow dock keeps one row of title, sync pill and buttons that never wraps (review of M6-U4):
+  // the buttons stay on the right, a longer pill text doesn't add a row, and a button widening to show
+  // its name on hover doesn't push the row apart under the pointer.
+  test('a narrow dock keeps its buttons on one row', async ({ page }) => {
+    await syncedProject(page, createFakeDrive());
+    const header = page.locator('.dock-header');
+    const height = async () => (await header.boundingBox())!.height;
+    for (const width of [1024, 1280]) {
+      await page.setViewportSize({ width, height: 720 });
+      await expect(pill(page)).toHaveText(MSG.sync.synced);
+      const right = async () => {
+        const [h, e] = [(await header.boundingBox())!, (await page.getByTestId('btn-export').boundingBox())!];
+        return h.x + h.width - (e.x + e.width);
+      };
+      await expect.poll(right, { message: `${width}: Export at the right` }).toBeLessThan(16);
+      const synced = await height();
+      await pill(page).evaluate((el, text) => { el.textContent = text; }, MSG.sync['changes-not-synced']);
+      expect(await height(), `${width}: a longer pill text keeps one row`).toBe(synced);
+      await page.getByTestId('btn-export').hover();
+      await page.waitForTimeout(400);
+      expect(await height(), `${width}: hovering Export keeps one row`).toBe(synced);
+      await page.mouse.move(0, 0);
+      await pill(page).evaluate((el, text) => { el.textContent = text; }, MSG.sync.synced);
+    }
   });
 
   test('Mod+\\ toggles the explorer', async ({ page }) => {

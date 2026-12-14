@@ -122,6 +122,9 @@ test.describe('phone layout', () => {
     await expect(page.getByTestId('card-editor')).toBeVisible();
     await expect(page.getByTestId('phone-tab-editor')).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('.cm-content')).toContainText('Notes here');
+    // Opened to read, it takes focus on its tab, not in the editor, which would raise the keyboard.
+    await expect(page.locator('[data-testid="editor-tab"][data-path="notes.typ"]')).toBeFocused();
+    await expect(page.locator('.cm-content')).not.toBeFocused();
     await page.getByTestId('phone-tab-preview').tap();
     const badge = page.getByTestId('preview-error-badge');
     await expect(badge).toHaveText('1 error', { timeout: 60_000 });

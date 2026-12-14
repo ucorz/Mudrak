@@ -3,15 +3,15 @@ import { createFileOpener } from './open-file';
 
 // A fake of the editor tabs and the session: a tab can show any file, but only a text file becomes
 // the session's open file (an image shows in the viewer instead). `calls` records what reached the
-// editor and the layout, in order.
-function setup(binary: string[] = []) {
+// editor and the layout, in order. `phone` is the one-panel layout.
+function setup(opts: { binary?: string[]; phone?: boolean } = {}) {
   let active: string | null = 'main.typ';
   let text = 'main.typ';
   const calls: string[] = [];
   const tabs = {
     open: async (path: string) => {
       active = path;
-      if (!binary.includes(path)) text = path;
+      if (!(opts.binary ?? []).includes(path)) text = path;
     },
     active: () => active,
   };
@@ -21,6 +21,8 @@ function setup(binary: string[] = []) {
     goTo: (line, col) => calls.push(`goTo ${line}:${col}`),
     focus: () => calls.push('focus'),
     showEditor: () => calls.push('showEditor'),
+    phone: () => opts.phone ?? false,
+    focusTab: () => calls.push('focusTab'),
   });
   return { open, calls, active: () => active };
 }
@@ -46,7 +48,7 @@ describe('createFileOpener', () => {
   });
 
   it('brings an image forward but moves no cursor', async () => {
-    const t = setup(['figure.png']);
+    const t = setup({ binary: ['figure.png'] });
     await t.open('figure.png', 4);
     expect(t.active()).toBe('figure.png');
     expect(t.calls).toEqual(['showEditor']);
@@ -57,8 +59,31 @@ describe('createFileOpener', () => {
     const open = createFileOpener({
       tabs: () => null, openPath: () => 'main.typ',
       goTo: () => calls.push('goTo'), focus: () => calls.push('focus'), showEditor: () => calls.push('showEditor'),
+      phone: () => false, focusTab: () => calls.push('focusTab'),
     });
     await open('main.typ', 2);
     expect(calls).toEqual([]);
+  });
+
+  // Review of M6-U2: on a phone, focusing the editor raises the on-screen keyboard, and the tapped tree
+  // item is now behind the editor panel, so a file opened just to read puts focus on its tab instead.
+  describe('on a phone', () => {
+    it('puts focus on the tab, not the editor, when no line is given', async () => {
+      const t = setup({ phone: true });
+      await t.open('refs.bib');
+      expect(t.calls).toEqual(['showEditor', 'focusTab']);
+    });
+
+    it('puts focus on the tab of an image', async () => {
+      const t = setup({ binary: ['figure.png'], phone: true });
+      await t.open('figure.png');
+      expect(t.calls).toEqual(['showEditor', 'focusTab']);
+    });
+
+    it('still goes to a line, as an error or a heading asks', async () => {
+      const t = setup({ phone: true });
+      await t.open('main.typ', 7, 2);
+      expect(t.calls).toEqual(['showEditor', 'goTo 7:2']);
+    });
   });
 });

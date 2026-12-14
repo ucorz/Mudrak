@@ -46,7 +46,7 @@
    that layer took the clicks on the dock's buttons. */
 .dock { position: relative; z-index: 1; display: flex; flex-direction: column; flex-shrink: 0; border-top: 1px solid var(--line); font-size: 13px; container-type: inline-size; }
 .dock-header {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 12px;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
   min-height: 38px; padding: 3px 12px 3px 6px;
 }
 #dock-toggle {
@@ -63,9 +63,17 @@
 .dock-body { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; }
 .dock-body[hidden] { display: none; }
 /* A narrow dock (a small window, or a wide editor) gives its message a row of its own under the title
-   and buttons, instead of a column a few words wide between them (M6-U4). */
+   and buttons, instead of a column a few words wide between them (M6-U4). That top row is a grid that
+   never wraps: the buttons stay on the right and never shrink, a button widening to show its name on
+   hover can't push the row apart under the pointer, and when room runs short the title gives way first
+   (its chevron stays), then the sync pill, each with an ellipsis (review of M6-U4). */
 @container (max-width: 30rem) {
-  #dock-message { order: 1; flex-basis: 100%; padding: 0 0 6px 8px; text-align: left; }
+  .dock-header { display: grid; grid-template-columns: minmax(30px, 1fr) minmax(0, max-content) max-content; row-gap: 0; align-content: center; }
+  #dock-toggle { grid-area: 1 / 1; justify-self: start; min-width: 0; max-width: 100%; }
+  #dock-toggle span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .dock-actions { grid-area: 1 / 3; }
+  .dock-header .sync-pill { grid-area: 1 / 2; max-width: 100%; margin-left: 0; overflow: hidden; text-overflow: ellipsis; }
+  #dock-message { grid-area: 2 / 1 / auto / -1; padding: 0 0 6px 8px; text-align: left; }
   /* Empty, it takes no room but stays rendered: it is the live region, and a screen reader may miss
      text put into a region that was display: none. */
   #dock-message:empty { padding: 0; }

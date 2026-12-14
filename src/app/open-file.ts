@@ -11,6 +11,8 @@ export interface FileOpenerDeps {
   goTo(line: number, col: number): void;
   focus(): void;
   showEditor(): void;
+  phone(): boolean;     // the one-panel layout
+  focusTab(): void;     // the active file's tab
 }
 
 export function createFileOpener(d: FileOpenerDeps): (path: string, line?: number, col?: number) => Promise<void> {
@@ -19,8 +21,11 @@ export function createFileOpener(d: FileOpenerDeps): (path: string, line?: numbe
     if (!tabs) return;
     await tabs.open(path);
     d.showEditor();
-    if (tabs.active() !== d.openPath()) return;
-    if (line) d.goTo(line, col);
-    else d.focus();
+    const text = tabs.active() === d.openPath();
+    if (text && line) d.goTo(line, col);
+    // On a phone the editor's focus would raise the on-screen keyboard just to read a file, and the
+    // tapped tree item is now behind the editor panel, so the file's tab takes focus (review of M6-U2).
+    else if (d.phone()) d.focusTab();
+    else if (text) d.focus();
   };
 }

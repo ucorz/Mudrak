@@ -9,12 +9,12 @@ import { fetchTemplate, type TemplateEntry } from '../project-loader';
 // It is also where New project starts (M6-U7), titled so, with a blank project as the first card.
 
 // Not in templates/index.json: it needs nothing from the site, so it shows at once and still works if
-// the templates fail to load.
-const BLANK: TemplateEntry = { id: 'blank', name: 'Blank project', description: 'An empty main.typ, to start from scratch.', main: 'main.typ', files: [] };
+// the templates fail to load. It makes what New project used to make at once: a main.typ holding a title.
+const BLANK: TemplateEntry = { id: 'blank', name: 'Blank project', description: 'A main.typ with just a title, to start from scratch.', main: 'main.typ', files: [] };
 
 export function mountTemplatesDialog(opts: {
   base: string; store: ProjectStore; switchTo(id: ProjectId): void; notify(text: string): void;
-  createBlank(): Promise<Project>;   // the "Untitled" project New project used to make at once
+  createBlank(): Promise<Project>;
 }): { open(): void } {
   const dialog = document.createElement('dialog');
   dialog.dataset.testid = 'dialog-templates';
@@ -22,21 +22,35 @@ export function mountTemplatesDialog(opts: {
   dialog.innerHTML =
     '<div class="dialog-header"><h2 id="templates-title">New project</h2>' +
     '<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>' +
+    '<p class="templates-status" role="alert" hidden></p>' +
     '<ul class="dialog-body template-list"></ul>';
   document.body.append(dialog);
-  const list = dialog.querySelector('ul');
+  const list = dialog.querySelector('ul') as HTMLUListElement;
+  const status = dialog.querySelector('.templates-status') as HTMLElement;
   dialog.querySelector('[data-close]')?.addEventListener('click', () => dialog.close());
-  // A full disk says so (MSG.storageFull); anything else gives its own reason.
-  const failed = (err: unknown) => opts.notify(failureText(err));
+  // A full disk says so (MSG.storageFull); anything else gives its own reason. While the dialog is
+  // open the reason shows in it: the dock is under the dialog's backdrop (review of M6-U7).
+  const failed = (err: unknown) => {
+    if (!dialog.open) return opts.notify(failureText(err));
+    status.textContent = failureText(err);
+    status.hidden = false;
+  };
 
-  async function create(entry: TemplateEntry, buttons: HTMLButtonElement[]): Promise<void> {
-    for (const b of buttons) b.disabled = true;
+  // One flag for every card, those added later included, so a second click can't start a second project.
+  let creating = false;
+  const buttons = () => [...list.querySelectorAll<HTMLButtonElement>('.template-card button')];
+  async function create(entry: TemplateEntry): Promise<void> {
+    if (creating) return;
+    creating = true;
+    status.hidden = true;
+    for (const b of buttons()) b.disabled = true;
     try {
-      const project = entry.id === BLANK.id ? await opts.createBlank() : await fromTemplate(entry);
+      const project = entry === BLANK ? await opts.createBlank() : await fromTemplate(entry);
       dialog.close();
       opts.switchTo(project.id);
     } finally {
-      for (const b of buttons) b.disabled = false;
+      creating = false;
+      for (const b of buttons()) b.disabled = false;
     }
   }
 
@@ -45,37 +59,37 @@ export function mountTemplatesDialog(opts: {
     return opts.store.createProject({ name: template.name, origin: 'template', mainFile: template.main, files: template.files });
   }
 
-  function render(entries: TemplateEntry[]): void {
-    const buttons: HTMLButtonElement[] = [];
-    list?.replaceChildren(...[BLANK, ...entries].map(entry => {
-      const card = document.createElement('li');
-      card.className = 'template-card';
-      const name = document.createElement('h3');
-      name.textContent = entry.name;
-      const description = document.createElement('p');
-      description.textContent = entry.description;
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'btn-secondary';
-      button.textContent = 'Create';
-      button.setAttribute('aria-label', `Create ${entry.name}`);
-      button.addEventListener('click', () => void create(entry, buttons).catch(failed));
-      buttons.push(button);
-      card.append(name, description, button);
-      return card;
-    }));
+  function card(entry: TemplateEntry): HTMLLIElement {
+    const item = document.createElement('li');
+    item.className = 'template-card';
+    const name = document.createElement('h3');
+    name.textContent = entry.name;
+    const description = document.createElement('p');
+    description.textContent = entry.description;
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn-secondary';
+    button.textContent = 'Create';
+    button.setAttribute('aria-label', `Create ${entry.name}`);
+    button.disabled = creating;
+    button.addEventListener('click', () => void create(entry).catch(failed));
+    item.append(name, description, button);
+    return item;
   }
 
-  render([]);
+  // The blank card is drawn once and the templates are added after it, never rebuilt: focus on it
+  // survives the list arriving (review of M6-U7).
+  list.append(card(BLANK));
   let loaded: Promise<void> | null = null;
   return {
     open() {
+      status.hidden = true;
       loaded ??= fetch(new URL('templates/index.json', opts.base))
         .then(res => {
           if (!res.ok) throw new Error(`Templates not found (HTTP ${res.status}).`);
           return res.json() as Promise<TemplateEntry[]>;
         })
-        .then(render, (err: unknown) => {
+        .then(entries => { list.append(...entries.map(card)); }, (err: unknown) => {
           loaded = null;
           failed(err);
         });

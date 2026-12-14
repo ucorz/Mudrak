@@ -67,6 +67,7 @@ test('the error badge goes to the first error', async ({ page }) => {
   await openWith(page, { 'main.typ': '= Title\n\nSome text.\n#let x =\n' });
   const badge = page.getByTestId('preview-error-badge');
   await expect(badge).toHaveText('1 error', { timeout: 60_000 });
+  await expect(badge).toHaveAttribute('title', 'Go to the first error');
   await expect(page.getByTestId('status-cursor')).toContainText('Ln 1,');
   await badge.click();
   await expect(page.getByTestId('status-cursor')).toContainText('Ln 4,');

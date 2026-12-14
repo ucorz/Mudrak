@@ -6,7 +6,8 @@ import { addProject, item, openWith, storedFiles } from '../support/projects';
 test.describe.configure({ timeout: 120_000 });
 
 // Import, Export and Install each draw their own picture; Import used to draw Export's arrow (M6-U5).
-// Each icon is reduced to its sorted shapes, so the same drawing written another way still counts as equal.
+// Each icon is reduced to its sorted subpaths and shapes, so a path split or reordered into other
+// subpaths still counts as the same picture (the same picture drawn with other elements would not).
 test('import, export and install have different icons', async ({ page }) => {
   await page.goto('./');
   await expect(page.getByTestId('btn-export')).toBeVisible();
@@ -93,6 +94,7 @@ test('New project offers a blank project or a template', async ({ page }) => {
   const cards = dialog.locator('.template-card');
   await expect(cards).toHaveCount(7);
   await expect(cards.first()).toContainText('Blank project');
+  await expect(cards.first()).toContainText('A main.typ with just a title');
   await dialog.getByRole('button', { name: 'Create Blank project' }).click();
   await expect(page.getByTestId('project-switcher')).toContainText('Untitled');
   await expect(page.getByTestId('editor')).toContainText('= Untitled');
@@ -102,6 +104,48 @@ test('New project offers a blank project or a template', async ({ page }) => {
   await page.keyboard.type('new project');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('dialog-templates')).toBeVisible();
+});
+
+// The template list arrives after the dialog opens (review of M6-U7). The service worker is kept out,
+// so the test holds back or breaks templates/index.json itself.
+test.describe('New project while the templates load', () => {
+  test.use({ serviceWorkers: 'block' });
+
+  test('focus on the blank project survives the templates arriving', async ({ page, browserName }) => {
+    await openWith(page, { 'main.typ': '= First project' }, 'First');
+    let release = () => {};
+    const held = new Promise<void>(resolve => { release = resolve; });
+    await page.route('**/templates/index.json', async route => {
+      await held;
+      await route.continue();
+    });
+    await page.getByTestId('project-switcher').click();
+    await page.getByRole('menuitem', { name: 'New project' }).click();
+    const dialog = page.getByTestId('dialog-templates');
+    const blank = dialog.getByRole('button', { name: 'Create Blank project' });
+    await expect(dialog.locator('.template-card')).toHaveCount(1);
+    for (let i = 0; i < 5 && !(await blank.evaluate(el => el === document.activeElement)); i += 1) {
+      await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
+    }
+    await expect(blank).toBeFocused();
+    release();
+    await expect(dialog.locator('.template-card')).toHaveCount(7);
+    await expect(blank).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('project-switcher')).toContainText('Untitled');
+  });
+
+  test('a failed template list says so in the dialog, and Blank still works', async ({ page }) => {
+    await openWith(page, { 'main.typ': '= First project' }, 'First');
+    await page.route('**/templates/index.json', route => route.fulfill({ status: 404, body: '' }));
+    await page.getByTestId('project-switcher').click();
+    await page.getByRole('menuitem', { name: 'New project' }).click();
+    const dialog = page.getByTestId('dialog-templates');
+    await expect(dialog.getByRole('alert')).toHaveText('Templates not found (HTTP 404).');
+    await expect(dialog.locator('.template-card')).toHaveCount(1);
+    await dialog.getByRole('button', { name: 'Create Blank project' }).click();
+    await expect(page.getByTestId('project-switcher')).toContainText('Untitled');
+  });
 });
 
 test('the switcher menu works from the keyboard', async ({ page }) => {

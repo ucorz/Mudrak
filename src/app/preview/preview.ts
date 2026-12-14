@@ -53,7 +53,7 @@ const MARKUP =
   '<output class="preview-zoom-level" data-testid="zoom-level" aria-live="polite">100%</output>' +
   button('btn-zoom-in', 'Zoom in', '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4M8 11h6M11 8v6"/>') +
   '</div>' +
-  '<button class="preview-error-badge" type="button" data-testid="preview-error-badge" hidden></button>' +
+  '<button class="preview-error-badge" type="button" data-testid="preview-error-badge" title="Go to the first error" hidden></button>' +
   '<div class="preview-progress" data-testid="engine-progress" role="status" hidden></div>';
 
 const isZoomMode = (z: unknown): z is ZoomMode =>

@@ -85,8 +85,9 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
   const failedToStore = (err: unknown) => notify(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked);
   const makeOffline = () => void deps.offline?.make().catch(failedToStore);
   // The Templates dialog loads when first opened (spec §13). New project opens it too, with a blank
-  // project as its first choice (M6-U7).
-  const openTemplates = store ? lazyOpen(() => import('./dialogs/templates').then(m => m.mountTemplatesDialog({ base: deps.base, store, switchTo: id => void switchTo(id), notify, createBlank: () => createUntitled(store) })), () => notify(MSG.openFailed)) : null;
+  // project as its first choice (M6-U7), whose failure keeps the wording New project had (review).
+  const blank = (s: ProjectStore) => createUntitled(s).catch((err: unknown) => { throw new Error(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked); });
+  const openTemplates = store ? lazyOpen(() => import('./dialogs/templates').then(m => m.mountTemplatesDialog({ base: deps.base, store, switchTo: id => void switchTo(id), notify, createBlank: () => blank(store) })), () => notify(MSG.openFailed)) : null;
   const openSettings = () => openSettingsDialog(deps.openStorage, notify, openFonts);
   // The Sync tab (M5-T04) loads on its first view. Someone who connected Drive before gets Google's
   // sign-in script once the page is idle, so Reconnect needs one click; a project that syncs starts

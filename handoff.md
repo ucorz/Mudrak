@@ -2,6 +2,12 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-13 M6-UR — Claude Code / Opus 5.5
+- Done: fixes from the review of M6-U1…U8 (fresh Claude agent; cross-family review still owed): the narrow dock header is a non-wrapping grid (buttons right, pill and title give way); New project draws Blank once and appends the templates (no focus loss, no double create), shows errors inside the dialog, keeps the old storage wording; on a phone a file opened to read focuses its tab, not the editor; badge tooltip; Blank's description. **Not committed.** Patch `patches-ux/09-M6-UR.patch` (after 08), message `fix: address review of the UX pass [M6-UR]`.
+- Files: src/app/shell.css, src/app/dialogs/templates.ts, src/app/explorer/explorer.css, src/app/project-ui.ts, src/app/open-file.ts, src/app/open-file.test.ts, src/app/main.ts, src/app/preview/preview.ts, tests/e2e/{layout,explorer,mobile,editor}.spec.ts; DECISIONS.md, handoff.md.
+- Checks: npm test (920 passed), lint ok, build ok, check:dist ok, e2e chromium (248 passed, 4 skipped); layout, a11y, drive-sync, explorer, templates, dialogs-axe specs in chromium, firefox, webkit; mobile.spec on both phones (10 passed).
+- Decisions: three `M6-UR` lines.
+
 ## 2026-12-13 M6-U8 — Claude Code / Opus 5.5
 - Done: UX pass, task 8. On a phone, Files and Preview fill the screen (no empty third below the preview); the editor keeps its fixed 60dvh. **Not committed.** Patch `patches-ux/08-M6-U8.patch` (after 07), message `style(phone): files and preview fill the screen [M6-U8]`.
 - Files: src/app/shell.css, tests/e2e/mobile.spec.ts; DECISIONS.md, handoff.md.
