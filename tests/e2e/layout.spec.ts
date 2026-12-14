@@ -47,6 +47,32 @@ test.describe('studio layout', () => {
     await expect(page.getByTestId('dock-message')).toHaveAttribute('aria-live', 'polite');
   });
 
+  // A narrow dock gives a long message a row of its own under the title and buttons; it used to be
+  // squeezed between them into a column a few words wide (M6-U4). A wide dock keeps it on one row.
+  test('a long dock message stays readable in a narrow dock', async ({ page }) => {
+    const box = async (id: string) => (await page.getByTestId(id).boundingBox())!;
+    const placeMessage = () => page.getByTestId('dock-message').evaluate((el, text) => { el.textContent = text; }, MSG.backupReminder);
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await page.goto('./');
+    await placeMessage();
+    const narrow = { message: await box('dock-message'), toggle: await box('dock-toggle'), dock: await box('dock') };
+    expect(narrow.message.width).toBeGreaterThan(narrow.dock.width * 0.85);
+    expect(narrow.message.y).toBeGreaterThanOrEqual(narrow.toggle.y + narrow.toggle.height - 1);
+    expect(narrow.message.height).toBeLessThan(60);
+    await page.setViewportSize({ width: 1800, height: 900 });
+    await page.reload();
+    await placeMessage();
+    const wide = { message: await box('dock-message'), toggle: await box('dock-toggle') };
+    expect(wide.message.y).toBeLessThan(wide.toggle.y + wide.toggle.height);
+    // An empty message takes no room, so the dock is one row again, but stays rendered: it is the
+    // live region, and a screen reader may miss text put into a region that was display: none.
+    const message = page.getByTestId('dock-message');
+    await message.evaluate(el => { el.textContent = ''; });
+    await page.setViewportSize({ width: 1024, height: 700 });
+    await expect.poll(() => message.evaluate(el => el.getBoundingClientRect().height)).toBe(0);
+    expect(await message.evaluate(el => getComputedStyle(el).display)).not.toBe('none');
+  });
+
   test('Mod+\\ toggles the explorer', async ({ page }) => {
     await page.goto('./');
     const explorer = page.getByTestId('card-explorer');

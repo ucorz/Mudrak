@@ -2,6 +2,12 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-13 M6-U4 — Claude Code / Opus 5.5
+- Done: UX pass, task 4. A narrow dock gives its message a full-width row (no more 7-line column at 1024px or on phones). **Not committed.** Patch `patches-ux/04-M6-U4.patch` (after 03), message `style(dock): readable messages in a narrow dock [M6-U4]`.
+- Files: src/app/shell.css, tests/e2e/layout.spec.ts; DECISIONS.md, handoff.md.
+- Checks: npm test (917 passed), lint ok, build ok, check:dist ok, e2e chromium (244 passed, 4 skipped); a11y and layout specs in webkit and firefox (34 passed); mobile.spec on both phones (8 passed).
+- Decisions: one `M6-U4` line.
+
 ## 2026-12-13 M6-U3 — Claude Code / Opus 5.5
 - Done: UX pass, task 3. No backup reminder for a project unchanged since it was created (the first visit no longer nags). **Not committed.** Patch `patches-ux/03-M6-U3.patch` (after 02), message `fix(notices): no backup reminder before the first change [M6-U3]`.
 - Files: src/core/notices.ts, src/core/notices.test.ts, src/app/notices-ui.ts, tests/e2e/notices.spec.ts; DECISIONS.md, handoff.md.
