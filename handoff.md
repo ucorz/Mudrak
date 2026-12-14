@@ -2,6 +2,12 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-13 M6-U7 — Claude Code / Opus 5.5
+- Done: UX pass, task 7. New project opens a "New project" dialog: Blank project first, then the templates (also in the palette). **Not committed.** Patch `patches-ux/07-M6-U7.patch` (after 06), message `feat(projects): New project asks how to start [M6-U7]`.
+- Files: src/app/dialogs/templates.ts, src/app/project-ui.ts, tests/e2e/explorer.spec.ts, tests/e2e/a11y.spec.ts, tests/e2e/dialogs-axe.spec.ts; DECISIONS.md, handoff.md.
+- Checks: npm test (917 passed), lint ok, build ok, check:dist ok (initial JS 149.3 KB), e2e chromium (245 passed, 4 skipped); explorer, templates, dialogs-axe, a11y, outline, present and palette specs in chromium, firefox, webkit (160 passed, 2 skipped).
+- Decisions: one `M6-U7` line.
+
 ## 2026-12-13 M6-U6 — Claude Code / Opus 5.5
 - Done: UX pass, task 6. Help links to the Typst tutorial, the reference and Typst Universe. **Not committed.** Patch `patches-ux/06-M6-U6.patch` (after 05), message `feat(help): links to learn Typst [M6-U6]`.
 - Files: src/app/help.ts, tests/e2e/help.spec.ts; DECISIONS.md, handoff.md.

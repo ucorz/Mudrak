@@ -84,8 +84,9 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
   }) : null;
   const failedToStore = (err: unknown) => notify(isStorageFull(err) ? MSG.storageFull : MSG.storageBlocked);
   const makeOffline = () => void deps.offline?.make().catch(failedToStore);
-  // The Templates dialog loads when first opened (spec §13).
-  const openTemplates = store ? lazyOpen(() => import('./dialogs/templates').then(m => m.mountTemplatesDialog({ base: deps.base, store, switchTo: id => void switchTo(id), notify })), () => notify(MSG.openFailed)) : null;
+  // The Templates dialog loads when first opened (spec §13). New project opens it too, with a blank
+  // project as its first choice (M6-U7).
+  const openTemplates = store ? lazyOpen(() => import('./dialogs/templates').then(m => m.mountTemplatesDialog({ base: deps.base, store, switchTo: id => void switchTo(id), notify, createBlank: () => createUntitled(store) })), () => notify(MSG.openFailed)) : null;
   const openSettings = () => openSettingsDialog(deps.openStorage, notify, openFonts);
   // The Sync tab (M5-T04) loads on its first view. Someone who connected Drive before gets Google's
   // sign-in script once the page is idle, so Reconnect needs one click; a project that syncs starts
@@ -122,8 +123,8 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
     onSwitch: id => void switchTo(id),
     actions: store ? [{
       id: 'new-project',
-      label: 'New project',
-      run: () => void createUntitled(store).then(p => switchTo(p.id), failedToStore),
+      label: 'New project…',
+      run: () => openTemplates?.(),
     }, ...(deps.openTrash ? [{ id: 'trash', label: 'Trash…', run: deps.openTrash }] : []),
     ...(deps.openStorage ? [{ id: 'storage', label: 'Storage…', run: deps.openStorage }] : []),
     { id: 'settings', label: 'Settings…', run: openSettings }] : [],
@@ -135,6 +136,7 @@ export function mountProjectUi(deps: ProjectUiDeps): { explorer: ExplorerApi; ex
   // The palette's commands (M4-T04) for what this module mounts, under the same conditions.
   for (const item of importer?.menu ?? []) registerCommand({ id: `import-${item.label.replace('…', '').toLowerCase()}`, title: `Import ${item.label.toLowerCase()}`, run: item.run });
   if (openTemplates) registerCommand({ id: 'templates', title: 'Templates…', run: openTemplates });
+  if (openTemplates) registerCommand({ id: 'new-project', title: 'New project…', run: openTemplates });
   if (store) registerCommand({ id: 'settings', title: 'Settings…', run: openSettings });
   if (store && deps.openStorage) registerCommand({ id: 'storage', title: 'Storage…', run: deps.openStorage });
   if (store && deps.openTrash) registerCommand({ id: 'trash', title: 'Trash…', run: deps.openTrash });

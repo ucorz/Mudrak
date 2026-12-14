@@ -41,7 +41,8 @@ test('the import report and name-conflict dialogs pass axe', async ({ page }) =>
 test('the templates dialog passes axe', async ({ page }) => {
   await openWith(page, { 'main.typ': '= Main' });
   await page.getByTestId('btn-templates').click();
-  await expect(page.getByTestId('dialog-templates').locator('.template-card')).toHaveCount(6);
+  // A blank project first (M6-U7), then the six templates.
+  await expect(page.getByTestId('dialog-templates').locator('.template-card')).toHaveCount(7);
   await expectClean(page, 'dialog-templates');
 });
 

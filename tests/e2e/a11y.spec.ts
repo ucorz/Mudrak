@@ -155,6 +155,9 @@ test('keyboard-only flow', async ({ page, browserName }) => {
   const newProject = page.getByRole('menuitem', { name: 'New project' });
   for (let i = 0; i < 20 && !(await newProject.evaluate(el => el === document.activeElement)); i += 1) await page.keyboard.press('ArrowDown');
   await page.keyboard.press('Enter');
+  // New project asks how to start (M6-U7): the blank project, from the keyboard.
+  await tabTo(page, page.getByRole('button', { name: 'Create Blank project' }), tabKey(browserName));
+  await page.keyboard.press('Enter');
   await expect(page.getByTestId('project-switcher')).toContainText('Untitled');
   await tabTo(page, page.getByTestId('btn-new-file'), tabKey(browserName));
   await page.keyboard.press('Enter');

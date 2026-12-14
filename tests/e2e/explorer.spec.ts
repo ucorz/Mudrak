@@ -83,12 +83,25 @@ test('project switcher switches projects', async ({ page }) => {
   await expect(page.getByTestId('project-switcher')).toContainText('Second');
 });
 
-test('New project opens an Untitled project', async ({ page }) => {
+// New project asks how to start (M6-U7): a blank project or one of the templates, in one dialog.
+test('New project offers a blank project or a template', async ({ page }) => {
   await openWith(page, { 'main.typ': '= First project' }, 'First');
   await page.getByTestId('project-switcher').click();
   await page.getByRole('menuitem', { name: 'New project' }).click();
+  const dialog = page.getByTestId('dialog-templates');
+  await expect(dialog.getByRole('heading', { level: 2 })).toHaveText('New project');
+  const cards = dialog.locator('.template-card');
+  await expect(cards).toHaveCount(7);
+  await expect(cards.first()).toContainText('Blank project');
+  await dialog.getByRole('button', { name: 'Create Blank project' }).click();
   await expect(page.getByTestId('project-switcher')).toContainText('Untitled');
   await expect(page.getByTestId('editor')).toContainText('= Untitled');
+  // The palette has it too.
+  await page.keyboard.press('ControlOrMeta+Shift+P');
+  await expect(page.getByTestId('dialog-palette').getByRole('combobox')).toBeFocused();
+  await page.keyboard.type('new project');
+  await page.keyboard.press('Enter');
+  await expect(page.getByTestId('dialog-templates')).toBeVisible();
 });
 
 test('the switcher menu works from the keyboard', async ({ page }) => {
