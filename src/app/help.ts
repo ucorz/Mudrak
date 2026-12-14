@@ -16,6 +16,11 @@ const TYPST_BASICS: readonly (readonly [element: string, syntax: string])[] = [
   ['Set and show rules', '#set text(size: 11pt), #show heading: set text(blue)'],
   ['Comments', '// to the end of the line, /* a block */'],
 ];
+const LEARN: readonly (readonly [text: string, href: string])[] = [
+  ['Typst tutorial', 'https://typst.app/docs/tutorial/'],
+  ['Typst reference', 'https://typst.app/docs/reference/'],
+  ['Typst Universe', 'https://typst.app/universe/'],
+];
 
 function table(caption: string, head: readonly [string, string], rows: readonly (readonly [string, string])[], cell: 'kbd' | 'code', first: boolean): HTMLElement {
   const section = document.createElement('section');
@@ -70,10 +75,19 @@ function build(): HTMLDialogElement {
     const link = Object.assign(document.createElement('a'), { textContent: text, href: `${import.meta.env.BASE_URL}${file}`, target: '_blank', rel: 'noopener' });
     pages.append(...(pages.childNodes.length > 0 ? [' · ', link] : [link]));
   }
+  // Where to go past the cheat sheet (M6-U6): typst.app's own documents, each in a new tab.
+  const learn = document.createElement('p');
+  learn.className = 'help-note';
+  learn.append('Learn more: ');
+  for (const [text, href] of LEARN) {
+    const link = Object.assign(document.createElement('a'), { textContent: text, href, target: '_blank', rel: 'noopener noreferrer' });
+    learn.append(...(learn.childNodes.length > 1 ? [' · ', link] : [link]));
+  }
   body.append(
     table('Keyboard shortcuts', ['Keys', 'Action'], SHORTCUT_HELP.map(s => [s.keys, s.action] as const), 'kbd', true),
     note,
     table('Typst basics', ['Element', 'Syntax'], TYPST_BASICS, 'code', false),
+    learn,
     pages,
   );
   el.querySelector('[data-close]')?.addEventListener('click', () => el.close());

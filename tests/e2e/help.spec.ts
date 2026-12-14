@@ -16,6 +16,13 @@ test('the Help button and ? open Help and shortcuts', async ({ page }) => {
   for (const [name, file] of [['About Mudrak', 'about.html'], ['Privacy', 'privacy.html'], ['Terms', 'terms.html'], ['Licences', 'LICENSES/third-party.txt']]) {
     await expect(help.getByRole('link', { name, exact: true })).toHaveAttribute('href', new RegExp(`/${file.replace('.', '\\.')}$`));
   }
+  // Where to learn Typst (M6-U6): typst.app's tutorial and reference, and Typst Universe, each in a new tab.
+  for (const [name, href] of [['Typst tutorial', 'https://typst.app/docs/tutorial/'], ['Typst reference', 'https://typst.app/docs/reference/'], ['Typst Universe', 'https://typst.app/universe/']]) {
+    const link = help.getByRole('link', { name, exact: true });
+    await expect(link).toHaveAttribute('href', href);
+    await expect(link).toHaveAttribute('target', '_blank');
+    await expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  }
   const results = await new AxeBuilder({ page }).include('[data-testid="dialog-help"]').withTags(['wcag2a', 'wcag2aa']).analyze();
   expect(results.violations).toEqual([]);
   await page.keyboard.press('Escape');

@@ -2,6 +2,12 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-13 M6-U6 — Claude Code / Opus 5.5
+- Done: UX pass, task 6. Help links to the Typst tutorial, the reference and Typst Universe. **Not committed.** Patch `patches-ux/06-M6-U6.patch` (after 05), message `feat(help): links to learn Typst [M6-U6]`.
+- Files: src/app/help.ts, tests/e2e/help.spec.ts; DECISIONS.md, handoff.md.
+- Checks: npm test (917 passed), lint ok, build ok, check:dist ok, e2e chromium (245 passed, 4 skipped); help, dialogs-axe and security specs in chromium, firefox, webkit (42 passed).
+- Decisions: one `M6-U6` line.
+
 ## 2026-12-13 M6-U5 — Claude Code / Opus 5.5
 - Done: UX pass, task 5. Import has its own icon (upload), no longer Export's. **Not committed.** Patch `patches-ux/05-M6-U5.patch` (after 04), message `style(explorer): an upload icon for Import [M6-U5]`.
 - Files: src/app/explorer/explorer.ts, tests/e2e/explorer.spec.ts; DECISIONS.md, handoff.md.
