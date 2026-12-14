@@ -130,6 +130,7 @@
 .template-list { margin: 0; padding: 0; list-style: none; max-height: 60vh; overflow-y: auto; }
 /* Why a project couldn't be made, inside the dialog that is in front (review of M6-U7). */
 .templates-status { margin: 0 0 8px; color: var(--danger); }
+.templates-status:empty { margin: 0; }
 .template-card {
   display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 2px 12px; padding: 10px 12px;
   border: 1px solid var(--line); border-radius: 10px;

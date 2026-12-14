@@ -105,6 +105,20 @@ test.describe('phone layout', () => {
     expect(Math.abs(editor.height - height * 0.6)).toBeLessThan(3);
   });
 
+  // A new file opens ready to type: the editor has focus, so the keyboard used for its name stays up
+  // (second review of the UX pass; a file opened just to read puts focus on its tab instead).
+  test('a new file opens ready to type', async ({ page }) => {
+    await page.goto('./');
+    await expect(page.locator('.cm-content')).toContainText('A Short Paper');
+    await page.getByTestId('phone-tab-files').tap();
+    await page.getByTestId('btn-new-file').tap();
+    await page.getByRole('textbox', { name: 'New file name' }).fill('notes.typ');
+    await page.keyboard.press('Enter');
+    await expect(page.getByTestId('card-editor')).toBeVisible();
+    await expect(page.locator('[data-testid="editor-tab"][data-path="notes.typ"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.cm-content')).toBeFocused();
+  });
+
   // Opening a file from the Files panel, or the error badge from the preview, brings the editor
   // forward; it used to open behind the panel in view, so a tap seemed to do nothing (M6-U2).
   test('opening a file or an error shows the editor', async ({ page }) => {

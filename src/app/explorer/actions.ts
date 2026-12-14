@@ -29,7 +29,7 @@ const under = (path: string, folder: string) => path === folder || path.startsWi
 
 export function createFileActions(deps: {
   store: ProjectStore; projectId: ProjectId; session: Session;
-  flush(): Promise<void>; open(path: string): void; switchTo(id: ProjectId): Promise<void>;
+  flush(): Promise<void>; open(path: string, line?: number): void; switchTo(id: ProjectId): Promise<void>;
   notify(text: string, action?: { label: string; run(): void }): void;
   download(blob: Blob, name: string): void;
 }): FileActions {
@@ -61,7 +61,9 @@ export function createFileActions(deps: {
       if (await taken(path)) throw new PathExistsError(path);
       await store.writeText(id, path, '');
       await session.resync();
-      deps.open(path);
+      // At line 1, so the editor takes focus for typing, on a phone too, where a file opened only to
+      // read focuses its tab (review of the UX pass).
+      deps.open(path, 1);
       return true;
     }, false),
 

@@ -37,6 +37,8 @@ test.describe('studio layout', () => {
     await page.goto('./');
     const toggle = page.getByTestId('dock-toggle');
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    // A narrow dock may shorten the title to its chevron; the tooltip still names it.
+    await expect(toggle).toHaveAttribute('title', 'Sync & export');
     await expect(page.locator('#dock-body')).toBeVisible();
 
     await toggle.click();

@@ -51,7 +51,7 @@ function shellHtml(): string {
     '<div class="preview-host" id="preview-host"></div>' +
     '<div class="dock" id="dock" data-testid="dock">' +
     '<div class="dock-header">' +
-    `<button type="button" id="dock-toggle" data-testid="dock-toggle" aria-expanded="true" aria-controls="dock-body">${CHEVRON}<span>Sync &amp; export</span></button>` +
+    `<button type="button" id="dock-toggle" data-testid="dock-toggle" aria-expanded="true" aria-controls="dock-body" title="Sync &amp; export">${CHEVRON}<span>Sync &amp; export</span></button>` +
     '<div id="dock-message" data-testid="dock-message" aria-live="polite"></div>' +
     '<div class="dock-actions" id="dock-actions"></div>' +
     '</div>' +

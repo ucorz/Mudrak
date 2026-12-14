@@ -2,6 +2,14 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-13 M6-UR2 — Claude Code / Opus 5.5
+- Done: the second review of the UX pass (same agent) said ready to merge, with minor points, now done: a new file opens at line 1, so the editor takes focus on a phone too; the New project dialog's alert line stays rendered while empty; the dock toggle has the tooltip "Sync & export" for when a narrow dock shortens it. U9 moved to `coveredMargins` (patch 10 re-exported). **Not committed.** Patch `patches-ux/11-M6-UR2.patch` (after 10), message `fix: address the second review of the UX pass [M6-UR2]`.
+- Files: src/app/explorer/actions.ts, src/app/dialogs/templates.ts, src/app/explorer/explorer.css, src/app/layout.ts, tests/e2e/{mobile,explorer,layout}.spec.ts; DECISIONS.md, handoff.md.
+- Checks: npm test (920 passed), lint ok, build ok, check:dist ok, e2e chromium (249 passed, 4 skipped); explorer, layout, a11y, file-actions, dialogs-axe specs in chromium, firefox, webkit (150 passed); mobile.spec on both phones (12 passed).
+- Decisions: one `M6-UR2` line.
+- Release-level check, from a clean clone of the shadow branch outside OneDrive: npm ci ok, npm test 920 passed, lint, build, check:dist at `/` and `/Mudrak/`, `npm audit --omit=dev --audit-level=high` ok; `BASE_PATH=/Mudrak/` e2e in all five projects 727 passed, 43 skipped, 1 failed: webkit `drive-sync.spec.ts` › `only the leader tab syncs`. That test then passed 10 of 10 alone and, with tabs-lock, 135 of 135 in three browsers five times over at 8 workers; it passed in every earlier run tonight, and no sync code changed.
+- Open / next: the owner commits patches 01–11 (`patches-ux/README.md`); a cross-family review of the UX pass is still owed. The one failure above: the test counts every fake-Drive request from both tabs in a fixed 1 s window, so a pass the leader starts by itself (focus, online, a token, an edit) landing late under load would fail it. If it recurs, find what made the leader sync, or count only the second tab's requests (`second.on('request')`).
+
 ## 2026-12-13 M6-U9 — Claude Code / Opus 5.5
 - Done: UX pass, task 9. The cursor scrolls into view above the editor's corner buttons, not under them. **Not committed.** Patch `patches-ux/10-M6-U9.patch` (after 09), message `fix(editor): keep the cursor clear of the corner buttons [M6-U9]`.
 - Files: src/app/editor/corner-margin.ts (new), src/app/editor/editor.ts, tests/e2e/editor.spec.ts; DECISIONS.md, handoff.md.
@@ -105,47 +113,10 @@ The newest entry goes at the top. See AGENTS.md §10 for the format.
 - Decisions: two `M6-R` lines (one corrects the M6-T01 note about offline pages).
 - Open / next: M6-T07 (version 1.0.0, the Automated checklist from a clean checkout).
 
-## 2026-12-11 M6-T06 — Claude Code / Opus 5.5
-- Done: the ucorz landing page files in `docs/landing/` (page, style, logo copy, `.nojekyll`, the owner's README) and their tests. **Not committed.** Patch `patches-m6/06-M6-T06.patch` (after 05), message `feat(landing): ucorz landing page files [M6-T06]`.
-- Files: docs/landing/{index.html,style.css,ucorz.svg,.nojekyll,README.md}, scripts/landing.test.ts, tests/e2e/landing.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.
-- Checks: npm test (907 passed), lint ok, build ok, e2e chromium (237 passed, 2 skipped); screenshots in light and dark look right.
-- Decisions: one `M6-T06` line.
-- Open / next: M6-T07 (v1.0 release).
-
-## 2026-12-11 M6-T05 — Claude Code / Opus 5.5
-- Done: `ten-pages.typ` and two new Chromium tests in `perf.spec.ts` (`edit to preview p95 under 500 ms`: p95 about 47 ms after the debounce; `no long tasks during compile`: none). Every budget met; the sizes are recorded in `DECISIONS.md`. **Not committed.** Patch `patches-m6/05-M6-T05.patch` (after 04), message `perf: performance pass against budgets [M6-T05]`.
-- Files: tests/fixtures/docs/ten-pages.typ, tests/e2e/perf.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.
-- Checks: npm test (903 passed), lint ok, build ok, check:dist ok, e2e chromium (236 passed, 2 skipped).
-- Decisions: three `M6-T05` lines (the fixture's line breaks, the measurements, the sizes).
-- Open / next: M6-T06 (landing page files).
-
-## 2026-12-11 M6-T04 — Claude Code / Opus 5.5
-- Done: `a11y.spec.ts` (axe in every state and dialog, light and dark; contrast; keyboard-only flow; focus in dialogs; live regions; reduced motion) and `tests/support/contrast.ts`; fixed a focus trap for modal dialogs (`dialog-focus.ts`), a live region on the sync pill, and reduced motion everywhere. **Not committed.** Patch `patches-m6/04-M6-T04.patch` (after 03), message `test(a11y): accessibility pass [M6-T04]`.
-- Files: tests/e2e/a11y.spec.ts, tests/support/contrast.ts, src/app/{dialog-focus.ts,chrome.ts,sync-pill.ts,style.css}; plan checkboxes, DECISIONS.md, handoff.md.
-- Checks: npm test (903 passed), lint ok, build ok, check:dist ok (initial JS 149.1 KB), e2e chromium (234 passed, 2 skipped); `a11y.spec.ts` in chromium, firefox and webkit 27 passed; `mobile.spec.ts` in mobile-chrome and mobile-safari 6 passed.
-- Decisions: two `M6-T04` lines.
-- Open / next: M6-T05 (performance).
-
-## 2026-12-11 M6-T03 — Claude Code / Opus 5.5
-- Done: the README (what Mudrak is, features, the privacy table, local development, Google Cloud setup, GitHub Pages deploy, AI agents, licence), keeping the owner's two lines. **Not committed.** Patch `patches-m6/03-M6-T03.patch` (after 02), message `docs: README with setup, Google Cloud and deploy guides [M6-T03]`.
-- Files: README.md, src/repo.test.ts; plan checkboxes, DECISIONS.md, handoff.md.
-- Checks: npm test (903 passed), lint ok, build ok.
-- Decisions: one `M6-T03` line.
-- Open / next: M6-T04 (accessibility). For the owner: read the Google Cloud steps against the live console once.
-
-## 2026-12-11 M6-T02 — Claude Code / Opus 5.5
-- Done: `SECURITY.md`, `PRIVACY.md`, `THIRD_PARTY_NOTICES.md` (with `npm run notices`), `RELEASE_CHECKLIST.md`, and their tests. **Not committed.** Patch `patches-m6/02-M6-T02.patch` (after 01), message `docs: security policy and third-party notices [M6-T02]`.
-- Files: SECURITY.md, PRIVACY.md, THIRD_PARTY_NOTICES.md, RELEASE_CHECKLIST.md, scripts/{third-party.mjs,third-party.d.mts,third-party.test.ts}, src/repo.test.ts, package.json (script `notices`); plan checkboxes, DECISIONS.md, handoff.md.
-- Checks: npm test (902 passed), lint ok, build ok; `npm audit --omit=dev --audit-level=high` exit 0 (0 vulnerabilities); six mutations of the documents and the script each failed a test.
-- Decisions: two `M6-T02` lines.
-- Open / next: M6-T03 (README). For the owner: confirm the security contact address in `SECURITY.md`.
-
-## 2026-12-11 M6-T01 — Claude Code / Opus 5.5
-- Done: `about.html` (the OAuth home page) and `privacy.html` (the spec §12.4 table, `drive.file`, packages.typst.org, deleting data), `site.css`, the `index.html` metadata (canonical, Open Graph, Twitter card, JSON-LD), `npm run og` and `og-image.png`, and `check-dist` rules for all of them. **Not committed.** M5 isn't committed either, so M6 goes as patches on top of M5's patch 11: `docs/superpowers/plans/scratch/patches-m6/01-M6-T01.patch`, message `feat(site): about and privacy pages, metadata and social image [M6-T01]`.
-- Files: public/{about.html,privacy.html,site.css,og-image.png}, scripts/{make-og.mjs,check-dist.mjs}, index.html, package.json (script `og`), tests/e2e/site-pages.spec.ts; plan checkboxes, DECISIONS.md, handoff.md.
-- Checks: npm test (897 passed), lint ok, build ok, check:dist ok (also `BASE_PATH=/Mudrak/`), e2e chromium (225 passed, 2 skipped); `site-pages.spec.ts` in chromium, firefox and webkit 12 passed; screenshots of both pages in the three browsers, light and dark, phone width, look the same.
-- Decisions: three `M6-T01` lines.
-- Open / next: M6-T02. For the owner: the Limited Use sentence on the privacy page; the placeholder ucorz logo is dark on the dark page (the real logo replaces it in M6-T07's list).
+## 2026-12-11 M6-T01 to M6-T06 (summary, condensed 2026-12-13) — Claude Code / Opus 5.5
+- Done: about and privacy pages with metadata and social image (T01); SECURITY.md, PRIVACY.md, THIRD_PARTY_NOTICES.md, RELEASE_CHECKLIST.md (T02); the README (T03); the accessibility pass and the modal focus trap (T04); the performance pass, every budget met (T05); the ucorz landing page files in `docs/landing/` (T06). Committed by the owner (`428423c` … `645c078`).
+- Checks at the time: npm test 897–907 passed; lint, build, check:dist ok; e2e chromium 225–237 passed; a11y in three browsers.
+- Still for the owner from these: the Limited Use sentence on the privacy page and the security contact in SECURITY.md (also in M6-T07's list), and reading the README's Google Cloud steps against the live console once.
 
 ## 2026-12-10 to 2026-12-11 M5 (summary, condensed 2026-12-11) — Claude Code / Opus 5.5
 - Done: Google Drive (v0.5.0): Drive client, fakes, sign-in and settings, folder layout, sync engine with status and triggers, conflicts, backups, new-device download, the milestone review's fixes (M5-R), the release. M5-T01 is the owner's commit `7f1eb67`; M5-T02 to M5-T10 and M5-R are **not committed**: patches `docs/superpowers/plans/scratch/patches-m5/02`–`11` (README there), then `git tag v0.5.0` on 11.

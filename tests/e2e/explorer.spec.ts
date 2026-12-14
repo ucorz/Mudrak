@@ -124,6 +124,9 @@ test.describe('New project while the templates load', () => {
     const dialog = page.getByTestId('dialog-templates');
     const blank = dialog.getByRole('button', { name: 'Create Blank project' });
     await expect(dialog.locator('.template-card')).toHaveCount(1);
+    // The alert line is there and empty until something fails: a live region that appears with its
+    // text may go unannounced.
+    await expect(dialog.getByRole('alert')).toHaveText('');
     for (let i = 0; i < 5 && !(await blank.evaluate(el => el === document.activeElement)); i += 1) {
       await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
     }

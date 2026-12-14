@@ -22,18 +22,18 @@ export function mountTemplatesDialog(opts: {
   dialog.innerHTML =
     '<div class="dialog-header"><h2 id="templates-title">New project</h2>' +
     '<button type="button" class="icon-btn" data-close aria-label="Close">✕</button></div>' +
-    '<p class="templates-status" role="alert" hidden></p>' +
+    '<p class="templates-status" role="alert"></p>' +
     '<ul class="dialog-body template-list"></ul>';
   document.body.append(dialog);
   const list = dialog.querySelector('ul') as HTMLUListElement;
   const status = dialog.querySelector('.templates-status') as HTMLElement;
   dialog.querySelector('[data-close]')?.addEventListener('click', () => dialog.close());
   // A full disk says so (MSG.storageFull); anything else gives its own reason. While the dialog is
-  // open the reason shows in it: the dock is under the dialog's backdrop (review of M6-U7).
+  // open the reason shows in it: the dock is under the dialog's backdrop (review of M6-U7). The line
+  // stays rendered, empty, as live regions here do: one that appears with its text may go unannounced.
   const failed = (err: unknown) => {
     if (!dialog.open) return opts.notify(failureText(err));
     status.textContent = failureText(err);
-    status.hidden = false;
   };
 
   // One flag for every card, those added later included, so a second click can't start a second project.
@@ -42,7 +42,7 @@ export function mountTemplatesDialog(opts: {
   async function create(entry: TemplateEntry): Promise<void> {
     if (creating) return;
     creating = true;
-    status.hidden = true;
+    status.textContent = '';
     for (const b of buttons()) b.disabled = true;
     try {
       const project = entry === BLANK ? await opts.createBlank() : await fromTemplate(entry);
@@ -83,7 +83,7 @@ export function mountTemplatesDialog(opts: {
   let loaded: Promise<void> | null = null;
   return {
     open() {
-      status.hidden = true;
+      status.textContent = '';
       loaded ??= fetch(new URL('templates/index.json', opts.base))
         .then(res => {
           if (!res.ok) throw new Error(`Templates not found (HTTP ${res.status}).`);
