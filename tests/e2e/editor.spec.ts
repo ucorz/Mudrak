@@ -62,6 +62,17 @@ test('jumps to an error in another file', async ({ page }) => {
   await expect(page.locator('.cm-lint-marker-error, .cm-lintRange-error, .cm-lintPoint-error').first()).toBeVisible();
 });
 
+// The badge over the preview goes to the first error, as its entry in the list does (M6-U2).
+test('the error badge goes to the first error', async ({ page }) => {
+  await openWith(page, { 'main.typ': '= Title\n\nSome text.\n#let x =\n' });
+  const badge = page.getByTestId('preview-error-badge');
+  await expect(badge).toHaveText('1 error', { timeout: 60_000 });
+  await expect(page.getByTestId('status-cursor')).toContainText('Ln 1,');
+  await badge.click();
+  await expect(page.getByTestId('status-cursor')).toContainText('Ln 4,');
+  await expect(page.locator('.cm-content')).toBeFocused();
+});
+
 test('types while engine loads', async ({ page }) => {
   // Holds the compiler download back for 3 s, as a slow first visit would.
   await page.route('**/typst_ts_web_compiler_bg*.wasm', async route => {

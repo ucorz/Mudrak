@@ -212,7 +212,11 @@ export function mountPreview(el: HTMLElement, engine: EngineClient, opts: { onMe
   registerCommand({ id: 'invert-pages', title: 'Invert pages', run: () => setInverted(!scroller.classList.contains('pages-inverted')) });
   find('btn-zoom-in').addEventListener('click', () => setZoom(nextZoom(zoom, 1)));
   find('btn-zoom-out').addEventListener('click', () => setZoom(nextZoom(zoom, -1)));
-  badge.addEventListener('click', () => el.ownerDocument.getElementById('diagnostics-summary')?.scrollIntoView({ block: 'nearest' }));
+  // The badge goes to the first error it counts, as a click on that entry in the list does (M6-U2).
+  badge.addEventListener('click', () => {
+    el.ownerDocument.getElementById('diagnostics-summary')?.scrollIntoView({ block: 'nearest' });
+    el.ownerDocument.querySelector<HTMLButtonElement>('#diagnostics button.diagnostic-entry.error')?.click();
+  });
 
   // First visit (spec §6.7): the engine download, in MB, at most twice a second. Behind a
   // compressing server the total is unknown (0), so the size measured for this engine version

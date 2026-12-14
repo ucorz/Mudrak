@@ -2,6 +2,12 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-13 M6-U2 — Claude Code / Opus 5.5
+- Done: UX pass, task 2. On a phone, opening a file, heading, search hit or error brings the editor forward; the "N errors" badge goes to the first error. `openFile` moved to `open-file.ts` to keep `main.ts` under the line limit. **Not committed.** Patch `patches-ux/02-M6-U2.patch` (after 01), message `feat(editor): opening a file or error shows the editor [M6-U2]`.
+- Files: src/app/open-file.ts (new), src/app/open-file.test.ts (new), src/app/main.ts, src/app/preview/preview.ts, tests/e2e/editor.spec.ts, tests/e2e/mobile.spec.ts; DECISIONS.md, handoff.md.
+- Checks: npm test (915 passed), lint ok, build ok, check:dist ok, e2e chromium (242 passed, 4 skipped); mobile.spec on both phones (8 passed); editor, outline, palette and tabs specs in chromium and webkit (65 passed).
+- Decisions: one `M6-U2` line.
+
 ## 2026-12-13 M6-U1 — Claude Code / Opus 5.5
 - Done: UX pass, task 1 (owner asleep; patches only). A click on an error in another file opens that file at the error. Branch `m6-ux`. **Not committed.** Patch `patches-ux/01-M6-U1.patch`, message `fix(editor): open the file of a clicked error [M6-U1]`.
 - Files: src/app/main.ts, tests/e2e/editor.spec.ts; DECISIONS.md, handoff.md.

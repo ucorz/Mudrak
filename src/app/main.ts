@@ -27,6 +27,7 @@ import { isFramed, showFramedBanner } from './frame-guard';
 import { createEditor } from './editor/editor';
 import { mountTabs, type TabsApi } from './editor/tabs';
 import { type LayoutApi, mountLayout } from './layout';
+import { createFileOpener } from './open-file';
 import { setMessageElement, showMessage } from './message';
 import { type PreviewApi, mountPreview } from './preview/preview';
 import { createAutosave, openForBoot, saveOnLeave, takeShareHash } from './project-loader';
@@ -200,6 +201,8 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
       explorer?.select(path);
     },
   }) : null;
+  // Headings, search hits and errors open their file at their place (open-file.ts).
+  const openFile = createFileOpener({ tabs: () => tabs, openPath: () => session.openPath(), goTo: (l, c) => editor.goTo(l, c), focus: () => editor.focus(), showEditor: () => ui.showPanel('editor') });
 
   // A different project is opened by reloading into it, after the last edit is saved: every part of
   // the page (engine files, preview, undo history) then starts clean for it.
@@ -225,13 +228,6 @@ async function boot(ui: LayoutApi, view: PreviewApi, client: EngineClient): Prom
   const exporter = projectUi.exporter;
   explorer.show(project.files.map(f => f.path), project.folders, session.mainFile());
   explorer.select(session.openPath());
-  // A heading in the Outline (M4-T03) or a hit in find in project (M4-T04) opens its file at its place.
-  async function openFile(path: string, line?: number, col = 1): Promise<void> {
-    await tabs?.open(path);
-    if (tabs?.active() !== session.openPath()) return;
-    if (line) editor.goTo(line, col);
-    else editor.focus();
-  }
   let firstPreview = true;
   // After the first successful compile the service worker stores the rest of the engine and fonts
   // (spec §8.1). M3-T02 shows the progress; e2e tests read it through the test hook.

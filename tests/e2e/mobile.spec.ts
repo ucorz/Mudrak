@@ -85,4 +85,30 @@ test.describe('phone layout', () => {
     await expect(page.getByTestId('page-indicator')).toHaveText('21 / 60');
     await expect(page.locator('[data-testid="page"][data-index="20"] svg')).toBeVisible();
   });
+
+  // Opening a file from the Files panel, or the error badge from the preview, brings the editor
+  // forward; it used to open behind the panel in view, so a tap seemed to do nothing (M6-U2).
+  test('opening a file or an error shows the editor', async ({ page }) => {
+    await page.goto('./?e2e=1');
+    await page.evaluate(async key => {
+      await (window as unknown as { __mudrak: Hook }).__mudrak.booted;
+      const { store } = (window as unknown as { __mudrak: Hook }).__mudrak;
+      const files = [{ path: 'main.typ', text: '= Intro\nText.\n#let x =\n' }, { path: 'notes.typ', text: 'Notes here' }];
+      const project = await store.createProject({ name: 'Phone', origin: 'new', mainFile: 'main.typ', folders: [], files });
+      localStorage.setItem(key, project.id);
+    }, SETTINGS_KEYS.currentProject);
+    await page.reload();
+    await page.getByTestId('phone-tab-files').tap();
+    await page.locator('[data-testid="tree-item"][data-path="notes.typ"]').tap();
+    await expect(page.getByTestId('card-editor')).toBeVisible();
+    await expect(page.getByTestId('phone-tab-editor')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.locator('.cm-content')).toContainText('Notes here');
+    await page.getByTestId('phone-tab-preview').tap();
+    const badge = page.getByTestId('preview-error-badge');
+    await expect(badge).toHaveText('1 error', { timeout: 60_000 });
+    await badge.tap();
+    await expect(page.getByTestId('card-editor')).toBeVisible();
+    await expect(page.locator('[data-testid="editor-tab"][data-path="main.typ"]')).toHaveAttribute('aria-selected', 'true');
+    await expect(page.getByTestId('status-cursor')).toContainText('Ln 3,');
+  });
 });
