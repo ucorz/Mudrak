@@ -101,7 +101,10 @@
   .workspace[data-panel="files"] > #card-explorer,
   .workspace[data-panel="editor"] > #card-editor,
   .workspace[data-panel="preview"] > #card-preview { display: flex; }
-  #card-explorer, #card-preview { min-height: 60vh; min-height: 60dvh; }
+  /* Files and Preview fill the screen under the tabs, and a longer tree still scrolls the page; the
+     editor keeps its fixed height, so the on-screen keyboard leaves it in view (M6-U8). */
+  body { min-height: 100vh; min-height: 100dvh; }
+  #card-explorer, #card-preview { flex: 1 0 auto; min-height: 60vh; min-height: 60dvh; }
   .editor-host { flex: none; height: 60vh; height: 60dvh; min-height: 280px; }
 }
 

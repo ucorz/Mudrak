@@ -2,6 +2,12 @@
 
 The newest entry goes at the top. See AGENTS.md §10 for the format.
 
+## 2026-12-13 M6-U8 — Claude Code / Opus 5.5
+- Done: UX pass, task 8. On a phone, Files and Preview fill the screen (no empty third below the preview); the editor keeps its fixed 60dvh. **Not committed.** Patch `patches-ux/08-M6-U8.patch` (after 07), message `style(phone): files and preview fill the screen [M6-U8]`.
+- Files: src/app/shell.css, tests/e2e/mobile.spec.ts; DECISIONS.md, handoff.md.
+- Checks: npm test (917 passed), lint ok, build ok, check:dist ok, e2e chromium (245 passed, 4 skipped); mobile.spec on both phones (10 passed); a11y and layout specs in webkit (17 passed).
+- Decisions: one `M6-U8` line.
+
 ## 2026-12-13 M6-U7 — Claude Code / Opus 5.5
 - Done: UX pass, task 7. New project opens a "New project" dialog: Blank project first, then the templates (also in the palette). **Not committed.** Patch `patches-ux/07-M6-U7.patch` (after 06), message `feat(projects): New project asks how to start [M6-U7]`.
 - Files: src/app/dialogs/templates.ts, src/app/project-ui.ts, tests/e2e/explorer.spec.ts, tests/e2e/a11y.spec.ts, tests/e2e/dialogs-axe.spec.ts; DECISIONS.md, handoff.md.

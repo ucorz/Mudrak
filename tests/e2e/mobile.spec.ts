@@ -86,6 +86,25 @@ test.describe('phone layout', () => {
     await expect(page.locator('[data-testid="page"][data-index="20"] svg')).toBeVisible();
   });
 
+  // Files and Preview fill the screen under the tabs (M6-U8); they used to stop at 60% of its height,
+  // leaving the rest empty. The editor keeps its fixed 60dvh, for the on-screen keyboard (spec §10).
+  test('files and preview fill the screen', async ({ page }) => {
+    await page.goto('./');
+    const height = await page.evaluate(() => window.innerHeight);
+    const bottom = async (id: string) => {
+      const box = (await page.getByTestId(id).boundingBox())!;
+      return box.y + box.height;
+    };
+    for (const [tab, card] of [['phone-tab-preview', 'card-preview'], ['phone-tab-files', 'card-explorer']]) {
+      await page.getByTestId(tab).tap();
+      await expect(page.getByTestId(card)).toBeVisible();
+      await expect.poll(() => bottom(card)).toBeGreaterThan(height - 24);
+    }
+    await page.getByTestId('phone-tab-editor').tap();
+    const editor = (await page.locator('#editor-host').boundingBox())!;
+    expect(Math.abs(editor.height - height * 0.6)).toBeLessThan(3);
+  });
+
   // Opening a file from the Files panel, or the error badge from the preview, brings the editor
   // forward; it used to open behind the panel in view, so a tap seemed to do nothing (M6-U2).
   test('opening a file or an error shows the editor', async ({ page }) => {
