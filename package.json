@@ -23,12 +23,12 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.1",
-    "@playwright/test": "1.65.2",
-    "@types/node": "26.6.6",
+    "@playwright/test": "1.66.0",
+    "@types/node": "26.6.12",
     "@types/wicg-file-system-access": "2023.10.7",
-    "oxlint": "1.96.0",
+    "oxlint": "1.98.0",
     "typescript": "7.0.2",
-    "vite": "8.4.1",
+    "vite": "8.4.4",
     "vitest": "5.1.2"
   },
   "dependencies": {
@@ -39,15 +39,15 @@
     "@codemirror/merge": "6.13.0",
     "@codemirror/search": "6.7.3",
     "@codemirror/state": "6.7.6",
-    "@codemirror/view": "6.44.2",
-    "@fontsource/lato": "5.3.0",
+    "@codemirror/view": "6.44.3",
+    "@fontsource/lato": "5.3.1",
     "@myriaddreamin/typst-ts-renderer": "0.8.0-rc4",
     "@myriaddreamin/typst-ts-web-compiler": "0.8.0-rc4",
     "@myriaddreamin/typst.ts": "0.8.0-rc4",
-    "@typstyle/typstyle-wasm-bundler": "0.15.3",
+    "@typstyle/typstyle-wasm-bundler": "0.15.4",
     "codemirror-lang-typst": "0.6.0",
     "fake-indexeddb": "6.2.9",
-    "fflate": "0.8.3",
+    "fflate": "0.8.4",
     "idb": "8.0.4"
   }
 }
